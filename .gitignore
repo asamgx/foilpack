@@ -8,4 +8,4 @@ test-results
 playwright-report
 # The personal site's look, handed over for the local demo only. Not for a public repo.
 reference/site-look/
-playground
+playground/site

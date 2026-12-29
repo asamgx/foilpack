@@ -1,6 +1,6 @@
 # reference
 
-Artwork from another project, WTFSIW, that uses foilpack. Two demo pages draw it on the film finish: `demo/film.html` and the playground. Nothing here is part of the library or of the npm package: the playground that ships in the package is built without it.
+Artwork from another project, WTFSIW, that uses foilpack. Two demo pages draw it on the film finish: `demo/film.html` and the playground. Nothing here is part of either npm package: the playground that is published is built without it.
 
 | File | What it is | Licence |
 |---|---|---|

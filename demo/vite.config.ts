@@ -22,7 +22,7 @@ export default defineConfig(({ mode }) => {
     base: "./",
     plugins: packaged ? [react()] : [react(), copySiteLook],
     build: packaged
-      ? { outDir: fileURLToPath(new URL("../playground/", import.meta.url)), emptyOutDir: true, rollupOptions: { input: { customize: page("customize") } } }
+      ? { outDir: fileURLToPath(new URL("../playground/site/", import.meta.url)), emptyOutDir: true, rollupOptions: { input: { customize: page("customize") } } }
       : { rollupOptions: { input: Object.fromEntries(PAGES.map((n) => [n, page(n)])) } },
     resolve: {
       alias: [
