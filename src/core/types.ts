@@ -1,0 +1,143 @@
+/** How the foil of the pack catches light. */
+export type PackFinish = "gloss" | "satin" | "metal" | "holo" | "film";
+
+/** Built-in artwork layouts. Use `design.draw` for your own. */
+export type PackPattern = "aurora" | "rays" | "facet" | "lines" | "plain";
+
+export type TearDirection = "ltr" | "rtl";
+
+/** A logo given as SVG path data, so it can be drawn into the pack art. */
+export interface PackLogo {
+  /** SVG path data (the `d` attribute). */
+  path: string;
+  /** Side of the square box the path is drawn in. Default 100. */
+  viewBox?: number;
+  /** Whether the path is a set of lines or a filled shape. Default "stroke". */
+  mode?: "stroke" | "fill";
+  /** Line width in viewBox units, for mode "stroke". Default 6. */
+  strokeWidth?: number;
+}
+
+/** Colors after CSS variables have been resolved; what `design.draw` receives. */
+export interface PackArtInfo {
+  width: number;
+  height: number;
+  /** Height of each crimped end, in pixels. */
+  crimp: number;
+  colors: [string, string, string, string];
+  ink: string;
+  foil: string;
+  /**
+   * "color" is the printed artwork. "mask" says what the surface is made of, on black:
+   * red for bare mirror metal, green for rainbow holo, blue for raised (embossed) areas.
+   * "text" is only asked for with `textLayer`: small words on a clear canvas.
+   */
+  layer: "color" | "mask" | "text";
+}
+
+export interface PackDesign {
+  /** Up to four artwork colors. Any CSS color, including `var(--x)`. */
+  colors?: string[];
+  /** Color of the small printed text. */
+  ink?: string;
+  /** Color of the stamped metal: the crimped ends, the emblem ring, the logo and the title. */
+  foil?: string;
+  /** Small label at the top left, such as "Series 01". */
+  kicker?: string;
+  /** Small label at the top right, such as "2026". */
+  edition?: string;
+  logo?: PackLogo;
+  /** Use "\n" for a second line. */
+  title?: string;
+  smallPrint?: string;
+  pattern?: PackPattern;
+  finish?: PackFinish;
+  /** CSS font-family for the title and small print. */
+  fontFamily?: string;
+  /**
+   * Colour of the light that comes out as the pack opens. Any CSS color. Giving one
+   * makes it a soft round glow.
+   */
+  glow?: string;
+  /** Thin rays in the light. Default true, false for the "film" finish. */
+  rays?: boolean;
+  /**
+   * For the "film" finish: stretches of the pack that should stay smoother, so small
+   * print on them stays readable. Each is [from, to] measured from the top (0 to 1),
+   * with an optional amount (default 0.85).
+   */
+  calm?: [number, number, number?][];
+  /**
+   * For the "film" finish with your own `draw`: ask for a third layer, "text".
+   * Whatever you draw on it (on a clear canvas) is laid over the light at the end.
+   */
+  textLayer?: boolean;
+  /** Replace the built-in artwork. Called once per layer. */
+  draw?: (ctx: CanvasRenderingContext2D, info: PackArtInfo) => void;
+}
+
+/** The shape of the pack as a 3D model. */
+export interface PackShape {
+  /** How far the middle bulges, in pack widths. Default 0.095. */
+  puff?: number;
+  /** How much the sides draw in where it bulges. Default 0.045. */
+  waist?: number;
+  /** Number of teeth along each sealed end. Default 26. */
+  teeth?: number;
+}
+
+export interface PackOptions {
+  /** A matching style for the pack and its cards. `design` still wins over it. */
+  theme?: import("./theme").Theme;
+  /**
+   * "tear": dragging tears the pack. "orbit": dragging turns the pack right round,
+   * back included, and a click or Enter opens it. Default "tear".
+   */
+  control?: "tear" | "orbit";
+  shape?: PackShape;
+  design?: PackDesign;
+  /** Height divided by width of the pack. Default 1.62. */
+  aspect?: number;
+  /** Share of the element's height the sealed pack takes up. Default 0.62. */
+  fit?: number;
+  tearDirection?: TearDirection;
+  /** Same seed, same wrinkles and tear line. Default 1. */
+  seed?: number;
+  /**
+   * Tear amount from 0 (sealed) to 1 (open), set from outside. The pack still
+   * reports what the visitor does through `onTear`; feed that back in here.
+   */
+  open?: number;
+  /** Stops floating, tilting and drawing. */
+  paused?: boolean;
+  /** Set false to ignore pointer and keyboard. Default true. */
+  interactive?: boolean;
+  /** Tear amount past which letting go finishes the tear. Default 0.6. */
+  openThreshold?: number;
+  /** "auto" follows the visitor's system setting. Default "auto". */
+  reducedMotion?: boolean | "auto";
+  /** What a screen reader calls the pack. Default "Open the pack". */
+  label?: string;
+  /** Lift the corner now and then while idle, to show the pack can be torn. Default true. */
+  hint?: boolean;
+  /** Float and sway when nobody is touching it. Default true. */
+  idle?: boolean;
+  /** Let the empty wrapper fall away once open. Default true. */
+  dropOnOpen?: boolean;
+  onTearStart?: () => void;
+  onTear?: (progress: number) => void;
+  /** Fired when the visitor lets go. `willOpen` says which way it will settle. */
+  onTearEnd?: (willOpen: boolean) => void;
+  onOpen?: () => void;
+}
+
+export interface PackHandle {
+  /** Play the tear from where it is to fully open. */
+  open(): void;
+  /** Seal the pack again. */
+  reset(): void;
+  update(options: PackOptions): void;
+  destroy(): void;
+  /** False when WebGL 2 is missing and the flat fallback is showing. */
+  readonly webgl: boolean;
+}

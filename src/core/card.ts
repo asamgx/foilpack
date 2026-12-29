@@ -1,0 +1,922 @@
+import { CAMERA, NOISE, STUDIO, checkProgram, makeTexture, programsDone, startProgram, uniformsOf } from "./glsl";
+import { FINISH } from "./pack";
+import { DEFAULT_FONT } from "./art";
+import { RARITIES, rarityLevel, surfaceFor, type CardContent, type FrameDraw, type FrameInfo, type Theme } from "./theme";
+import type { PackFinish } from "./types";
+
+/** A picture for one layer of a card face: an image, a canvas, SVG markup, a URL, or a function that draws it. */
+export type ArtSource =
+  | TexImageSource
+  | string
+  | ((ctx: CanvasRenderingContext2D, info: { width: number; height: number; layer: "color" | "mask" }) => void);
+
+export interface CardFace {
+  /** The printed picture. */
+  color?: ArtSource;
+  /** What the surface is made of, on black: red bare metal, green holo, blue raised. */
+  mask?: ArtSource;
+}
+
+export type HoloPattern = "plain" | "rays" | "ice" | "lines" | "dots";
+export type CardTexture = "none" | "linen" | "brushed" | "etched";
+export interface CardFinish {
+  metal?: number;
+  holo?: number;
+  coat?: number;
+  rough?: number;
+}
+
+export interface CardOptions {
+  /**
+   * Dresses the card: frame, back, finish, edge. With a theme, give `content` and `art`
+   * and the theme draws the front. Any other prop here still wins over the theme.
+   */
+  theme?: Theme;
+  /** The words for the theme's frame. */
+  content?: CardContent;
+  /** The picture for the theme's frame. */
+  art?: ArtSource;
+  /** What the picture is made of (red metal, green holo, blue raised). Optional. */
+  artMask?: ArtSource;
+  /** Set false to skip the theme's frame and draw the whole face yourself with `front`. */
+  frame?: boolean;
+  /** "tilt" follows the pointer. "orbit" lets the visitor turn the card right round by dragging. Default "tilt". */
+  control?: "tilt" | "orbit";
+  /** Soft shadow under the card. Default true. */
+  shadow?: boolean;
+  front?: CardFace;
+  back?: CardFace;
+  /** A preset name, or the four numbers (0 to 1 each). */
+  finish?: PackFinish | CardFinish;
+  holoPattern?: HoloPattern;
+  texture?: CardTexture;
+  /** Color of the card's edge. Any CSS color. */
+  edge?: string;
+  /** Corner radius as a share of the card's width. Default 0.045. */
+  corner?: number;
+  /** Height divided by width. Default 1.4 (5:7). */
+  aspect?: number;
+  /** Share of the element's height the card takes up. Default 0.8. */
+  fit?: number;
+  seed?: number;
+  /** Width in pixels the art is drawn at. Default: sized to how large the card is shown. */
+  resolution?: number;
+  flipped?: boolean;
+  /** Tilt set from outside, each from -1 to 1. Leave out to follow the pointer. */
+  tilt?: { x: number; y: number };
+  interactive?: boolean;
+  idle?: boolean;
+  paused?: boolean;
+  reducedMotion?: boolean | "auto";
+  /** Called whenever the tilt changes, each value from -1 to 1. */
+  onTilt?: (x: number, y: number) => void;
+  onFlip?: (flipped: boolean) => void;
+  /** Called once the art has loaded and the first frame is drawn. */
+  onReady?: () => void;
+}
+
+export interface CardHandle {
+  flip(to?: boolean): void;
+  update(options: CardOptions): void;
+  /** A PNG of the card at a fixed angle. HTML children are not part of it. */
+  toBlob(options?: { tilt?: { x: number; y: number }; width?: number }): Promise<Blob | null>;
+  destroy(): void;
+  readonly webgl: boolean;
+}
+
+export interface CardElements {
+  host: HTMLElement;
+  canvas: HTMLCanvasElement;
+  /** Holds the HTML children. It is turned with the card. */
+  overlay?: HTMLElement | null;
+}
+
+const SLOPE = "1.4";
+const THICK = 0.012;
+const IDLE_FPS = 30;
+
+const BAKE_VS = /* glsl */ `#version 300 es
+in vec2 a_uv; out vec2 v_uv;
+void main(){ v_uv = a_uv; gl_Position = vec4(a_uv*2.-1., 0., 1.); }`;
+
+const BAKE_FS = /* glsl */ `#version 300 es
+precision highp float;
+uniform sampler2D u_mask;
+uniform float u_texture, u_pattern, u_seed, u_aspect;
+in vec2 v_uv; out vec4 o;
+${NOISE}
+float tri(float x){ return abs(fract(x)-.5)*2.; }
+float surf(vec2 uv){
+  vec2 q = vec2(uv.x, uv.y*u_aspect);
+  float h = textureLod(u_mask, uv, 1.3).b*.0035;
+  if (u_texture > 2.5) h += tri(dot(q, vec2(.7071))*64.)*.0005;
+  else if (u_texture > 1.5) h += fbm(vec2(q.x*3., q.y*150.))*.0009;
+  else if (u_texture > .5) h += (.5+.5*sin(q.x*289.))*(.5+.5*sin(q.y*289.))*.00022;
+  return h;
+}
+void main(){
+  float e = 1./700.;
+  float hu = (surf(v_uv+vec2(e,0.))-surf(v_uv-vec2(e,0.)))/(2.*e);
+  float hv = (surf(v_uv+vec2(0.,e))-surf(v_uv-vec2(0.,e)))/(2.*e);
+  vec2 q = vec2(v_uv.x, v_uv.y*u_aspect);
+  vec2 c = q-vec2(.5, .5*u_aspect);
+  // Each holo pattern is a set of patches. A patch gets its own colour offset and strength.
+  float phase = 0., amt = 1.;
+  if (u_pattern > 3.5) {
+    vec2 g = q*24.;
+    amt = 1.-smoothstep(.3, .36, length(fract(g)-.5));
+    phase = hash21(floor(g)+u_seed)*.35;
+  } else if (u_pattern > 2.5) {
+    float band = floor(dot(q, vec2(.7071,-.7071))*22.);
+    phase = hash21(vec2(band, u_seed))*.5;
+    amt = .55+.45*hash21(vec2(band, u_seed+9.));
+  } else if (u_pattern > 1.5) {
+    vec2 g = q*6.5; vec2 id = floor(g); float best = 9.; vec2 cell = id;
+    for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
+      vec2 n = id+vec2(float(i), float(j));
+      vec2 d = g-(n+vec2(hash21(n+u_seed), hash21(n+u_seed+31.)));
+      float dist = abs(d.x)+abs(d.y)*.8+.35*length(d);
+      if (dist < best) { best = dist; cell = n; }
+    }
+    phase = hash21(cell+7.+u_seed);
+    amt = .5+.5*hash21(cell+13.);
+  } else if (u_pattern > .5) {
+    float band = floor((atan(c.y, c.x)/6.28318+.5)*36.);
+    phase = hash21(vec2(band, u_seed))*.6;
+    amt = .5+.5*hash21(vec2(band, u_seed+5.));
+  }
+  o = vec4(clamp(vec2(hu,hv)/${SLOPE}, -1., 1.)*.5+.5, phase, amt);
+}`;
+
+const VS = /* glsl */ `#version 300 es
+const float CAM = ${CAMERA};
+in vec2 a_uv;
+uniform vec2 u_size, u_rot;
+uniform vec3 u_pos;
+uniform float u_layer, u_bend, u_canvasAR, u_viewH;
+out vec2 v_uv; out vec3 v_p; out vec3 v_n; out vec3 v_t; out vec3 v_b;
+void main(){
+  vec2 c = a_uv-.5;
+  vec3 p = vec3(c*u_size, u_layer-u_bend*4.*c.x*c.x);
+  vec3 t = vec3(u_size.x, 0., -u_bend*8.*c.x);
+  vec3 b = vec3(0., u_size.y, 0.);
+  float cx = cos(u_rot.x), sx = sin(u_rot.x), cy = cos(u_rot.y), sy = sin(u_rot.y);
+  mat3 r = mat3(cy,0.,-sy, 0.,1.,0., sy,0.,cy)*mat3(1.,0.,0., 0.,cx,sx, 0.,-sx,cx);
+  vec3 wp = r*p+u_pos;
+  v_uv = a_uv; v_p = wp; v_t = r*t; v_b = r*b; v_n = r*normalize(cross(t, b));
+  float w = CAM-wp.z;
+  gl_Position = vec4(wp.x/(u_viewH*u_canvasAR)*CAM, wp.y/u_viewH*CAM, -wp.z*.4*w, w);
+}`;
+
+const FS = /* glsl */ `#version 300 es
+precision highp float;
+const float CAM = ${CAMERA};
+uniform sampler2D u_art, u_mask, u_bake;
+uniform vec2 u_size;
+uniform vec3 u_edge;
+uniform float u_corner, u_metal, u_holo, u_coat, u_rough, u_edgePass, u_back, u_shadow;
+in vec2 v_uv; in vec3 v_p; in vec3 v_n; in vec3 v_t; in vec3 v_b;
+out vec4 o;
+${STUDIO}
+void main(){
+  // Rounded rectangle.
+  vec2 q = abs(v_uv-.5)*u_size-(u_size*.5-u_corner);
+  float sd = length(max(q, 0.))+min(max(q.x, q.y), 0.)-u_corner;
+  if (u_edgePass > 1.5) {
+    // Shadow: the card's own outline, soft, laid down first.
+    o = vec4(0., 0., 0., (1.-smoothstep(-.1, .01, sd))*u_shadow);
+    return;
+  }
+  float aa = fwidth(sd)+1e-5;
+  float a = 1.-smoothstep(-aa, 0., sd);
+  if (a < .004) discard;
+
+  vec3 V = normalize(vec3(0.,0.,CAM)-v_p);
+  vec3 N = normalize(v_n);
+  vec3 col;
+  if (u_edgePass > .5) {
+    if (!gl_FrontFacing) N = -N;
+    col = u_edge*(.2+.5*env(reflect(-V, N), .6));
+  } else {
+    float flip = 1.-2.*u_back;
+    vec2 uv = vec2(mix(v_uv.x, 1.-v_uv.x, u_back), v_uv.y);
+    vec4 bk = texture(u_bake, uv);
+    vec2 g = (bk.rg*2.-1.)*${SLOPE};
+    N = normalize(N*flip-g.x*flip*v_t/dot(v_t,v_t)-g.y*v_b/dot(v_b,v_b));
+    vec3 alb = pow(texture(u_art, uv).rgb, vec3(2.2));
+    vec3 m = texture(u_mask, uv).rgb;
+    float holo = clamp(u_holo*(1.-.5*m.r)+m.g, 0., 1.)*bk.a;
+    float metal = clamp(u_metal+m.r+m.g*.8, 0., 1.);
+    col = foilShade(alb, m.r, metal, holo, bk.b+uv.y*.7+uv.x*.25, u_coat, u_rough, N, V);
+    // The cut edge of the card catches a little light.
+    col += env(reflect(-V, N), .3)*smoothstep(-.01, 0., sd)*.1;
+  }
+  o = vec4(toScreen(col)*a, a);
+}`;
+
+interface Face {
+  art: WebGLTexture;
+  mask: WebGLTexture;
+  bake: WebGLTexture;
+}
+
+export interface CardDraw {
+  rotX: number;
+  rotY: number;
+  x: number;
+  y: number;
+  z: number;
+  aspect: number;
+  corner: number;
+  bend: number;
+  /** Half the height of the view, in card widths. */
+  viewH: number;
+  canvasAR: number;
+  metal: number;
+  holo: number;
+  coat: number;
+  rough: number;
+  edge: [number, number, number];
+  /** Strength of the shadow under the card, 0 for none. */
+  shadow: number;
+}
+
+/** Draws cards on a WebGL context it is given, so several cards (and a pack) can share one. */
+export class CardLayer {
+  private prog: WebGLProgram;
+  private bakeProg: WebGLProgram;
+  private u: Record<string, WebGLUniformLocation | null> = {};
+  private ub: Record<string, WebGLUniformLocation | null> = {};
+  private built = false;
+  private quad: WebGLVertexArrayObject;
+  private buffers: WebGLBuffer[] = [];
+
+  constructor(readonly gl: WebGL2RenderingContext) {
+    this.prog = startProgram(gl, VS, FS);
+    this.bakeProg = startProgram(gl, BAKE_VS, BAKE_FS);
+    this.quad = gl.createVertexArray()!;
+    gl.bindVertexArray(this.quad);
+    const vb = gl.createBuffer()!;
+    gl.bindBuffer(gl.ARRAY_BUFFER, vb);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([0, 0, 1, 0, 0, 1, 1, 1]), gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(0);
+    gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+    gl.bindVertexArray(null);
+    this.buffers.push(vb);
+  }
+
+  /** True once the shaders are built. Cheap to call every frame; throws if they failed. */
+  ready(): boolean {
+    if (this.built) return true;
+    const gl = this.gl;
+    if (!programsDone(gl, [this.prog, this.bakeProg])) return false;
+    checkProgram(gl, this.prog);
+    checkProgram(gl, this.bakeProg);
+    this.u = uniformsOf(gl, this.prog);
+    this.ub = uniformsOf(gl, this.bakeProg);
+    this.built = true;
+    return true;
+  }
+
+  createFace(): Face {
+    const gl = this.gl;
+    return { art: makeTexture(gl), mask: makeTexture(gl), bake: makeTexture(gl) };
+  }
+
+  /** Uploads a face's two layers and works out its embossing, texture and holo patches. */
+  setFace(face: Face, color: TexImageSource, mask: TexImageSource, o: { aspect: number; seed: number; pattern: number; texture: number }) {
+    const gl = this.gl;
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+    for (const [tex, src] of [
+      [face.art, color],
+      [face.mask, mask],
+    ] as const) {
+      gl.bindTexture(gl.TEXTURE_2D, tex);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src);
+      gl.generateMipmap(gl.TEXTURE_2D);
+    }
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+
+    const w = 384;
+    const h = Math.round((w * o.aspect) / 8) * 8;
+    gl.bindTexture(gl.TEXTURE_2D, face.bake);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+    const fb = gl.createFramebuffer();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, face.bake, 0);
+    gl.viewport(0, 0, w, h);
+    gl.disable(gl.BLEND);
+    gl.disable(gl.CULL_FACE);
+    gl.useProgram(this.bakeProg);
+    gl.uniform1f(this.ub.u_seed, o.seed);
+    gl.uniform1f(this.ub.u_aspect, o.aspect);
+    gl.uniform1f(this.ub.u_pattern, o.pattern);
+    gl.uniform1f(this.ub.u_texture, o.texture);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, face.mask);
+    gl.uniform1i(this.ub.u_mask, 0);
+    gl.bindVertexArray(this.quad);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.deleteFramebuffer(fb);
+    gl.bindTexture(gl.TEXTURE_2D, face.bake);
+    gl.generateMipmap(gl.TEXTURE_2D);
+  }
+
+  /** Draws one card: its edge, then whichever face is towards the camera. */
+  draw(front: Face, back: Face, d: CardDraw) {
+    const gl = this.gl;
+    const u = this.u;
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    gl.useProgram(this.prog);
+    gl.bindVertexArray(this.quad);
+    gl.uniform2f(u.u_size, 1, d.aspect);
+    gl.uniform2f(u.u_rot, d.rotX, d.rotY);
+    gl.uniform3f(u.u_pos, d.x, d.y, d.z);
+    gl.uniform1f(u.u_bend, d.bend);
+    gl.uniform1f(u.u_canvasAR, d.canvasAR);
+    gl.uniform1f(u.u_viewH, d.viewH);
+    gl.uniform1f(u.u_corner, d.corner);
+    gl.uniform3f(u.u_edge, d.edge[0], d.edge[1], d.edge[2]);
+    gl.uniform1f(u.u_metal, d.metal);
+    gl.uniform1f(u.u_holo, d.holo);
+    gl.uniform1f(u.u_coat, d.coat);
+    gl.uniform1f(u.u_rough, d.rough);
+    gl.uniform1i(u.u_art, 0);
+    gl.uniform1i(u.u_mask, 1);
+    gl.uniform1i(u.u_bake, 2);
+
+    // There is no depth buffer, so everything goes down back to front: the slices that make
+    // up the edge, starting with the one furthest from the camera, then the face on top.
+    const showsBack = Math.cos(d.rotX) * Math.cos(d.rotY) < 0;
+    gl.disable(gl.CULL_FACE);
+    if (d.shadow > 0) {
+      gl.uniform1f(u.u_edgePass, 2);
+      gl.uniform1f(u.u_shadow, d.shadow);
+      gl.uniform1f(u.u_layer, -0.05);
+      gl.uniform3f(u.u_pos, d.x + Math.sin(d.rotY) * 0.03, d.y - 0.05, d.z);
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      gl.uniform3f(u.u_pos, d.x, d.y, d.z);
+    }
+    gl.uniform1f(u.u_edgePass, 1);
+    for (let n = 1; n <= 3; n++) {
+      const i = showsBack ? n : 4 - n;
+      gl.uniform1f(u.u_layer, -THICK * (i / 4));
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    }
+    gl.uniform1f(u.u_edgePass, 0);
+    gl.enable(gl.CULL_FACE);
+    const face = showsBack ? back : front;
+    gl.cullFace(showsBack ? gl.FRONT : gl.BACK);
+    gl.uniform1f(u.u_back, showsBack ? 1 : 0);
+    gl.uniform1f(u.u_layer, showsBack ? -THICK : 0);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, face.art);
+    gl.activeTexture(gl.TEXTURE1);
+    gl.bindTexture(gl.TEXTURE_2D, face.mask);
+    gl.activeTexture(gl.TEXTURE2);
+    gl.bindTexture(gl.TEXTURE_2D, face.bake);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    gl.disable(gl.CULL_FACE);
+    gl.activeTexture(gl.TEXTURE0);
+  }
+
+  deleteFace(f: Face) {
+    [f.art, f.mask, f.bake].forEach((t) => this.gl.deleteTexture(t));
+  }
+
+  dispose() {
+    const gl = this.gl;
+    gl.deleteProgram(this.prog);
+    gl.deleteProgram(this.bakeProg);
+    gl.deleteVertexArray(this.quad);
+    this.buffers.forEach((b) => gl.deleteBuffer(b));
+  }
+}
+
+const PATTERNS: HoloPattern[] = ["plain", "rays", "ice", "lines", "dots"];
+const TEXTURES: CardTexture[] = ["none", "linen", "brushed", "etched"];
+const clamp = (v: number, lo: number, hi: number) => (v < lo ? lo : v > hi ? hi : v);
+
+/** Turns any art source into a canvas of the given size. */
+async function rasterise(src: ArtSource | undefined, w: number, h: number, layer: "color" | "mask"): Promise<HTMLCanvasElement> {
+  const cv = document.createElement("canvas");
+  cv.width = w;
+  cv.height = h;
+  const ctx = cv.getContext("2d")!;
+  if (layer === "mask" || !src) {
+    ctx.fillStyle = layer === "mask" ? "#000" : "#15141c";
+    ctx.fillRect(0, 0, w, h);
+  }
+  if (!src) return cv;
+  if (typeof src === "function") {
+    src(ctx, { width: w, height: h, layer });
+    return cv;
+  }
+  let img: TexImageSource;
+  if (typeof src === "string") {
+    const el = new Image();
+    el.crossOrigin = "anonymous";
+    el.decoding = "async";
+    el.src = src.trimStart().startsWith("<") ? `data:image/svg+xml;charset=utf-8,${encodeURIComponent(src)}` : src;
+    await el.decode();
+    img = el;
+  } else img = src;
+  ctx.drawImage(img as CanvasImageSource, 0, 0, w, h);
+  return cv;
+}
+
+/** Loads an art source without stretching it, so a frame can crop it to its window. */
+async function load(src: ArtSource, w: number, h: number, layer: "color" | "mask"): Promise<CanvasImageSource> {
+  if (typeof src === "function") {
+    const cv = document.createElement("canvas");
+    cv.width = w;
+    cv.height = h;
+    src(cv.getContext("2d")!, { width: w, height: h, layer });
+    return cv;
+  }
+  if (typeof src !== "string") return src as CanvasImageSource;
+  const el = new Image();
+  el.crossOrigin = "anonymous";
+  el.decoding = "async";
+  el.src = src.trimStart().startsWith("<") ? `data:image/svg+xml;charset=utf-8,${encodeURIComponent(src)}` : src;
+  await el.decode();
+  return el;
+}
+
+function parseColor(probe: HTMLElement, value: string): [number, number, number] {
+  probe.style.color = "";
+  probe.style.color = value;
+  const m = getComputedStyle(probe).color.match(/[\d.]+/g);
+  if (!m) return [0.9, 0.78, 0.47];
+  return [+m[0] / 255, +m[1] / 255, +m[2] / 255].map((c) => Math.pow(c, 2.2)) as [number, number, number];
+}
+
+/** Styles for the card's elements, shared by the React component and `mountCard`. */
+export function cardStyles(aspect = 1.4, fit = 0.8) {
+  return {
+    host: {
+      position: "relative",
+      aspectRatio: "4 / 5",
+      touchAction: "pan-y",
+      WebkitTapHighlightColor: "transparent",
+    },
+    canvas: { position: "absolute", inset: 0, width: "100%", height: "100%", pointerEvents: "none", display: "block" },
+    overlay: {
+      position: "absolute",
+      top: `${((1 - fit) / 2) * 100}%`,
+      left: "50%",
+      height: `${fit * 100}%`,
+      aspectRatio: `1 / ${aspect}`,
+      marginLeft: `calc(${(-fit / aspect) * 50}% * 1)`,
+      backfaceVisibility: "hidden",
+      WebkitBackfaceVisibility: "hidden",
+      transformOrigin: "50% 50%",
+    },
+  } as const;
+}
+
+export function createCard(els: CardElements, initial: CardOptions = {}): CardHandle {
+  const { host, canvas, overlay } = els;
+  let opts: CardOptions = { ...initial };
+  const aspect = () => opts.aspect ?? 1.4;
+  const fit = () => opts.fit ?? 0.8;
+
+  let gl: WebGL2RenderingContext | null = null;
+  let layer: CardLayer | null = null;
+  try {
+    gl = canvas.getContext("webgl2", { alpha: true, premultipliedAlpha: true, antialias: (window.devicePixelRatio || 1) < 1.5, depth: false, stencil: false });
+    if (gl) {
+      layer = new CardLayer(gl);
+      gl.clearColor(0, 0, 0, 0);
+    }
+  } catch (err) {
+    layer = null;
+    if (typeof console !== "undefined") console.warn(err);
+  }
+  let front = layer?.createFace();
+  let back = layer?.createFace();
+  let lost = false;
+  const probe = document.createElement("span");
+  canvas.appendChild(probe);
+  const css = (v: string) => {
+    probe.style.color = "";
+    probe.style.color = v;
+    return (probe.style.color && getComputedStyle(probe).color) || v;
+  };
+
+  const motion = typeof matchMedia === "function" ? matchMedia("(prefers-reduced-motion: reduce)") : null;
+  const still = () => (opts.reducedMotion === "auto" || opts.reducedMotion === undefined ? !!motion?.matches : opts.reducedMotion);
+
+  // The card rests on whole half-turns: even shows the front, odd the back.
+  const st = { tx: 0, ty: 0, hx: 0, hy: 0, hover: false, turns: opts.flipped ? 1 : 0, flip: opts.flipped ? Math.PI : 0, flipVel: 0, pitch: 0, t: 0, lastX: 9, lastY: 9, lastFlip: 9 };
+  let grab: { id: number; x0: number; y0: number; flip0: number; pitch0: number; moved: boolean; vel: number; at: number; was: number } | null = null;
+  let destroyed = false;
+  let visible = true;
+  let ready = false;
+  let raf = 0;
+  let prev = 0;
+  let quiet = 0;
+  let artKey = "";
+  let shownSrcs: unknown[] = [];
+  let loading = 0;
+  let box: DOMRect | null = null;
+  let cssW = 1;
+  let cssH = 1;
+  const odd = (n: number) => ((n % 2) + 2) % 2 === 1;
+
+  /** What the card is made of: the prop if given, else the theme's setting for this rarity, else the theme's default. */
+  function look() {
+    const s = opts.theme?.card;
+    const by = s?.byRarity?.[RARITIES[rarityLevel(opts.content?.rarity)]];
+    return {
+      finish: opts.finish ?? by?.finish ?? s?.finish ?? "gloss",
+      holoPattern: opts.holoPattern ?? by?.holoPattern ?? s?.holoPattern ?? "plain",
+      texture: opts.texture ?? by?.texture ?? s?.texture ?? "none",
+      edge: opts.edge ?? by?.edge ?? s?.edge ?? opts.theme?.foil ?? "#e9c877",
+      corner: opts.corner ?? by?.corner ?? s?.corner ?? 0.045,
+    };
+  }
+
+  function finish(): [number, number, number, number] {
+    const f = look().finish;
+    if (typeof f === "string") return FINISH[f];
+    return [f.metal ?? 0.12, f.holo ?? 0, f.coat ?? 1, f.rough ?? 0.15];
+  }
+
+  /** Art is drawn at the size the card is shown, not bigger. */
+  function artWidth() {
+    if (opts.resolution) return opts.resolution;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const shown = ((cssH * fit()) / aspect()) * dpr;
+    return clamp(Math.ceil((shown * 1.15) / 128) * 128, 512, 1024);
+  }
+
+  async function refreshArt() {
+    if (!layer || !front || !back) return;
+    const L = look();
+    const s = opts.theme;
+    const framed = !!s && opts.frame !== false && !opts.front;
+    const palette = s ? { colors: [0, 1, 2, 3].map((i) => css(s.colors[i] ?? s.colors[0])) as FrameInfo["colors"], ink: css(s.ink), foil: css(s.foil) } : null;
+    const w = artWidth();
+    const h = Math.round(w * aspect());
+    const key = JSON.stringify([L.holoPattern, L.texture, opts.seed, aspect(), w, framed, s?.name, palette, s ? opts.content : 0]);
+    const srcs = [opts.front?.color, opts.front?.mask, opts.back?.color, opts.back?.mask, opts.art, opts.artMask, s?.frame, s?.back];
+    if (ready && key === artKey && srcs.every((v, i) => v === shownSrcs[i])) return;
+    artKey = key;
+    shownSrcs = srcs;
+    const mine = ++loading;
+    try {
+      const paint = (draw: FrameDraw, which: "color" | "mask", art: CanvasImageSource | null) => {
+        const cv = document.createElement("canvas");
+        cv.width = w;
+        cv.height = h;
+        const ctx = cv.getContext("2d")!;
+        ctx.fillStyle = "#000";
+        ctx.fillRect(0, 0, w, h);
+        draw(ctx, { width: w, height: h, layer: which, ...palette!, font: s!.fontFamily ?? DEFAULT_FONT, content: opts.content ?? {}, art, hasArt: !!opts.art, rarity: rarityLevel(opts.content?.rarity), surface: surfaceFor(which) });
+        return cv;
+      };
+      let fc: HTMLCanvasElement, fm: HTMLCanvasElement, bc: HTMLCanvasElement, bm: HTMLCanvasElement;
+      if (framed) {
+        const [art, artMask] = await Promise.all([opts.art ? load(opts.art, w, h, "color") : null, opts.artMask ? load(opts.artMask, w, h, "mask") : null]);
+        fc = paint(s!.frame, "color", art);
+        fm = paint(s!.frame, "mask", artMask);
+      } else [fc, fm] = await Promise.all([rasterise(opts.front?.color, w, h, "color"), rasterise(opts.front?.mask, w, h, "mask")]);
+      if (s && !opts.back) {
+        bc = paint(s.back, "color", null);
+        bm = paint(s.back, "mask", null);
+      } else [bc, bm] = await Promise.all([rasterise(opts.back?.color, w, h, "color"), rasterise(opts.back?.mask, w, h, "mask")]);
+      // The shaders build in the background; the art usually takes longer, but wait if not.
+      while (!destroyed && !layer.ready()) await new Promise((r) => requestAnimationFrame(r));
+      if (destroyed || mine !== loading) return;
+      const o = { aspect: aspect(), seed: opts.seed ?? 1, pattern: Math.max(0, PATTERNS.indexOf(L.holoPattern)), texture: Math.max(0, TEXTURES.indexOf(L.texture)) };
+      layer.setFace(front, fc, fm, o);
+      layer.setFace(back, bc, bm, { ...o, texture: o.texture });
+      const first = !ready;
+      ready = true;
+      kick();
+      if (first) requestAnimationFrame(() => opts.onReady?.());
+    } catch (err) {
+      if (typeof console !== "undefined") console.warn("packui: card art failed to load", err);
+    }
+  }
+
+  function size() {
+    box = null;
+    const r = host.getBoundingClientRect();
+    cssW = r.width || 1;
+    cssH = r.height || 1;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const w = Math.max(1, Math.round(cssW * dpr));
+    const h = Math.max(1, Math.round(cssH * dpr));
+    if (canvas.width !== w || canvas.height !== h) {
+      canvas.width = w;
+      canvas.height = h;
+    }
+    kick();
+  }
+
+  let edgeKey = "";
+  let edgeRgb: [number, number, number] = [0.8, 0.6, 0.2];
+  const drawArgs: CardDraw = { rotX: 0, rotY: 0, x: 0, y: 0, z: 0, aspect: 1.4, corner: 0.045, bend: 0.012, viewH: 1, canvasAR: 1, metal: 0, holo: 0, coat: 1, rough: 0.15, edge: edgeRgb, shadow: 0.34 };
+
+  function draw(rotX: number, rotY: number) {
+    if (!gl || !layer || !front || !back || !ready) return;
+    const L = look();
+    if (L.edge !== edgeKey) {
+      edgeKey = L.edge;
+      edgeRgb = parseColor(probe, L.edge);
+    }
+    const [metal, holo, coat, rough] = finish();
+    const d = drawArgs;
+    d.rotX = rotX;
+    d.rotY = rotY;
+    d.aspect = aspect();
+    d.corner = L.corner;
+    d.viewH = (aspect() * 0.5) / fit();
+    d.canvasAR = canvas.width / canvas.height;
+    d.metal = metal;
+    d.holo = holo;
+    d.coat = coat;
+    d.rough = rough;
+    d.edge = edgeRgb;
+    d.shadow = (opts.shadow ?? true) ? 0.34 : 0;
+    gl.viewport(0, 0, canvas.width, canvas.height);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+    layer.draw(front, back, d);
+  }
+
+  function frame(now: number) {
+    raf = 0;
+    if (destroyed || lost) return;
+    const dt = Math.min(0.05, prev ? (now - prev) / 1000 : 0.016);
+    prev = now;
+    st.t += dt;
+    const calm = still();
+
+    let gx = 0;
+    let gy = 0;
+    if (opts.tilt) {
+      gx = clamp(opts.tilt.x, -1, 1);
+      gy = clamp(opts.tilt.y, -1, 1);
+    } else if (!calm && !grab) {
+      if (st.hover) {
+        gx = st.hx;
+        gy = st.hy;
+      } else if (opts.idle ?? true) {
+        gx = Math.sin(st.t * 0.8) * 0.45;
+        gy = Math.sin(st.t * 1.05 + 1) * 0.25;
+      }
+    }
+    const ease = 1 - Math.exp(-dt * 8);
+    st.tx += (gx - st.tx) * ease;
+    st.ty += (gy - st.ty) * ease;
+
+    // Turning runs on a spring, so a flip overshoots a touch and settles. While the
+    // visitor holds the card it follows the hand instead.
+    const target = st.turns * Math.PI;
+    if (!grab) {
+      const steps = Math.ceil(dt / 0.006);
+      for (let i = 0; i < steps; i++) {
+        const h = dt / steps;
+        st.flipVel += (90 * (target - st.flip) - 13 * st.flipVel) * h;
+        st.flip += st.flipVel * h;
+      }
+      if (calm || (Math.abs(target - st.flip) < 0.0008 && Math.abs(st.flipVel) < 0.01)) {
+        st.flip = target;
+        st.flipVel = 0;
+      }
+      st.pitch *= Math.exp(-dt * 6);
+      if (Math.abs(st.pitch) < 1e-4) st.pitch = 0;
+    }
+
+    const rotX = st.ty * 0.3 + st.pitch;
+    const rotY = st.tx * 0.42 + st.flip;
+    const changed = Math.abs(st.tx - st.lastX) > 2e-4 || Math.abs(rotX - st.lastY) > 2e-4 || Math.abs(st.flip - st.lastFlip) > 2e-4;
+    if (changed || quiet === 0) {
+      st.lastX = st.tx;
+      st.lastY = rotX;
+      st.lastFlip = st.flip;
+      draw(rotX, rotY);
+      if (overlay) {
+        const pxPerUnit = (cssH * fit()) / aspect();
+        overlay.style.transform = `perspective(${(+CAMERA * pxPerUnit).toFixed(1)}px) rotateY(${rotY.toFixed(4)}rad) rotateX(${(-rotX).toFixed(4)}rad)`;
+        overlay.style.setProperty("--pk-tilt-x", st.tx.toFixed(3));
+        overlay.style.setProperty("--pk-tilt-y", st.ty.toFixed(3));
+      }
+      if (changed) opts.onTilt?.(st.tx, st.ty);
+    }
+    quiet = changed ? 0 : quiet + 1;
+    idling = !st.hover && !opts.tilt && !grab && Math.abs(target - st.flip) < 1e-3 && st.pitch === 0;
+    if (quiet < 20) schedule();
+  }
+
+  let nap = 0;
+  let idling = false;
+  function schedule() {
+    if (raf || nap || destroyed || !visible || opts.paused) return;
+    // While only the idle sway is moving the card, sleep between frames.
+    if (idling) nap = window.setTimeout(wake, 1000 / IDLE_FPS - 4);
+    else raf = requestAnimationFrame(frame);
+  }
+  function wake() {
+    nap = 0;
+    if (!raf && !destroyed) raf = requestAnimationFrame(frame);
+  }
+  function kick() {
+    quiet = 0;
+    idling = false;
+    if (nap) {
+      clearTimeout(nap);
+      nap = 0;
+    }
+    if (!raf) prev = 0;
+    schedule();
+  }
+
+  function setTurns(n: number) {
+    const was = odd(st.turns);
+    st.turns = n;
+    opts.flipped = odd(n);
+    if (was !== opts.flipped) opts.onFlip?.(opts.flipped);
+    kick();
+  }
+
+  const onMove = (e: PointerEvent) => {
+    if (opts.interactive === false) return;
+    const r = (box ??= host.getBoundingClientRect());
+    st.hx = clamp(((e.clientX - r.left) / r.width) * 2 - 1, -1, 1);
+    st.hy = clamp(((e.clientY - r.top) / r.height) * 2 - 1, -1, 1);
+    st.hover = true;
+    if (grab && e.pointerId === grab.id) {
+      const dx = e.clientX - grab.x0;
+      const dy = e.clientY - grab.y0;
+      if (!grab.moved && Math.hypot(dx, dy) > 6) grab.moved = true;
+      if (grab.moved) {
+        // Dragging across the card's width turns it half way round.
+        const cardW = (cssH * fit()) / aspect();
+        st.flip = grab.flip0 + (dx / cardW) * Math.PI;
+        st.pitch = clamp(grab.pitch0 + (dy / (cardW * aspect())) * 1.1, -0.7, 0.7);
+        const ms = e.timeStamp - grab.at;
+        if (ms > 0) {
+          grab.vel = grab.vel * 0.6 + ((st.flip - grab.was) / ms) * 400;
+          grab.at = e.timeStamp;
+          grab.was = st.flip;
+        }
+      }
+    }
+    kick();
+  };
+  const onDown = (e: PointerEvent) => {
+    onMove(e);
+    if (opts.interactive === false || opts.control !== "orbit" || e.button > 0 || still()) return;
+    grab = { id: e.pointerId, x0: e.clientX, y0: e.clientY, flip0: st.flip, pitch0: st.pitch, moved: false, vel: 0, at: e.timeStamp, was: st.flip };
+    st.flipVel = 0;
+    host.setPointerCapture?.(e.pointerId);
+  };
+  const onUp = (e: PointerEvent) => {
+    if (!grab || e.pointerId !== grab.id) return;
+    const g = grab;
+    grab = null;
+    if (g.moved) {
+      // Let go while spinning and it carries on to the face it was heading for.
+      const carry = e.timeStamp - g.at < 90 ? g.vel : 0;
+      st.flipVel = carry;
+      setTurns(Math.round((st.flip + carry * 0.16) / Math.PI));
+    }
+    if (e.pointerType !== "mouse") st.hover = false;
+    kick();
+  };
+  const onLeave = () => {
+    if (!grab) st.hover = false;
+    kick();
+  };
+  const forget = () => {
+    box = null;
+  };
+  // Phones take the graphics context away from background tabs. Build everything again when it returns.
+  const onLost = (e: Event) => {
+    e.preventDefault();
+    lost = true;
+  };
+  const onRestored = () => {
+    lost = false;
+    if (!gl) return;
+    layer = new CardLayer(gl);
+    front = layer.createFace();
+    back = layer.createFace();
+    ready = false;
+    shownSrcs = [];
+    void refreshArt();
+  };
+  const onTheme = () => void refreshArt();
+  canvas.addEventListener("webglcontextlost", onLost);
+  canvas.addEventListener("webglcontextrestored", onRestored);
+  host.addEventListener("pointermove", onMove);
+  host.addEventListener("pointerdown", onDown);
+  host.addEventListener("pointerup", onUp);
+  host.addEventListener("pointerleave", onLeave);
+  host.addEventListener("pointercancel", onUp);
+  host.addEventListener("pointerenter", forget);
+  window.addEventListener("scroll", forget, { passive: true, capture: true });
+  const ro = typeof ResizeObserver === "function" ? new ResizeObserver(() => size()) : null;
+  ro?.observe(host);
+  const io =
+    typeof IntersectionObserver === "function"
+      ? new IntersectionObserver((entries) => {
+          visible = entries[entries.length - 1].isIntersecting;
+          if (visible) kick();
+        })
+      : null;
+  io?.observe(host);
+  // Theme colours may be CSS variables, so look again when the page's theme changes.
+  const mo = typeof MutationObserver === "function" ? new MutationObserver(onTheme) : null;
+  mo?.observe(document.documentElement, { attributes: true, attributeFilter: ["class", "style", "data-theme"] });
+
+  size();
+  void refreshArt();
+
+  return {
+    get webgl() {
+      return !!layer;
+    },
+    flip(to) {
+      if (to === undefined || to !== odd(st.turns)) setTurns(st.turns + 1);
+    },
+    update(next) {
+      opts = { ...opts, ...next };
+      if (next.flipped !== undefined && next.flipped !== odd(st.turns)) {
+        st.turns += 1;
+      }
+      void refreshArt();
+      kick();
+    },
+    async toBlob(o = {}) {
+      if (!layer || !ready) return null;
+      const keep = [canvas.width, canvas.height];
+      if (o.width) {
+        canvas.width = o.width;
+        canvas.height = Math.round((o.width * keep[1]) / keep[0]);
+      }
+      draw((o.tilt?.y ?? 0) * 0.3, (o.tilt?.x ?? 0) * 0.42);
+      // Read the picture in the same task as the draw, before the browser clears it.
+      const blob = await new Promise<Blob | null>((res) => canvas.toBlob(res, "image/png"));
+      canvas.width = keep[0];
+      canvas.height = keep[1];
+      kick();
+      return blob;
+    },
+    destroy() {
+      destroyed = true;
+      cancelAnimationFrame(raf);
+      clearTimeout(nap);
+      host.removeEventListener("pointermove", onMove);
+      host.removeEventListener("pointerdown", onDown);
+      host.removeEventListener("pointerup", onUp);
+      host.removeEventListener("pointerleave", onLeave);
+      host.removeEventListener("pointercancel", onUp);
+      host.removeEventListener("pointerenter", forget);
+      window.removeEventListener("scroll", forget, { capture: true });
+      ro?.disconnect();
+      io?.disconnect();
+      mo?.disconnect();
+      canvas.removeEventListener("webglcontextlost", onLost);
+      canvas.removeEventListener("webglcontextrestored", onRestored);
+      probe.remove();
+      if (layer && front && back) {
+        layer.deleteFace(front);
+        layer.deleteFace(back);
+        layer.dispose();
+      }
+      setTimeout(() => {
+        if (!canvas.isConnected) gl?.getExtension("WEBGL_lose_context")?.loseContext();
+      }, 0);
+    },
+  };
+}
+
+/** Builds a card inside any element, for use without React. `overlay` is where HTML on top of the card goes. */
+export function mountCard(host: HTMLElement, options: CardOptions = {}): CardHandle & { overlay: HTMLElement } {
+  const css = cardStyles(options.aspect, options.fit);
+  const keep = host.style.aspectRatio || getComputedStyle(host).aspectRatio;
+  const positioned = getComputedStyle(host).position !== "static";
+  Object.assign(host.style, css.host, positioned ? { position: host.style.position } : null);
+  if (keep && keep !== "auto") host.style.aspectRatio = keep;
+  const canvas = document.createElement("canvas");
+  Object.assign(canvas.style, css.canvas);
+  canvas.setAttribute("aria-hidden", "true");
+  const overlay = document.createElement("div");
+  Object.assign(overlay.style, css.overlay);
+  host.append(canvas, overlay);
+  const handle = createCard({ host, canvas, overlay }, options);
+  return Object.assign(Object.create(handle), {
+    overlay,
+    destroy() {
+      handle.destroy();
+      canvas.remove();
+      overlay.remove();
+    },
+  });
+}
