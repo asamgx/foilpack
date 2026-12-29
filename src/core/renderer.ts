@@ -406,6 +406,9 @@ export class PackRenderer {
    */
   setFoil(next: FoilSettings): boolean {
     const was = this.set;
+    let same = true;
+    for (const k of Object.keys(next) as (keyof FoilSettings)[]) if (was[k] !== next[k]) same = false;
+    if (same) return false;
     this.set = { ...next };
     this.last.fill(NaN);
     const row = Math.max(2, Math.floor((1 - next.tearAt - 0.045) * NY));

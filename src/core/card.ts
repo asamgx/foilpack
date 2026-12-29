@@ -825,7 +825,7 @@ export function createCard(els: CardElements, initial: CardOptions = {}): CardHa
       st.lastY = rotX;
       st.lastFlip = st.flip;
       draw(rotX, rotY);
-      if (overlay) {
+      if (overlay && overlay.firstChild) {
         const pxPerUnit = (cssH * fit()) / aspect();
         overlay.style.transform = `perspective(${(+CAMERA * pxPerUnit).toFixed(1)}px) rotateY(${rotY.toFixed(4)}rad) rotateX(${(-rotX).toFixed(4)}rad)`;
         overlay.style.setProperty("--pk-tilt-x", st.tx.toFixed(3));

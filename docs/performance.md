@@ -28,6 +28,8 @@ There are no dependencies. A test fails if a pack-only or card-only page starts 
 
 For comparison, the same idle pack built with three.js and a physically based material, with no tear, is 194 kB, starts in 117 ms and uses 25 ms of the main thread each second while idle. That baseline is in `demo/bench/three.ts`.
 
+**These figures move with what else the machine is doing.** A second run later the same day, on a busier machine, gave about double for the idle rows. Compare two builds only when they are measured back to back.
+
 **Not measured:** time spent on the graphics card, which is where most of the drawing happens, and anything on a phone. One Android phone has been tried by eye. Treat the figures as a guide to the main-thread cost, not as a promise for your device.
 
 **Graphics memory, calculated:** a painted card front holds about 5 MB of textures at 512 pixels wide, and about 3.3 MB at 384, which is the default on small screens. Cards of one theme share one back.
@@ -36,7 +38,7 @@ For comparison, the same idle pack built with three.js and a physically based ma
 
 - Creases, ribs, embossing and the tear line are worked out once into a texture. A frame reads textures; it does not compute them.
 - The curl of the torn strip is done on the graphics card. Each frame the page sends about a dozen numbers and two draw calls for the pack.
-- Nothing is drawn when the picture would be the same. While only the idle float is moving, it draws about 30 frames a second and sleeps in between.
+- Nothing is drawn when the picture would be the same, and when nothing is moving it stops asking the browser for frames at all. While only the idle float is moving, it draws about 30 frames a second and sleeps in between.
 - Nothing reads layout while the pointer moves, and a frame allocates no memory.
 - It draws at up to two device pixels per CSS pixel, never more.
 - Art is drawn at the size it is shown, and the 2D canvases are freed once uploaded.
@@ -59,6 +61,8 @@ On a device that cannot keep up:
 **Do not put the tear amount in React state.** `onTear` fires every frame while someone is tearing. Setting state from it re-renders your component every frame. To move something with the tear, use the CSS variable `--pk-open`, which `Pack` sets on the element holding its children, or write to the DOM directly from `onTear`.
 
 **Size the element to what you need.** The canvas covers the whole element, at up to twice its CSS size in pixels. A full-screen stage on a large monitor is many pixels.
+
+**Turn idle motion off where it is not earning its keep.** A pack or card that floats and sways at rest draws about thirty frames a second. With `idle={false}` (and `hint={false}` on a pack) it costs nothing until someone touches it. For a row of cards people scroll past, that is usually the right trade.
 
 **Stop what is off screen.** The library stops drawing by itself when the element leaves the screen or the tab is hidden. `paused` stops it when you know better, for example behind a dialog.
 

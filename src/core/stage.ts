@@ -487,9 +487,12 @@ export function createStage(els: StageElements, initial: StageOptions = {}): Sta
 
   function place(it: Item, p: CardDraw, k: number) {
     const s = it.cur[6];
+    const bare = !it.overlay.firstChild && !it.opts.interactive;
+    const rotX = bare ? it.cur[3] : p.rotX;
+    const rotY = bare ? it.cur[4] : p.rotY;
     const next =
       `perspective(${(+CAMERA * ppu).toFixed(1)}px) translate3d(${(p.x * ppu).toFixed(2)}px,${(-p.y * ppu).toFixed(2)}px,${(p.z * ppu).toFixed(2)}px) ` +
-      `rotateY(${p.rotY.toFixed(4)}rad) rotateX(${(-p.rotX).toFixed(4)}rad) rotateZ(${(-p.rotZ).toFixed(4)}rad) scale(${s.toFixed(4)})|${k > 0.5 || it.order < 0 ? 0 : 1}|${it.order}`;
+      `rotateY(${rotY.toFixed(4)}rad) rotateX(${(-rotX).toFixed(4)}rad) rotateZ(${(-p.rotZ).toFixed(4)}rad) scale(${s.toFixed(4)})|${k > 0.5 || it.order < 0 ? 0 : 1}|${it.order}`;
     if (next === it.css) return;
     it.css = next;
     const st = it.overlay.style;
