@@ -58,4 +58,4 @@ If you work with a coding agent, `AGENTS.md` gives it these rules and the traps 
 
 ## Releases
 
-A release is one commit that sets the version in `package.json` and in `src/core/index.ts`, dates the changelog entries, and updates `ROADMAP.md`. It is then tagged `vX.Y.Z`. Publishing to npm is done by a maintainer.
+A release is one commit that sets the version everywhere it is written (a test lists the places), dates the changelog entries, and updates `ROADMAP.md`. A maintainer then tags it `vX.Y.Z`. Pushing the tag starts a workflow that runs the checks again and publishes both packages, the library and the playground, to npm. No token is stored: npm is set to trust that workflow in this repository.

@@ -1,0 +1,64 @@
+name: publish
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  id-token: write
+  contents: read
+
+concurrency:
+  group: publish
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: Check, then publish both packages to npm
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+      - name: The tag names the version in both packages, on a commit that is in main
+        run: |
+          test "v$(node -p "require('./package.json').version")" = "$GITHUB_REF_NAME"
+          test "v$(node -p "require('./playground/package.json').version")" = "$GITHUB_REF_NAME"
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/main
+      - name: npm is new enough to publish without a token
+        run: |
+          npm install -g npm@latest
+          node -e "const [a,b,c]=process.argv[1].split('.').map(Number); if (a<11||(a===11&&(b<5||(b===5&&c<1)))) { console.error('npm '+process.argv[1]+' is older than 11.5.1'); process.exit(1) }" "$(npm --version)"
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run typecheck
+      - run: npm run build
+      - run: npx playwright test --project=unit --project=chromium
+      - name: Publish the library
+        run: |
+          version=$(node -p "require('./package.json').version")
+          if npm view "@asamgx/foilpack@$version" version >/dev/null 2>&1; then
+            echo "@asamgx/foilpack@$version is already on npm"
+          else
+            npm publish
+          fi
+      - name: Publish the playground
+        working-directory: playground
+        run: |
+          version=$(node -p "require('./package.json').version")
+          if npm view "@asamgx/foilpack-playground@$version" version >/dev/null 2>&1; then
+            echo "@asamgx/foilpack-playground@$version is already on npm"
+          else
+            npm publish
+          fi
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: test-results-publish
+          path: test-results
+          retention-days: 7

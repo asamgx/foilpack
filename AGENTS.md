@@ -65,7 +65,7 @@ Maintainers only. In one commit:
 3. Tick what is done in `ROADMAP.md` and add what was learned.
 4. `npm run typecheck && npm run build && npm test` on a Mac. GitHub checks every push in Chromium on Linux only; the WebKit and iPhone-profile tests are yours to run before a release.
 
-After it is merged: tag it `vX.Y.Z` and push the tag. Publishing to npm is done by a maintainer by hand, twice: `npm publish` in the repository folder for the library, and again in `playground/` for the playground.
+After it is merged: tag it `vX.Y.Z` and push the tag. That starts `.github/workflows/publish.yml`, which runs the checks again and publishes both packages to npm. It holds no token: npm trusts this repository's workflow by name, so do not rename the file. It refuses a tag that does not match the version in both packages, or that is not on `main`. Run again after a failure, it skips a package that is already published.
 
 ## Where things are
 
