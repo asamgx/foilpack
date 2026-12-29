@@ -1,13 +1,13 @@
 # foilpack
 
-A foil card pack for the web that people tear open by hand, and the cards that come out of it. WebGL 2 with no 3D engine and no dependencies. It comes as React components and as plain JavaScript.
+A foil card pack for the web that people tear open by hand, and the cards that come out of it. On npm as `@asamgx/foilpack`. WebGL 2 with no 3D engine and no dependencies. It comes as React components and as plain JavaScript.
 
 Version 0.7. The API can still change before 1.0.
 
 ## Install
 
 ```sh
-npm install foilpack
+npm install @asamgx/foilpack
 ```
 
 ## Use it
@@ -16,7 +16,7 @@ A pack that opens, and five cards that rise out of it and fan into a hand:
 
 ```tsx
 import { useRef } from "react";
-import { Stage, StageCard, flagship, rise, fan, type StageHandle } from "foilpack";
+import { Stage, StageCard, flagship, rise, fan, type StageHandle } from "@asamgx/foilpack";
 
 export function Unwrapped({ cards }: { cards: { id: string; title: string; picture: string }[] }) {
   const stage = useRef<StageHandle>(null);
@@ -42,7 +42,7 @@ export function Unwrapped({ cards }: { cards: { id: string; title: string; pictu
 The same without React, for Svelte, Vue or a plain page:
 
 ```ts
-import { mountStage, flagship, rise, fan } from "foilpack/core";
+import { mountStage, flagship, rise, fan } from "@asamgx/foilpack/core";
 
 const element = document.getElementById("pack")!;
 const cards = [{ title: "First light", picture: "/cards/first-light.jpg" }];

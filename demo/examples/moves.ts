@@ -1,6 +1,6 @@
 // Your own moves. Every card has a pose (x, y, z, three turns, scale) in units where the
 // pack is 1 wide, and `to()` springs it there. `room` says how much the stage shows.
-import type { StageCardHandle } from "foilpack";
+import type { StageCardHandle } from "@asamgx/foilpack";
 
 /** The cards go round in a ring, face to the middle, then each turns over in a wave. */
 export async function carousel(cards: readonly StageCardHandle[]) {

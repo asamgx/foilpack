@@ -17,7 +17,7 @@ Everything the library exports and how it behaves. For changing how a pack and i
 
 ```tsx
 import type { ReactNode } from "react";
-import { Pack } from "foilpack";
+import { Pack } from "@asamgx/foilpack";
 
 // Works with nothing: a plain foil pack you can tear.
 export const plain = <Pack />;
@@ -63,7 +63,7 @@ Other options: `aspect`, `fit`, `seed`, `paused`, `interactive`, `openThreshold`
 ### Without React
 
 ```ts
-import { mountPack } from "foilpack/core";
+import { mountPack } from "@asamgx/foilpack/core";
 
 const element = document.getElementById("pack")!;
 const cardsElement = document.createElement("div");
@@ -73,7 +73,7 @@ pack.slot.append(cardsElement);   // goes behind the pack front
 pack.destroy();
 ```
 
-`foilpack/core` has no React in it.
+`@asamgx/foilpack/core` has no React in it.
 
 ## Stage: a pack and its cards in one canvas
 
@@ -81,7 +81,7 @@ A stage draws the pack and any number of cards in one canvas with one WebGL cont
 
 ```tsx
 import { useRef } from "react";
-import { Stage, StageCard, fan, flagship, rise, type CardContent, type StageHandle } from "foilpack";
+import { Stage, StageCard, fan, flagship, rise, type CardContent, type StageHandle } from "@asamgx/foilpack";
 
 type Story = { id: string; content: CardContent; art: string; href: string };
 
@@ -119,12 +119,12 @@ export function Stories({ cards }: { cards: Story[] }) {
 - HTML on a card that is underneath shows through the card over it, because every overlay sits above the canvas. The card on top is marked `data-pk-top`, so keep visible HTML to that one, for example `[data-pk-top] .label { opacity: 1 }`.
 - Cards are painted ahead of time in quiet moments while the pack is sealed, one at a time with a pause between them, so opening it finds them ready. A card that is on screen goes first, and a face that arrives late fades in. Cards of one theme share one back. `lazy` holds a card's art until `card.load()`; until then it is drawn as a back. `card.unload()` gives the textures back.
 - Memory, calculated: a loaded card front is about 5 MB of textures at the default 512 px (3.3 MB at 384 px, the default on small screens; set `cardResolution` to choose).
-- Without React: `mountStage(host, options)` then `stage.addCard(options)`, from `foilpack/core`.
+- Without React: `mountStage(host, options)` then `stage.addCard(options)`, from `@asamgx/foilpack/core`.
 
 ## Card
 
 ```tsx
-import { Card, type CardFace } from "foilpack";
+import { Card, type CardFace } from "@asamgx/foilpack";
 
 export function Loose({ front, back }: { front: CardFace; back: CardFace }) {
   return (
@@ -149,7 +149,7 @@ export function Loose({ front, back }: { front: CardFace; back: CardFace }) {
 - The card uses the same lighting code as the pack (`src/core/glsl.ts`), so they match.
 - `--pk-tilt-x` and `--pk-tilt-y` are set on the children's wrapper.
 - A ref gives `flip()`, `update(options)` and `toBlob({ tilt, width })`, which returns a PNG of the art at a fixed angle. HTML children are not in the image.
-- Without React: `mountCard(element, options)` from `foilpack/core`.
+- Without React: `mountCard(element, options)` from `@asamgx/foilpack/core`.
 - A standalone `Card` has its own WebGL context, and browsers allow only about 16. For more than a few cards, use the stage.
 
 ## Themes
@@ -165,7 +165,7 @@ A theme is one plain object that gives a pack and its cards a matching style. Ni
 - `ticket` (also `ticketLime`, `ticketViolet`): printed film like a cinema ticket. Poster lettering as big as the pack allows, a torn-off stub, print that keeps its colour. Uses the film finish.
 
 ```tsx
-import { Card, Pack, defineTheme, flagship } from "foilpack";
+import { Card, Pack, defineTheme, flagship } from "@asamgx/foilpack";
 
 const logo = { path: "M50 6 5 75 50 94 95 75Z" };
 
@@ -242,7 +242,7 @@ Every number has a safe range. A value outside it is pulled back in and reported
 `finish: "film"` is thin plastic film instead of stiff foil: the print keeps its colour everywhere, creases only darken it, and a soft sheen with a tight glint along the creases is added on top. Flat sachet shape with straight sides.
 
 ```ts
-import { mountPack } from "foilpack/core";
+import { mountPack } from "@asamgx/foilpack/core";
 
 mountPack(document.getElementById("pack")!, {
   seed: 3,

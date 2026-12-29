@@ -1,6 +1,6 @@
 // No theme at all: give a card its two faces yourself. Each face is a colour layer and,
 // if you want foil, a mask layer. A face can be a function, a picture, or SVG markup.
-import type { StageCardOptions } from "foilpack";
+import type { StageCardOptions } from "@asamgx/foilpack";
 
 const stripes = (a: string, b: string) => (ctx: CanvasRenderingContext2D, info: { width: number; height: number }) => {
   const { width: w, height: h } = info;

@@ -5,7 +5,7 @@ Ten minutes from nothing to a pack that opens and hands over its cards.
 ## Install
 
 ```sh
-npm install foilpack
+npm install @asamgx/foilpack
 ```
 
 It has no dependencies. React is only needed if you use the components.
@@ -15,7 +15,7 @@ It has no dependencies. React is only needed if you use the components.
 The pack fills the width of its element and keeps a 4:5 box unless you size it yourself.
 
 ```tsx
-import { Pack } from "foilpack";
+import { Pack } from "@asamgx/foilpack";
 
 export function Gift() {
   return (
@@ -34,7 +34,7 @@ A `Stage` draws the pack and its cards in one canvas. Cards start stacked inside
 
 ```tsx
 import { useRef } from "react";
-import { Stage, StageCard, fan, flagship, rise, type StageHandle } from "foilpack";
+import { Stage, StageCard, fan, flagship, rise, type StageHandle } from "@asamgx/foilpack";
 
 const CARDS = [
   { id: "a", title: "First light", picture: "/cards/first-light.jpg" },
@@ -67,10 +67,10 @@ A card needs a theme to lay out its words and picture. Here every card takes the
 
 ## 3. The same without React
 
-`foilpack/core` has no React in it. Use it from Svelte, Vue or a plain page.
+`@asamgx/foilpack/core` has no React in it. Use it from Svelte, Vue or a plain page.
 
 ```ts
-import { fan, flagship, mountStage, rise } from "foilpack/core";
+import { fan, flagship, mountStage, rise } from "@asamgx/foilpack/core";
 
 const element = document.getElementById("pack")!;
 const pictures = ["/cards/first-light.jpg", "/cards/night-shift.jpg", "/cards/summit.jpg"];
@@ -93,7 +93,7 @@ Give the element a size in CSS first. Call `stage.destroy()` when you remove it.
 Start with words and colours. A theme made with `defineTheme` keeps everything from the theme it starts from except what you change.
 
 ```tsx
-import { Stage, StageCard, defineTheme, flagship } from "foilpack";
+import { Stage, StageCard, defineTheme, flagship } from "@asamgx/foilpack";
 
 const royal = defineTheme(flagship, {
   name: "royal",

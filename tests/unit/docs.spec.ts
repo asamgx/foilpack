@@ -33,7 +33,7 @@ test("every complete example in the documentation compiles", () => {
     skipLibCheck: true,
     noEmit: true,
     baseUrl: root,
-    paths: { foilpack: ["./src/index.ts"], "foilpack/core": ["./src/core/index.ts"] },
+    paths: { "@asamgx/foilpack": ["./src/index.ts"], "@asamgx/foilpack/core": ["./src/core/index.ts"] },
   });
   const wrong = ts
     .getPreEmitDiagnostics(program)

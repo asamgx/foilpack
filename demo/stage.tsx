@@ -1,6 +1,6 @@
 import { StrictMode, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { Stage, StageCard, classic, fan, flagship, flip, pile, present, reveal, rise, type CardContent, type StageHandle } from "foilpack";
+import { Stage, StageCard, classic, fan, flagship, flip, pile, present, reveal, rise, type CardContent, type StageHandle } from "@asamgx/foilpack";
 import { CARDS, MARK, PICTURES, sceneMask } from "./sample";
 import "./demo.css";
 

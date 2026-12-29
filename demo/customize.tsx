@@ -1,7 +1,7 @@
 import { StrictMode, createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
-import { DEFAULT_COLORS, DEFAULT_FOIL, DEFAULT_INK, DEFAULT_LAYOUT, Stage, StageCard, VERSION, arcade, chrome, classic, deal, defineTheme, fan, flagship, flip, paper, pile, playful, present, reveal, rise, stack, ticket, ticketLime, ticketViolet } from "foilpack";
-import type { CardContent, CardPose, MoveOptions, PackDesign, StageCardHandle, StageCardOptions, StageHandle, StageOptions, Theme } from "foilpack";
+import { DEFAULT_COLORS, DEFAULT_FOIL, DEFAULT_INK, DEFAULT_LAYOUT, Stage, StageCard, VERSION, arcade, chrome, classic, deal, defineTheme, fan, flagship, flip, paper, pile, playful, present, reveal, rise, stack, ticket, ticketLime, ticketViolet } from "@asamgx/foilpack";
+import type { CardContent, CardPose, MoveOptions, PackDesign, StageCardHandle, StageCardOptions, StageHandle, StageOptions, Theme } from "@asamgx/foilpack";
 // @ts-ignore: plain JavaScript handed over by another project
 import { LOOKS as FILM_LOOKS, draw as filmDraw } from "../reference/wtfsiw-film/art.js";
 import cutFont from "../reference/wtfsiw-film/wtfsiw-cut.woff?url";

@@ -4,9 +4,25 @@ What changed in each version of foilpack, newest first. The format follows [Keep
 
 Nothing has been published to npm yet. Versions so far are local builds.
 
+## 0.7.8 - 2026-12-29
+
+The first version on npm.
+
+### Changed
+
+- The package is `@asamgx/foilpack`: `npm install @asamgx/foilpack`, and imports come from `@asamgx/foilpack` and `@asamgx/foilpack/core`. npm does not accept the plain name `foilpack`, because it is too close to an existing package. The library, the repository and the messages it logs are still called foilpack.
+
+### Added
+
+- The checks also run on Linux, with WebGL drawn in software, because GitHub's macOS machines were not always available.
+
+### Fixed
+
+- Tests that waited a fixed time now wait for frames or for the thing itself, so they pass on a machine that draws only a few frames a second.
+
 ## 0.7.7 - 2026-12-29
 
-The first version on npm: `npm install foilpack`. Nothing in the library's behaviour changed since 0.7.6; this version is documentation and repository work.
+Tagged, but never published: npm refused the name `foilpack` as too similar to an existing package. Nothing in the library's behaviour changed since 0.7.6; this version is documentation and repository work.
 
 ### Added
 

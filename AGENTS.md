@@ -4,7 +4,7 @@ How to work in this repository. Written for coding agents; it is also the shorte
 
 ## What this is
 
-foilpack is a browser library: a foil card pack people tear open, and the cards that come out. TypeScript, WebGL 2, no runtime dependencies. `src/core/` is the library, `src/react/` wraps it in components.
+foilpack is a browser library: a foil card pack people tear open, and the cards that come out. On npm it is `@asamgx/foilpack`, because npm does not accept the plain name. TypeScript, WebGL 2, no runtime dependencies. `src/core/` is the library, `src/react/` wraps it in components.
 
 ## Commands
 

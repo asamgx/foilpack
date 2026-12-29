@@ -156,7 +156,7 @@ To design the whole face yourself, give it layers. Each is an image, canvas, SVG
 A style (a `Theme`) dresses a pack and its cards as a set. Start from one and change values:
 
 ```ts
-import { defineTheme, flagship } from "foilpack";
+import { defineTheme, flagship } from "@asamgx/foilpack";
 
 export const royal = defineTheme(flagship, {
   name: "royal",
@@ -171,7 +171,7 @@ export const royal = defineTheme(flagship, {
 Or write the card frame yourself. A frame is a function that draws one layer of a card front from its content. `f.surface(color, kind)` gives you the right fill for the layer being drawn, so one piece of code draws both layers:
 
 ```ts
-import { cover, flagship, tracked, type FrameDraw, type Theme } from "foilpack";
+import { cover, flagship, tracked, type FrameDraw, type Theme } from "@asamgx/foilpack";
 
 const frame: FrameDraw = (ctx, f) => {
   const { width: w, height: h, content: c } = f;

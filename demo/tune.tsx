@@ -1,6 +1,6 @@
 import { StrictMode, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { Card, Pack, flagship, ticket, classic, type PackHandle, type Theme } from "foilpack";
+import { Card, Pack, flagship, ticket, classic, type PackHandle, type Theme } from "@asamgx/foilpack";
 import { CARDS, MARK, PICTURES } from "./sample";
 import "./demo.css";
 
