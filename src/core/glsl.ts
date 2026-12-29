@@ -2,9 +2,20 @@
 
 export const NOISE = /* glsl */ `
 float hash21(vec2 p){ p = fract(p*vec2(123.34,456.21)); p += dot(p,p+45.32); return fract(p.x*p.y); }
+// A random value for a whole-numbered cell, worked out in whole numbers. Every pixel gets
+// exactly the same answer for the same cell, however the cell was reached and whatever the
+// graphics chip. hash21 above takes the fraction of a large product, and some phones round
+// that differently for "this cell" and "the cell next to that one", so neighbours did not
+// meet and a grid of straight lines showed in the foil. Use this wherever cells must agree.
+float cellValue(highp ivec2 c, highp float salt){
+  highp uvec2 q = uvec2(c)*uvec2(1597334673u, 3812015801u)+floatBitsToUint(salt)*uvec2(2246822519u, 3266489917u);
+  highp uint n = (q.x^q.y)*1597334673u;
+  n ^= n>>15; n *= 2246822519u; n ^= n>>13;
+  return float(n>>8)*(1./16777216.);
+}
 float vnoise(vec2 p){
-  vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f);
-  return mix(mix(hash21(i),hash21(i+vec2(1,0)),f.x), mix(hash21(i+vec2(0,1)),hash21(i+vec2(1,1)),f.x), f.y);
+  highp vec2 fl = floor(p); highp ivec2 i = ivec2(fl); vec2 f = p-fl; f = f*f*(3.-2.*f);
+  return mix(mix(cellValue(i, 0.), cellValue(i+ivec2(1,0), 0.), f.x), mix(cellValue(i+ivec2(0,1), 0.), cellValue(i+ivec2(1,1), 0.), f.x), f.y);
 }
 float fbm(vec2 p){ float a=.5, s=0.; for(int i=0;i<4;i++){ s+=a*vnoise(p); p=p*2.03+7.1; a*=.5; } return s; }
 `;

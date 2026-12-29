@@ -4,6 +4,19 @@ What changed in each version of foilpack, newest first. The format follows [Keep
 
 Nothing has been published to npm yet. Versions so far are local builds.
 
+## 0.7.3 - 2026-12-29
+
+### Fixed
+
+- On some phones (seen on a Galaxy S25 Ultra in Chrome) straight horizontal and vertical lines ran across the foil in a regular grid. The noise behind the creases took the fraction of a large product, and those chips round that differently for a cell and for "the cell next to that one", so neighbouring cells did not meet. The noise now takes its cell values from whole-number arithmetic, which is the same everywhere. The big folds stay where they were for a given seed; the fine texture between them is new. The "ice" pattern on cards is fixed the same way. A test draws the noise as such a chip would and checks for cliffs. Found and diagnosed by the WTFSIW integration.
+- A fan of cards left to its own sizes is now made smaller until it fits across the stage, so a phone shows the whole hand. Sizes you give are used as they are.
+
+### Added
+
+- `card.room`: how much the stage shows, in the units poses use, and the width of a card. For fitting your own lay-outs.
+- `StageCardHandle`: the type of a card on a stage, under a name that does not clash with the React component `StageCard`.
+- `demo/all.html`: one page, made for a phone, that switches through every style and setting.
+
 ## 0.7.2 - 2026-12-29
 
 All of these come from the personal site being tried on a real phone.

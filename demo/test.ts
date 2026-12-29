@@ -1,8 +1,11 @@
 // The page the browser tests run on. It puts the library on the page and adds a few
 // helpers, so each test can build exactly what it needs.
 import * as F from "../src/core/index";
+import { NOISE } from "../src/core/glsl";
 
 const T = {
+  /** The shader noise shared by the pack and the cards, for tests that run it by itself. */
+  NOISE,
   /** Everything the library reported through callbacks, in order. */
   events: [] as string[],
   /** A new empty box of the given size, added to the page. */

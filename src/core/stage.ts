@@ -56,6 +56,11 @@ export interface StageCard {
   /** Where the card is right now. */
   readonly pose: Readonly<CardPose>;
   readonly order: number;
+  /**
+   * How much the stage shows, in the units poses use (the pack is 1 wide): the width and
+   * height in view at z 0, and the width of a card at scale 1. Lay-outs use it to fit.
+   */
+  readonly room: Readonly<{ width: number; height: number; card: number }>;
   /** Jump there. */
   set(pose: Partial<CardPose>, order?: number): void;
   /**
@@ -628,6 +633,10 @@ export function createStage(els: StageElements, initial: StageOptions = {}): Sta
       get order() {
         return it.order;
       },
+      get room() {
+        const height = packAspect() / fit();
+        return { width: (height * (host.clientWidth || 1)) / (host.clientHeight || 1), height, card: cardW() };
+      },
       set(p, order) {
         take(false);
         give(p, it.cur);
@@ -784,11 +793,21 @@ export function rise(cards: readonly StageCard[], o: { height?: number; stagger?
 export function fan(cards: readonly StageCard[], o: { y?: number; spread?: number; radius?: number; scale?: number; stagger?: number } = {}) {
   const n = cards.length;
   const spread = o.spread ?? Math.min(0.16, 0.8 / Math.max(1, n - 1));
-  const radius = o.radius ?? 3.2;
+  let radius = o.radius ?? 3.2;
+  let scale = o.scale ?? 0.6;
+  // Left to itself, the hand is made smaller until it fits across the stage, so a narrow
+  // screen shows all of it. Sizes you give are used as they are.
+  const room = cards[0]?.room;
+  if (room && o.radius === undefined && o.scale === undefined) {
+    const across = 2 * Math.sin(((n - 1) / 2) * spread) * radius + room.card * scale;
+    const k = Math.min(1, (room.width * 0.94) / across);
+    radius *= k;
+    scale *= k;
+  }
   return all(
     cards.map((c, i) => {
       const a = (i - (n - 1) / 2) * spread;
-      return c.to({ x: Math.sin(a) * radius, y: (o.y ?? -0.15) + (Math.cos(a) - 1) * radius, z: i * 0.004, rotX: 0, rotY: 0, rotZ: -a, scale: o.scale ?? 0.6, inPack: 0 }, { delay: i * (o.stagger ?? 45), order: i });
+      return c.to({ x: Math.sin(a) * radius, y: (o.y ?? -0.15) + (Math.cos(a) - 1) * radius, z: i * 0.004, rotX: 0, rotY: 0, rotZ: -a, scale, inPack: 0 }, { delay: i * (o.stagger ?? 45), order: i });
     }),
   );
 }

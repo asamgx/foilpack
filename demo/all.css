@@ -1,0 +1,20 @@
+:root { --bg: #0e0e13; --fg: #f1eee6; --line: rgba(241, 238, 230, 0.16); --chip: rgba(241, 238, 230, 0.06); --on: #f1eee6; --on-fg: #0e0e13; font: 14px/1.35 system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--fg); }
+:root[data-theme="light"] { --bg: #f1ede4; --fg: #1b1a20; --line: rgba(27, 26, 32, 0.16); --chip: rgba(27, 26, 32, 0.05); --on: #1b1a20; --on-fg: #f1ede4; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); transition: background 0.25s; -webkit-text-size-adjust: 100%; }
+.top { position: sticky; top: 0; z-index: 5; background: var(--bg); border-bottom: 1px solid var(--line); transition: background 0.25s; }
+.view { width: 100%; height: min(58dvh, 620px); touch-action: pan-y; }
+.bar { display: flex; gap: 8px; align-items: center; padding: 8px 12px; overflow-x: auto; scrollbar-width: none; }
+.bar::-webkit-scrollbar { display: none; }
+.meter { margin-left: auto; white-space: nowrap; font: 12px ui-monospace, SFMono-Regular, Menlo, monospace; opacity: 0.75; }
+.panel { padding: 4px 12px 40px; max-width: 760px; margin: 0 auto; }
+fieldset { border: 0; padding: 0; margin: 16px 0 0; display: flex; flex-wrap: wrap; gap: 6px; }
+legend { padding: 0; margin-bottom: 6px; font-size: 12px; font-weight: 600; opacity: 0.6; }
+button { font: inherit; font-weight: 600; color: inherit; cursor: pointer; min-height: 36px; padding: 6px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--chip); white-space: nowrap; }
+button[aria-pressed="true"] { background: var(--on); color: var(--on-fg); border-color: var(--on); }
+button.go { background: var(--on); color: var(--on-fg); border-color: var(--on); }
+button:focus-visible { outline: 2px solid #6aa3ff; outline-offset: 2px; }
+.note { font-size: 12px; opacity: 0.65; margin: 8px 0 0; }
+.links { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 20px; font-size: 13px; }
+.links a { color: inherit; }
+.tap { position: absolute; inset: 0; min-height: 0; padding: 0; background: none; border: 0; border-radius: 4%; }

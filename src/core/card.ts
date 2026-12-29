@@ -148,12 +148,14 @@ void main(){
     vec2 g = q*6.5; vec2 id = floor(g); float best = 9.; vec2 cell = id;
     for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
       vec2 n = id+vec2(float(i), float(j));
-      vec2 d = g-(n+vec2(hash21(n+u_seed), hash21(n+u_seed+31.)));
+      // Each patch's centre is looked up from the cells around it, so cells must agree.
+      highp ivec2 ni = ivec2(n);
+      vec2 d = g-(n+vec2(cellValue(ni, u_seed), cellValue(ni, u_seed+31.)));
       float dist = abs(d.x)+abs(d.y)*.8+.35*length(d);
       if (dist < best) { best = dist; cell = n; }
     }
-    phase = hash21(cell+7.+u_seed);
-    amt = .5+.5*hash21(cell+13.);
+    phase = cellValue(ivec2(cell), u_seed+7.);
+    amt = .5+.5*cellValue(ivec2(cell), 13.);
   } else if (u_pattern > .5) {
     float band = floor((atan(c.y, c.x)/6.28318+.5)*36.);
     phase = hash21(vec2(band, u_seed))*.6;
