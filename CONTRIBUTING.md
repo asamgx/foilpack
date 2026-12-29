@@ -25,7 +25,7 @@ npx playwright install chromium webkit   # once, for the browser tests
 2. Keep the change to one topic.
 3. Add a line to `CHANGELOG.md` for anything a user of the library would notice.
 4. Run `npm run typecheck && npm run build && npm test`.
-5. Open a pull request. The same checks run there and must pass.
+5. Open a pull request. The Node tests and the Chromium tests run there on Linux and must pass. WebKit is tested on a Mac: locally with `npm test`, and weekly on GitHub.
 
 If you work with a coding agent, `AGENTS.md` gives it these rules and the traps to avoid.
 
