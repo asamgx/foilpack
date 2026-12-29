@@ -249,7 +249,7 @@ For cards:
 | `tiltRange` | how far it tilts to the pointer | 0 to 2 | 1 |
 | `light` | `{ angle, exposure }`, as for the pack | | |
 
-On a stage, the stage's `light` lights the pack and every card, so they always agree.
+On a stage, the stage's `light` lights the pack and every card, so they always agree. A card lying on another card casts no shadow of its own, so a deck has one shadow and not twelve; fanned or lifted cards keep theirs.
 
 Try every one of these live at http://localhost:5199/tune.html when the demo server is running.
 

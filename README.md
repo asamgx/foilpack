@@ -268,8 +268,15 @@ Card demo: http://localhost:5199/card.html
 
 ## Roadmap
 
-1. Done: styles (Flagship, Classic), card frames drawn from content, free rotation and shape settings.
-2. Done: shared stage and movement helpers.
-3. PNG export for a card on a stage.
-4. Done: more styles (chrome, arcade, paper, playful), the print-shop default design, artwork from pictures, movable layout pieces, and the design guide.
-5. Two-image blend on a face that follows tilt, and a second art layer with parallax.
+foilpack is meant to be open source (MIT) on npm, for developers shipping a reveal: a year in review, a launch, a reward, a drop. A great default in ten lines, everything adjustable, and fast on a phone.
+
+Done so far: the pack, cards, the shared stage and its movement helpers, eight styles, artwork from pictures, layout pieces, fine control with safe limits, free rotation, the design guide.
+
+Next, in this order:
+
+1. **Release readiness.** Real iPhone, Android and Safari testing. Automated tests that run the checks now done by hand (open by drag, key and call; context loss; reduced motion; limits). Licence, changelog, contribution notes. A docs and demo site. First public release follows this step.
+2. **Visual designer.** A page where a pack and its cards are designed with sliders, colour pickers and uploads, and the result is copied out as a config. It is also the front page of the docs site.
+3. **More reveal moments.** Drag and flick cards on the stage. Rarity reveals. Hooks for sound and haptics. PNG export for a card on a stage, and a recording of a whole opening.
+4. **More formats and frameworks.** Svelte and Vue components and a plain script build. New objects: a box of packs, an envelope, a blister pack.
+
+Smaller items kept for later: a two-image blend on a card face that follows tilt, and a second art layer with parallax.

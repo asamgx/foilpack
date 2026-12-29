@@ -334,7 +334,7 @@ export function createStage(els: StageElements, initial: StageOptions = {}): Sta
       d.coat = coat;
       d.rough = rough;
       d.edge = it.edge;
-      d.shadow = shadowOf(o.shadow, 0.3) * (1 - k);
+      d.shadow = shadowOf(o.shadow, 0.3) * (1 - k) * (1 - resting(it));
       d.thick = within("thickness", o.thickness, 0, 3, 1);
       d.bend = 0.012 * within("bend", o.bend, 0, 3, 1);
       // Cards on a stage are lit by the stage's room, the same one as the pack.
@@ -343,6 +343,28 @@ export function createStage(els: StageElements, initial: StageOptions = {}): Sta
       layer.draw(face, backs.get(it.backKey) ?? face, d);
       place(it, d, k);
     }
+  }
+
+  /**
+   * How much a card lies flat on another card under it, from 0 to 1. A card resting on a
+   * deck casts no shadow of its own: the deck has one shadow, from its bottom card.
+   * Without this, a stack of twelve would lay twelve shadows over each other. Cards that
+   * only partly cover each other (a fan), or that are lifted well clear, keep theirs.
+   */
+  function resting(top: Item) {
+    const a = top.cur;
+    const w = cardW() * a[6], h = w * cardA();
+    let most = 0;
+    for (const under of sorted) {
+      if (under === top) break;
+      const b = under.cur;
+      if (under.order < 0 !== top.order < 0 || b[7] > 0.5) continue;
+      const cover = Math.max(0, 1 - Math.abs(a[0] - b[0]) / w) * Math.max(0, 1 - Math.abs(a[1] - b[1]) / h) * Math.min(1, b[6] / a[6]) * Math.max(0, 1 - Math.abs(a[5] - b[5]));
+      const lift = Math.min(1, Math.max(0, (a[2] - b[2] - 0.03) / 0.12));
+      const lying = Math.min(1, Math.max(0, (cover - 0.55) / 0.35)) * (1 - lift);
+      if (lying > most) most = lying;
+    }
+    return most;
   }
 
   /** Puts a card's HTML where the card was just drawn. Writes only when something moved. */
