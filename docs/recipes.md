@@ -81,7 +81,7 @@ export function Hand({ titles }: { titles: string[] }) {
 
 ## Put HTML on a card
 
-HTML on a card turns with the card and is hidden while the card is in the pack. All of it sits above the canvas, so HTML on a card underneath shows through the card lying on it. The card on top is marked `data-pk-top`; show your HTML only there.
+HTML on a card turns with the card and is hidden while the card is in the pack. Where another card lies over it, the HTML is cut away to match, so it does not show through. The cut follows the cards with a short lag while they fly, and its edge is straight where a card's corner is round. The stage does this by setting `clip-path` on the element that holds your HTML, so put a clip of your own on something inside it. The card on top is marked `data-pk-top`, if you want HTML only there.
 
 ```tsx
 import { Stage, StageCard, flagship } from "@asamgx/foilpack";

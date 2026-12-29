@@ -10,6 +10,14 @@ On npm as `@asamgx/foilpack` from 0.7.8. Versions before that were local builds 
 
 - `shape.teethDepth`: how deep the teeth along the sealed ends cut, as a multiple of the usual depth. 0 to 2.5, default 1; 0 is a straight edge.
 
+### Fixed
+
+- HTML on a card no longer shows through a card lying over it. Every card's HTML sits above the canvas, so a label on a card underneath used to be drawn on top of the card covering it. The stage now cuts each card's HTML to the part no other card covers, from the cards' positions, turned and tilted cards included, and clicks follow the cut. It sets `clip-path` on the card's overlay element to do it.
+
+  Measured with the processor slowed four times and twelve cards: no cost when only the top card carries HTML (29.5 ms of main thread a second before, 29.8 after); with HTML on all twelve, 31 before and 41 after while they sway, and 57 before and about 100 after while all twelve fly without pause, which is the worst case. The cut is redone at most fifteen times a second.
+
+  It adds 1.5 KB gzipped to a page that uses the stage. The size budgets for the whole library are raised to match, from 38 to 39.5 KB without React and from 40 to 41.5 KB with it. A page that uses only a pack or only a card is no larger.
+
 ### Changed
 
 - Pleats show. `creases.pleats` did almost nothing: the pleats were a fraction as strong as the creases, and the calm band under the seal flattened what was left. At the default they are now short ridges running out of each sealed end, and at 2 they are plain to see. This changes the default look of every pack that is not on the film finish, slightly, just under the top seal and above the bottom one. Measured as the average difference between neighbouring pixels in a band under the top seal: 0.30 with pleats off, and at the default 0.46 before and 5.8 now. Set `creases.pleats` to 0 for the old look.

@@ -2,6 +2,7 @@ import { CARD_TEXTURES, CardLayer, HOLO_PATTERNS, cardFinish, cardLook, paintCar
 import { within } from "./limits";
 import { pageIsLight, themeFor, wantsLight } from "./scheme";
 import { CAMERA } from "./glsl";
+import { clipOf, newPlaced, onCard, placeCard, without, type Placed } from "./cover";
 import { DEFAULT_ASPECT, DEFAULT_FIT, createPack, packStyles, type PackElements, type PackFrame, type PackScene } from "./pack";
 import type { PackHandle, PackOptions } from "./types";
 
@@ -62,7 +63,10 @@ export type StageCardOptions = Pick<CardOptions, "theme" | "content" | "art" | "
 
 /** A card on a stage: where it is and how to move it. */
 export interface StageCard {
-  /** Real HTML over the card. It turns with the card and takes pointer events in stacking order. */
+  /**
+   * Real HTML over the card. It turns with the card and takes pointer events in stacking order.
+   * The stage sets its `clip-path`, to cut the HTML away where another card lies over this one.
+   */
   readonly overlay: HTMLElement;
   /** Where the card is right now. */
   readonly pose: Readonly<CardPose>;
@@ -121,6 +125,9 @@ export interface StageElements extends PackElements {
 
 const PRINTED = ["theme", "content", "art", "artMask", "frame", "front", "back", "holoPattern", "texture", "seed"] as const;
 const FADE_MS = 220;
+const CLIP_MS = 66;
+const LEAN_STEP = 0.06;
+const COVER_GROW = 2.5;
 const N = 8;
 const KEYS = ["x", "y", "z", "rotX", "rotY", "rotZ", "scale", "inPack"] as const;
 
@@ -154,6 +161,10 @@ interface Item {
   leanX: number;
   leanY: number;
   css: string;
+  placed: Placed;
+  placedFor: Float64Array;
+  covers: boolean;
+  clip: string;
   edge: [number, number, number];
   edgeKey: string;
   api: StageCard;
@@ -167,6 +178,9 @@ export function createStage(els: StageElements, initial: StageOptions = {}): Sta
   const backs = new Map<string, Face>();
   let sorted: Item[] = [];
   let resort = true;
+  let reclip = true;
+  let clippedAt = 0;
+  let clipTimer = 0;
   let dirty = true;
   let frame: PackFrame = { dt: 0, tiltX: 0, tiltY: 0, bob: 0, open: 0, opened: false, calm: false };
   let ppu = 100;
@@ -199,7 +213,18 @@ export function createStage(els: StageElements, initial: StageOptions = {}): Sta
     pageLight = pageIsLight(host);
     repaint(was !== light());
   };
-  const scene: PackScene = { step, behind: () => drawCards(true), front: () => drawCards(false), themed };
+  const scene: PackScene = {
+    step,
+    behind: () => drawCards(true),
+    front: () => {
+      drawCards(false);
+      if (!reclip || clipTimer) return;
+      const wait = CLIP_MS - (performance.now() - clippedAt);
+      if (wait > 0) clipTimer = window.setTimeout(clipOverlays, wait);
+      else clipOverlays();
+    },
+    themed,
+  };
   const pack = createPack({ ...els, scene }, opts);
   let gl = canvas.getContext("webgl2");
   let layer = gl && pack.webgl ? new CardLayer(gl) : null;
@@ -386,6 +411,7 @@ export function createStage(els: StageElements, initial: StageOptions = {}): Sta
     if (resort) {
       sorted = [...items].sort((a, b) => a.order - b.order);
       resort = false;
+      reclip = true;
       sorted.forEach((it, i) => it.overlay.toggleAttribute("data-pk-top", i === sorted.length - 1 && it.order >= 0));
     }
     const sealed = frame.open === 0 && !frame.opened;
@@ -481,6 +507,9 @@ export function createStage(els: StageElements, initial: StageOptions = {}): Sta
   function tuck(it: Item) {
     if (it.css === "away") return;
     it.css = "away";
+    it.covers = false;
+    it.placedFor[0] = NaN;
+    reclip = true;
     it.overlay.style.opacity = "0";
     it.overlay.style.pointerEvents = "none";
   }
@@ -493,6 +522,25 @@ export function createStage(els: StageElements, initial: StageOptions = {}): Sta
     const next =
       `perspective(${(+CAMERA * ppu).toFixed(1)}px) translate3d(${(p.x * ppu).toFixed(2)}px,${(-p.y * ppu).toFixed(2)}px,${(p.z * ppu).toFixed(2)}px) ` +
       `rotateY(${rotY.toFixed(4)}rad) rotateX(${(-rotX).toFixed(4)}rad) rotateZ(${(-p.rotZ).toFixed(4)}rad) scale(${s.toFixed(4)})|${k > 0.5 || it.order < 0 ? 0 : 1}|${it.order}`;
+    const was = it.placedFor;
+    now[0] = p.x;
+    now[1] = p.y;
+    now[2] = p.z;
+    now[3] = p.rotX - it.leanX;
+    now[4] = p.rotY - it.leanY;
+    now[5] = p.rotZ;
+    now[6] = s;
+    now[7] = it.leanX;
+    now[8] = it.leanY;
+    let same = it.covers === it.order >= 0;
+    for (let i = 0; i < 9; i++) if (!(Math.abs(now[i] - was[i]) < (i < 7 ? 1e-4 : LEAN_STEP))) same = false;
+    if (!same) {
+      was.set(now);
+      const w = cardW() * ppu;
+      placeCard(it.placed, p.x * ppu, -p.y * ppu, p.z * ppu, p.rotY, -p.rotX, -p.rotZ, s, w, w * cardA(), +CAMERA * ppu);
+      it.covers = it.order >= 0;
+      reclip = true;
+    }
     if (next === it.css) return;
     it.css = next;
     const st = it.overlay.style;
@@ -501,6 +549,43 @@ export function createStage(els: StageElements, initial: StageOptions = {}): Sta
     st.opacity = shown ? "1" : "0";
     st.pointerEvents = shown ? "auto" : "none";
     st.zIndex = String(1000 + it.order);
+  }
+
+  const local = new Float64Array(8);
+  const now = new Float64Array(9);
+  function clipOverlays() {
+    reclip = false;
+    clipTimer = 0;
+    clippedAt = performance.now();
+    const w = cardW() * ppu, h = w * cardA();
+    for (let i = 0; i < sorted.length; i++) {
+      const it = sorted[i];
+      let clip = "";
+      if (it.covers && it.overlay.firstChild) {
+        const mine = it.placed.box;
+        let pieces: number[][] | null = null;
+        for (let j = i + 1; j < sorted.length; j++) {
+          const top = sorted[j];
+          if (!top.covers) continue;
+          const q = top.placed.quad, b = top.placed.box;
+          if (b[2] < mine[0] || b[0] > mine[2] || b[3] < mine[1] || b[1] > mine[3]) continue;
+          const mx = (b[0] + b[2]) / 2, my = (b[1] + b[3]) / 2;
+          let seen = true;
+          for (let c = 0; c < 4 && seen; c++) {
+            const dx = q[c * 2] - mx, dy = q[c * 2 + 1] - my, grow = 1 + COVER_GROW / Math.max(1, Math.hypot(dx, dy));
+            seen = onCard(it.placed, mx + dx * grow, my + dy * grow, local, c * 2);
+          }
+          if (!seen) continue;
+          pieces = without(pieces ?? [[-w / 2, -h / 2, w / 2, -h / 2, w / 2, h / 2, -w / 2, h / 2]], local);
+          if (!pieces.length) break;
+        }
+        if (pieces) clip = clipOf(pieces, w, h);
+      }
+      if (clip !== it.clip) {
+        it.clip = clip;
+        it.overlay.style.clipPath = clip;
+      }
+    }
   }
 
   function sizeOverlays() {
@@ -513,6 +598,7 @@ export function createStage(els: StageElements, initial: StageOptions = {}): Sta
       st.height = `${(w * cardA()).toFixed(2)}px`;
       st.margin = `${(-w * cardA() * 0.5).toFixed(2)}px 0 0 ${(-w * 0.5).toFixed(2)}px`;
       it.css = "";
+      it.placedFor[0] = NaN;
     }
     wake();
   }
@@ -570,6 +656,10 @@ export function createStage(els: StageElements, initial: StageOptions = {}): Sta
       leanX: 0,
       leanY: 0,
       css: "",
+      placed: newPlaced(),
+      placedFor: new Float64Array(9).fill(NaN),
+      covers: false,
+      clip: "",
       edge: [0.8, 0.6, 0.2],
       edgeKey: "",
       api: null as unknown as StageCard,
@@ -714,6 +804,7 @@ export function createStage(els: StageElements, initial: StageOptions = {}): Sta
     destroy() {
       destroyed = true;
       ro?.disconnect();
+      clearTimeout(clipTimer);
       canvas.removeEventListener("webglcontextlost", onLost);
       canvas.removeEventListener("webglcontextrestored", onRestored);
       for (const it of [...items]) it.api.remove();

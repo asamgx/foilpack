@@ -116,7 +116,7 @@ export function Stories({ cards }: { cards: Story[] }) {
 - New cards start stacked inside the pack. `stage.open()` opens it without a drag.
 - A `StageCard` takes the stage's `theme` unless it has its own. Changing the stage's `theme` or `design` repaints without a remount.
 - `StageCard`'s ref is the card. Its children are real HTML over the card, turned with it, hidden while the card is in the pack, and they take pointer events in stacking order. `interactive` makes the card lean to the pointer over it.
-- HTML on a card that is underneath shows through the card over it, because every overlay sits above the canvas. The card on top is marked `data-pk-top`, so keep visible HTML to that one, for example `[data-pk-top] .label { opacity: 1 }`.
+- HTML on a card is cut away where another card lies over it: the stage sets `clip-path` on the card's overlay element, from the cards' positions. It costs nothing for a card with no HTML or with nothing over it. The card on top is marked `data-pk-top`, for HTML you want on that one only, for example `[data-pk-top] .label { opacity: 1 }`.
 - Cards are painted ahead of time in quiet moments while the pack is sealed, one at a time with a pause between them, so opening it finds them ready. A card that is on screen goes first, and a face that arrives late fades in. Cards of one theme share one back. `lazy` holds a card's art until `card.load()`; until then it is drawn as a back. `card.unload()` gives the textures back.
 - Memory, calculated: a loaded card front is about 5 MB of textures at the default 512 px (3.3 MB at 384 px, the default on small screens; set `cardResolution` to choose).
 - Without React: `mountStage(host, options)` then `stage.addCard(options)`, from `@asamgx/foilpack/core`.

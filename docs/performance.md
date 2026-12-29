@@ -12,8 +12,8 @@ Measured on one Apple-silicon Mac in Chromium, from production builds, with the 
 |---|---|
 | Only a pack | 17 kB |
 | Only a card | 11 kB |
-| A pack, cards, one theme and the moves | 27 kB |
-| Everything, through the React entry | 40 kB |
+| A pack, cards, one theme and the moves | 29 kB |
+| Everything, through the React entry | 41 kB |
 
 There are no dependencies. A test fails if a pack-only or card-only page starts to carry the rest.
 

@@ -51,7 +51,7 @@ The customization demo (`npm run playground`), grown into the way people design 
 - [x] On ordinary-density screens the crimped ends of the pack look noisy.
 - [x] Pleats and teeth change so little at phone size that their settings seem to do nothing. Pleats were nearly invisible at any size: their strength was a fraction of the creases', and the calm band that keeps the small words readable sat on top of them. Teeth were always cut to one depth, so few teeth made a shallow wave. Still true: teeth are the pack's outline, so a dark pack on a dark page hides them.
 - [x] A card at rest uses more of the main thread than it needs to. It now costs about half, and nothing at all with `idle` off. What is left is the cost of drawing thirty frames a second.
-- [ ] HTML placed on a card shows through a card lying over it, so visible HTML is best kept to the top card.
+- [x] HTML placed on a card shows through a card lying over it, so visible HTML is best kept to the top card. Each card's HTML is now cut to the part no other card covers. Known limits: the cut lags by up to 66 ms while cards fly, is straight across a covering card's round corners, and is not redone when HTML is added to a card that is already lying still under another.
 - [ ] `design.note` is only printed by the ticket theme.
 - [ ] In one app, moving from 0.2 to 0.7 added 2.3 KB to a pack-only bundle where our own measurement predicted less. The difference is not explained yet.
 - [ ] One test run hung once for several minutes and could not be reproduced in 36 repeats. The cause is unknown.
