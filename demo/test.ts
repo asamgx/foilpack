@@ -11,7 +11,6 @@ const T = {
     return el;
   },
   wait: (ms: number) => new Promise<void>((r) => setTimeout(r, ms)),
-  /** Waits for a number of frames to be drawn. On a slow machine that is the honest unit, not milliseconds. */
   async frames(n: number) {
     for (let i = 0; i < n; i++) await new Promise<void>((r) => requestAnimationFrame(() => r()));
   },
