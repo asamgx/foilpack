@@ -1,0 +1,88 @@
+# AGENTS.md
+
+How to work in this repository. Written for coding agents; it is also the shortest orientation for a person. `CONTRIBUTING.md` says the same in prose.
+
+## What this is
+
+foilpack is a browser library: a foil card pack people tear open, and the cards that come out. TypeScript, WebGL 2, no runtime dependencies. `src/core/` is the library, `src/react/` wraps it in components.
+
+## Commands
+
+```sh
+npm install                               # also builds dist/
+npx playwright install chromium webkit    # once, for the browser tests
+npm run typecheck
+npm run build                             # dist/
+npm test                                  # everything
+npm run test:unit                         # no browser, a few seconds
+npm run dev                               # demo pages on http://localhost:5199
+npm run playground                        # the customization demo
+```
+
+Before you say something is done: `npm run typecheck && npm run build && npm test`.
+
+## Things that will trip you
+
+- **Build before testing sizes.** The browser tests load the source, but `tests/unit/size.spec.ts` reads `dist/`. A stale `dist/` gives wrong results.
+- **The browser tests need the demo server on port 5199.** Playwright starts it, or reuses one that is already running.
+- **Tests do not judge looks.** After a change to anything drawn, open the page and look. `demo/test.html` puts the library on `window.F` for quick experiments.
+- **The version is in two places:** `package.json` and `VERSION` in `src/core/index.ts`.
+- **Shader text** is written as ``const NAME = () => /* glsl */ `...`;``. The build shrinks what it finds in that exact form, and the function keeps unused shaders out of other people's bundles.
+- **No function call or object spread at the top of a module to build an export.** Bundlers cannot drop it. `tests/unit/size.spec.ts` catches this.
+- **`reference/site-look/` is private and ignored by git.** Never commit it. The demo works without it.
+
+## Rules
+
+Each of these is enforced by a test where one is named.
+
+1. **Comments: almost none.** Allowed: a doc comment on anything exported and on its options; tool directives; a one-line `// why:` for a constraint no test can catch; anything in `demo/examples/`. When you learn something the hard way, write a test, not a comment. Enforced by `tests/unit/comments.spec.ts`.
+2. **Everything exported is documented.** A doc comment says what the thing is, its unit, its range and its default. Same test.
+3. **Every number a caller can set has a range.** It goes through `within()` in `src/core/limits.ts`, gets a row in the table in `docs/designing.md`, and a control in `demo/customize.tsx`. No setting may stop the pack being readable, tearable or smooth.
+4. **No runtime dependencies, and no growth by accident.** Budgets are in `tests/unit/size.spec.ts`. Raise one only on purpose and say so in the changelog.
+5. **Nothing new in the per-frame path without a measurement.** Say what you measured and how.
+6. **A bug fix comes with a test that fails without it.**
+7. **Code in the documentation compiles.** Any fenced block in `README.md` or `docs/` that starts with an `import` line is type-checked by `tests/unit/docs.spec.ts`.
+8. **Documentation states what is true and measured, in plain words.** If something has not been tested, say so. No claims without a number or a test behind them.
+9. **Accessibility is not optional.** The pack is a button with a name, opens by keyboard, honours reduced motion, and still opens without WebGL. Tests cover each; keep them passing.
+
+## Workflow
+
+1. Branch from `main`. Do not commit to `main` directly.
+2. Keep a change to one topic.
+3. Add a line to `CHANGELOG.md` for anything a user of the library would notice.
+4. Open a pull request. The checks must pass.
+
+Commit messages: a subject in the imperative, under 72 characters, then a body that says what changed for a user of the library and why.
+
+## Releasing
+
+Maintainers only. In one commit:
+
+1. Set the version in `package.json` and in `src/core/index.ts`.
+2. Move the changelog entries under a heading for that version, with the date.
+3. Tick what is done in `ROADMAP.md` and add what was learned.
+4. `npm run typecheck && npm run build && npm test`.
+
+After it is merged: tag it `vX.Y.Z` and push the tag. Publishing to npm is done by a maintainer by hand.
+
+## Where things are
+
+| Path | What |
+|---|---|
+| `src/core/renderer.ts` | Draws the pack |
+| `src/core/card.ts` | Draws cards; the standalone card |
+| `src/core/stage.ts` | A pack and cards in one canvas; card moves |
+| `src/core/pack.ts` | Input, animation and state of the pack |
+| `src/core/glsl.ts` | Lighting and noise shared by pack and cards |
+| `src/core/art.ts` | The built-in pack artwork |
+| `src/core/theme*.ts` | The built-in themes |
+| `src/core/scheme.ts` | Light and dark looks |
+| `src/core/limits.ts` | Keeps settings in range |
+| `src/core/types.ts` | Every pack option, documented |
+| `src/react/` | `Pack`, `Card`, `Stage`, `StageCard` |
+| `demo/customize.tsx` | The playground |
+| `demo/examples/` | Worked examples shown in the playground |
+| `tests/unit/` | Run in Node |
+| `tests/browser/` | Drive the library in Chromium and WebKit |
+| `docs/` | Guides and the reference |
+| `reference/` | Another project's artwork, used by two demo pages |

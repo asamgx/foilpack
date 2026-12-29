@@ -44,6 +44,9 @@ The same without React, for Svelte, Vue or a plain page:
 ```ts
 import { mountStage, flagship, rise, fan } from "foilpack/core";
 
+const element = document.getElementById("pack")!;
+const cards = [{ title: "First light", picture: "/cards/first-light.jpg" }];
+
 const stage = mountStage(element, {
   theme: flagship,
   design: { title: "Unwrapped" },
@@ -84,10 +87,12 @@ Measured in Chromium on one Apple-silicon Mac with the processor slowed four tim
 
 ## Where it has been tested
 
-195 automated tests run in Chromium and in WebKit, Safari's engine, at desktop and phone sizes. By hand it has been tried on one Android phone in Chrome. A real iPhone and desktop Safari have not been tried yet.
+The automated tests run in Chromium and in WebKit, Safari's engine, at desktop and phone sizes, on every push. By hand it has been tried on one Android phone in Chrome. A real iPhone and desktop Safari have not been tried yet.
 
 ## Documentation
 
+- [Getting started](docs/getting-started.md): from nothing to a pack that hands over its cards.
+- [Recipes](docs/recipes.md): short answers to common needs.
 - [Reference](docs/reference.md): every component, option and behaviour.
 - [Designing a pack](docs/designing.md): from the defaults to your own theme.
 - [Roadmap](ROADMAP.md), [changelog](CHANGELOG.md), [contributing](CONTRIBUTING.md).

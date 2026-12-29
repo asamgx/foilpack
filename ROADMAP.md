@@ -9,14 +9,15 @@ Items are in the order they are planned. Nothing here is promised by a date.
 - [x] Automated tests in Chromium and WebKit, a changelog, the MIT licence.
 - [x] Public repository.
 - [ ] Tested by hand on a real iPhone and in desktop Safari. One Android phone has been tried.
-- [ ] Tests run on every push (GitHub Actions).
+- [x] Tests run on every push and pull request (GitHub Actions).
 - [ ] Published to npm, so `npm install foilpack` works.
 - [x] Licence texts for the two open fonts under `reference/`.
 
 ## 2. Documentation
 
-- [ ] A getting-started guide: a pack, then a pack with cards, in React and without it.
-- [ ] Recipes: cards laid out as a grid, a card brought forward and turned over, HTML on a card, a long deck on a phone, opening from a button, a server-rendered page.
+- [x] A getting-started guide: a pack, then a pack with cards, in React and without it.
+- [x] Recipes: cards laid out as a grid, a card brought forward and turned over, HTML on a card, a long deck on a phone, opening from a button, a server-rendered page.
+- [x] Every complete example in the documentation is type-checked by a test.
 - [ ] A guide to writing a theme, grown from the worked examples in the playground.
 - [ ] Notes on performance: what costs what, and how to measure it on your own page.
 - [ ] A documentation site with the playground as its front page.
