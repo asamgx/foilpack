@@ -15,6 +15,11 @@ Nothing has been published to npm yet. Versions so far are local builds.
 
 If you set `holo` on cards and liked the old look, raise `metal` alongside it.
 
+### Fixed
+
+- A pack or stage never came to rest. Since 0.5.0 it re-applied its foil settings every frame in a way that marked the picture as changed, so it kept drawing about thirty times a second even with `idle` and `hint` off, or after its wrapper had dropped away. It now stops asking for frames when nothing is moving. Measured with the processor slowed four times: a still pack went from 26 ms of the main thread each second to 0.1.
+- A card with no HTML on it restyled its HTML layer on every frame of its idle sway. It no longer does. A swaying card at rest went from about 35 ms of the main thread each second to about 17, in two separate measurements.
+
 ## 0.7.9 - 2026-12-29
 
 ### Fixed
