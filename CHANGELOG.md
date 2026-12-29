@@ -4,6 +4,13 @@ What changed in each version of foilpack, newest first. The format follows [Keep
 
 Nothing has been published to npm yet. Versions so far are local builds.
 
+## Unreleased
+
+### Added
+
+- `docs/themes.md`: writing a theme, in seven steps from a recolour to your own card faces.
+- `docs/performance.md`: what the library costs, what you control, and how to measure it on your own page.
+
 ## 0.7.8 - 2026-12-29
 
 The first version on npm.

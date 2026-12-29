@@ -81,9 +81,9 @@ The playground has a control for every setting, shows the frame rate, and writes
 
 ## Size and speed
 
-Minified and gzipped: about 17 KB for a page that uses only the pack, 10 KB for only a card, 39 KB for everything through the React entry. A size test keeps these from growing unnoticed.
+Minified and gzipped: about 17 kB for a page that uses only the pack, 11 kB for only a card, 40 kB for everything through the React entry. A size test keeps these from growing unnoticed.
 
-Measured in Chromium on one Apple-silicon Mac with the processor slowed four times: a pack with five cards starts in about 45 ms and uses about 0.6 ms of the main thread per frame while opening. The same pack built with three.js, with no tear, is 194 KB and starts in about 117 ms. Graphics-card time is not measured, and phones have not been measured yet.
+Measured in Chromium on one Apple-silicon Mac with the processor slowed four times: a pack with five cards starts in about 45 ms and uses about 0.6 ms of the main thread per frame while opening. The same pack built with three.js, with no tear, is 194 KB and starts in about 117 ms. Graphics-card time is not measured, and phones have not been measured yet. [More](docs/performance.md).
 
 ## Where it has been tested
 
@@ -93,8 +93,10 @@ The automated tests run in Chromium and in WebKit, Safari's engine, at desktop a
 
 - [Getting started](docs/getting-started.md): from nothing to a pack that hands over its cards.
 - [Recipes](docs/recipes.md): short answers to common needs.
+- [Designing a pack](docs/designing.md): from the defaults to your own artwork.
+- [Writing a theme](docs/themes.md): a matching look for a pack and its cards.
+- [Performance](docs/performance.md): what it costs, what you control, how to measure.
 - [Reference](docs/reference.md): every component, option and behaviour.
-- [Designing a pack](docs/designing.md): from the defaults to your own theme.
 - [Roadmap](ROADMAP.md), [changelog](CHANGELOG.md), [contributing](CONTRIBUTING.md).
 
 ## Licence
