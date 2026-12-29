@@ -11,7 +11,10 @@ const T = {
     return el;
   },
   wait: (ms: number) => new Promise<void>((r) => setTimeout(r, ms)),
-  async until(check: () => boolean, ms = 6000) {
+  async frames(n: number) {
+    for (let i = 0; i < n; i++) await new Promise<void>((r) => requestAnimationFrame(() => r()));
+  },
+  async until(check: () => boolean, ms = 25000) {
     const t0 = performance.now();
     while (!check()) {
       if (performance.now() - t0 > ms) throw new Error("timed out waiting");

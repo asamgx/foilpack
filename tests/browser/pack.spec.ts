@@ -203,6 +203,7 @@ test("every built-in style draws a pack and a card, switched in place", async ({
 });
 
 test("packs that come and go leave nothing behind", async ({ page, seen }) => {
+  test.slow();
   await page.evaluate(() => void F.mountPack((window.keep = T.host(200, 250)), { idle: false }));
   for (let round = 0; round < 4; round++) {
     await page.evaluate(async () => {

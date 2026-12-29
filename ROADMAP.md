@@ -10,7 +10,7 @@ Items are in the order they are planned. Nothing here is promised by a date.
 - [x] Public repository.
 - [ ] Tested by hand on a real iPhone and in desktop Safari. One Android phone has been tried.
 - [x] Tests run on every push and pull request (GitHub Actions).
-- [ ] Published to npm, so `npm install foilpack` works.
+- [x] Published to npm, so `npm install foilpack` works.
 - [x] Licence texts for the two open fonts under `reference/`.
 
 ## 2. Documentation
@@ -34,7 +34,7 @@ The customization demo (`npm run playground`), grown into the way people design 
 - [ ] The result written out for React, for plain JavaScript and as JSON, and read back in.
 - [ ] Ready-made starting points.
 - [ ] Controls for motion checked the way the others were. They only show while the pack is touched, so the script that compared pictures could not cover them.
-- [ ] Started with one command, `npx foilpack`, once the package is on npm.
+- [ ] Started with one command, `npx foilpack`.
 
 ## 4. Known weak spots
 

@@ -2,12 +2,12 @@
 
 A foil card pack for the web that people tear open by hand, and the cards that come out of it. WebGL 2 with no 3D engine and no dependencies. It comes as React components and as plain JavaScript.
 
-Version 0.7. The API can still change before 1.0. It is not on npm yet.
+Version 0.7. The API can still change before 1.0.
 
 ## Install
 
 ```sh
-npm install github:asamgx/foilpack
+npm install foilpack
 ```
 
 ## Use it

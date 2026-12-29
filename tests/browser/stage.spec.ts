@@ -70,10 +70,10 @@ test("the card on top is marked, and the mark follows the order", async ({ page 
     const stage = F.mountStage(T.host(420, 560), { theme: F.flagship, hidden: true, idle: false });
     const cards = [0, 1, 2].map((i) => stage.addCard({ content: { title: `Card ${i}` } }));
     cards.forEach((c, i) => c.set({ x: i * 0.1, inPack: 0 }, i));
-    await T.wait(300);
+    await T.until(() => cards[2].overlay.hasAttribute("data-pk-top"));
     const before = cards.map((c) => c.overlay.hasAttribute("data-pk-top"));
     cards[0].set({}, 9);
-    await T.wait(300);
+    await T.until(() => cards[0].overlay.hasAttribute("data-pk-top"));
     return { before, after: cards.map((c) => c.overlay.hasAttribute("data-pk-top")) };
   });
   expect(r.before).toEqual([false, false, true]);
@@ -190,25 +190,19 @@ test("a finger moving over a card does not make it lean; a mouse does", async ({
     card.set({ x: 0, y: 0, inPack: 0 });
     await card.load();
     const el = card.overlay;
-    const settled = async () => {
-      let last = "";
-      for (let i = 0; i < 60; i++) {
-        await T.wait(120);
-        const now = el.style.transform;
-        if (now && now === last) return now;
-        last = now;
-      }
-      return last;
-    };
     const move = (pointerType: string) => {
       const b = el.getBoundingClientRect();
       el.dispatchEvent(new PointerEvent("pointermove", { pointerType, clientX: b.left + b.width * 0.9, clientY: b.top + b.height * 0.2, bubbles: true }));
     };
-    const rest = await settled();
+    await T.until(() => el.style.transform !== "");
+    await T.frames(12);
+    const rest = el.style.transform;
     move("touch");
-    const afterTouch = await settled();
+    await T.frames(12);
+    const afterTouch = el.style.transform;
     move("mouse");
-    const afterMouse = await settled();
+    let afterMouse = rest;
+    await T.until(() => (afterMouse = el.style.transform) !== rest).catch(() => {});
     return { placed: rest !== "", touchMoved: afterTouch !== rest, mouseMoved: afterMouse !== rest };
   });
   expect(r).toEqual({ placed: true, touchMoved: false, mouseMoved: true });
