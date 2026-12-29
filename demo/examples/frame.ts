@@ -1,6 +1,6 @@
 // Your own card: a theme with its own `frame` (the face) and `back`. Start from a built-in
 // theme with defineTheme and change what you need. `light` says what differs on a light page.
-import { cover, defineTheme, flagship, type FrameDraw } from "foilpack";
+import { cover, defineTheme, flagship, type FrameDraw } from "@asamgx/foilpack";
 
 const face: FrameDraw = (ctx, f) => {
   const { width: w, height: h, content, layer } = f;

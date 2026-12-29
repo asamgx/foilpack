@@ -1,6 +1,6 @@
 import { Activity, StrictMode, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { Pack, Stage, StageCard, flagship } from "foilpack";
+import { Pack, Stage, StageCard, flagship } from "@asamgx/foilpack";
 
 function App() {
   const [shown, setShown] = useState(true);

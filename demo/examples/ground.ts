@@ -1,6 +1,6 @@
 // Your own ground: a function instead of a pattern name. It is called once for the
 // colours and once for the mask, and the pack's words and mark are printed on top of it.
-import type { PackDesign } from "foilpack";
+import type { PackDesign } from "@asamgx/foilpack";
 
 export const dotGround: PackDesign["pattern"] = (ctx, info) => {
   const { width: w, height: h, colors, layer } = info;

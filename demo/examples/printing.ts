@@ -1,7 +1,7 @@
 // Your own printing for the whole pack: `design.draw` replaces the built-in artwork.
 // It receives the colours after CSS variables are resolved, the rest of the design
 // (title, small print and so on), and the seed.
-import type { PackDesign } from "foilpack";
+import type { PackDesign } from "@asamgx/foilpack";
 
 export const posterPrinting: PackDesign["draw"] = (ctx, info) => {
   const { width: w, height: h, crimp, colors, ink, foil, layer, design } = info;

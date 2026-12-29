@@ -1,6 +1,6 @@
 import { StrictMode, useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { Pack, Stage, StageCard, arcade, chrome, classic, deal, defineTheme, flagship, paper, playful, ticket, ticketLime, type StageHandle, type Theme } from "foilpack";
+import { Pack, Stage, StageCard, arcade, chrome, classic, deal, defineTheme, flagship, paper, playful, ticket, ticketLime, type StageHandle, type Theme } from "@asamgx/foilpack";
 import { CARDS, MARK, PICTURES, sceneMask } from "./sample";
 import "./demo.css";
 

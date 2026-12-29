@@ -1,6 +1,6 @@
 import { StrictMode, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { Card, type ArtSource, type HoloPattern } from "foilpack";
+import { Card, type ArtSource, type HoloPattern } from "@asamgx/foilpack";
 import "./demo.css";
 
 const MARK = "M50 6 5 75 50 94 95 75ZM41 20 50 26 59 20M50 26V94M5 75 50 54 95 75";

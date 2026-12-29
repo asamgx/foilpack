@@ -15,10 +15,10 @@
     "noEmit": true,
     "isolatedModules": true,
     "paths": {
-      "foilpack": [
+      "@asamgx/foilpack": [
         "./src/index.ts"
       ],
-      "foilpack/core": [
+      "@asamgx/foilpack/core": [
         "./src/core/index.ts"
       ]
     }

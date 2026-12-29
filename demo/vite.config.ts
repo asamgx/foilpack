@@ -17,6 +17,9 @@ export default defineConfig({
   plugins: [react(), copySiteLook],
   build: { rollupOptions: { input: Object.fromEntries(["index", "customize", "card", "styles", "stage", "film", "tune"].map((n) => [n, fileURLToPath(new URL(`./${n}.html`, import.meta.url))])) } },
   resolve: {
-    alias: { foilpack: fileURLToPath(new URL("../src/index.ts", import.meta.url)) },
+    alias: [
+      { find: /^@asamgx\/foilpack\/core$/, replacement: fileURLToPath(new URL("../src/core/index.ts", import.meta.url)) },
+      { find: /^@asamgx\/foilpack$/, replacement: fileURLToPath(new URL("../src/index.ts", import.meta.url)) },
+    ],
   },
 });

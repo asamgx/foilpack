@@ -1,6 +1,6 @@
 import { StrictMode, useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { Pack, type PackFinish, type PackHandle, type PackPattern, type TearDirection } from "foilpack";
+import { Pack, type PackFinish, type PackHandle, type PackPattern, type TearDirection } from "@asamgx/foilpack";
 import "./demo.css";
 
 const MARK = "M50 6 5 75 50 94 95 75ZM41 20 50 26 59 20M50 26V94M5 75 50 54 95 75";

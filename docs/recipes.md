@@ -18,7 +18,7 @@ Short answers to common needs. Every block that starts with an `import` is type-
 Every card knows how much the stage shows, in the same units its position uses (the pack is 1 wide). Use that to size a grid that fits any screen.
 
 ```ts
-import { deal, type CardPose, type StageCardHandle } from "foilpack/core";
+import { deal, type CardPose, type StageCardHandle } from "@asamgx/foilpack/core";
 
 export function grid(cards: readonly StageCardHandle[], columns: number) {
   const { width, height, card } = cards[0].room;
@@ -42,7 +42,7 @@ Anything inside a `StageCard` is real HTML laid over the card. A button that cov
 
 ```tsx
 import { useRef, useState } from "react";
-import { Stage, StageCard, fan, flagship, flip, present, rise, type StageHandle } from "foilpack";
+import { Stage, StageCard, fan, flagship, flip, present, rise, type StageHandle } from "@asamgx/foilpack";
 
 export function Hand({ titles }: { titles: string[] }) {
   const stage = useRef<StageHandle>(null);
@@ -84,7 +84,7 @@ export function Hand({ titles }: { titles: string[] }) {
 HTML on a card turns with the card and is hidden while the card is in the pack. All of it sits above the canvas, so HTML on a card underneath shows through the card lying on it. The card on top is marked `data-pk-top`; show your HTML only there.
 
 ```tsx
-import { Stage, StageCard, flagship } from "foilpack";
+import { Stage, StageCard, flagship } from "@asamgx/foilpack";
 
 export function WithLinks({ stories }: { stories: { title: string; href: string }[] }) {
   return (
@@ -108,7 +108,7 @@ The handle from a ref, or from `mountStage`, has `open()` and `reset()`. After a
 
 ```tsx
 import { useRef } from "react";
-import { Stage, StageCard, fan, flagship, rise, stack, type StageHandle } from "foilpack";
+import { Stage, StageCard, fan, flagship, rise, stack, type StageHandle } from "@asamgx/foilpack";
 
 export function Replayable() {
   const stage = useRef<StageHandle>(null);
@@ -148,7 +148,7 @@ To stop people tearing it themselves, set `interactive={false}`. `open()` still 
 `onTear` is called with the tear amount, from 0 to 1, each time it changes. It is not called when the pack is first shown.
 
 ```ts
-import { mountPack } from "foilpack/core";
+import { mountPack } from "@asamgx/foilpack/core";
 
 const bar = document.querySelector<HTMLElement>("#progress")!;
 
@@ -169,7 +169,7 @@ In React, a `Pack` also sets the CSS variable `--pk-open` on the element that ho
 Each painted card holds a few megabytes of pictures on the graphics card. For a long deck, mark cards `lazy` and keep only the ones near the current card painted. A card that is not painted is drawn as a card back.
 
 ```ts
-import type { StageCardHandle } from "foilpack/core";
+import type { StageCardHandle } from "@asamgx/foilpack/core";
 
 export function keepNear(cards: readonly StageCardHandle[], current: number, reach = 2) {
   cards.forEach((card, i) => {
@@ -187,7 +187,7 @@ Without WebGL 2 the pack shows its flat artwork and still opens, but cards are n
 
 ```tsx
 import { useState } from "react";
-import { Stage, StageCard, flagship } from "foilpack";
+import { Stage, StageCard, flagship } from "@asamgx/foilpack";
 
 export function Safe({ titles }: { titles: string[] }) {
   const [drawn, setDrawn] = useState(true);
@@ -217,7 +217,7 @@ The React entry is a client module. A component that passes functions to `Pack` 
 ```tsx
 "use client";
 
-import { Pack } from "foilpack";
+import { Pack } from "@asamgx/foilpack";
 
 export default function OpenMe() {
   return <Pack design={{ title: "Hello" }} onOpen={() => console.log("opened")} />;
@@ -231,7 +231,7 @@ On the server it renders plain markup, and WebGL starts after the page loads. If
 `art` lays a picture over the whole front. `artMask` is a second picture that says what the first is made of: on black, red is bare metal, green is rainbow foil and blue is raised.
 
 ```ts
-import { mountPack } from "foilpack/core";
+import { mountPack } from "@asamgx/foilpack/core";
 
 mountPack(document.getElementById("pack")!, {
   design: {
@@ -250,7 +250,7 @@ The built-in words are printed over the picture. `layout: false` removes all of 
 By default a pack follows the page: the built-in look is dark foil on a dark page and a light pack on a light one. A theme of your own looks the same everywhere unless you give it a `light` part.
 
 ```ts
-import { defineTheme, flagship, mountPack } from "foilpack/core";
+import { defineTheme, flagship, mountPack } from "@asamgx/foilpack/core";
 
 const mine = defineTheme(flagship, {
   name: "mine",
