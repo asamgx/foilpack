@@ -5,10 +5,10 @@ Ten minutes from nothing to a pack that opens and hands over its cards.
 ## Install
 
 ```sh
-npm install github:asamgx/foilpack
+npm install foilpack
 ```
 
-foilpack is not on npm yet, so it is installed from GitHub. It has no dependencies. React is only needed if you use the components.
+It has no dependencies. React is only needed if you use the components.
 
 ## 1. A pack
 

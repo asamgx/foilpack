@@ -6,7 +6,7 @@ Nothing has been published to npm yet. Versions so far are local builds.
 
 ## 0.7.7 - 2026-12-29
 
-Documentation and repository only. Nothing in the library's behaviour changed.
+The first version on npm: `npm install foilpack`. Nothing in the library's behaviour changed since 0.7.6; this version is documentation and repository work.
 
 ### Added
 
