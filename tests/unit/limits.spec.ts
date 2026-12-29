@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { within } from "../../src/core/limits";
+import { cardFinish } from "../../src/core/card";
 import { finishOf, foilSettings } from "../../src/core/pack";
 import { RARITIES, defineTheme, flagship, rarityLevel } from "../../src/core/theme";
 
@@ -106,4 +107,11 @@ test("rarity names map to levels, and anything unknown is common", () => {
   expect(rarityLevel("LEGENDARY")).toBe(4);
   expect(rarityLevel(undefined)).toBe(0);
   expect(rarityLevel("mythic")).toBe(0);
+});
+
+test("holo by name is foil on a pack and print with rainbow over it on a card", () => {
+  expect(finishOf("holo").metal).toBeGreaterThan(0.8);
+  const [metal, holo] = cardFinish({ finish: "holo" });
+  expect(metal).toBeLessThan(0.3);
+  expect(holo).toBeGreaterThan(0.8);
 });

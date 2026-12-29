@@ -46,6 +46,8 @@ vec3 toScreen(vec3 c){
   return pow(c*(curve(m)/m), vec3(1./2.2));
 }
 
+const float HOLO_LIGHT = .5;
+const float HOLO_REST = .04;
 vec3 foilShade(vec3 srgb, float bare, float metal, float holo, float phase, float coat, float rough, vec3 N, vec3 NG, vec3 V){
   vec3 alb = pow(srgb, vec3(2.2));
   vec3 R = reflect(-V, N);
@@ -54,13 +56,17 @@ vec3 foilShade(vec3 srgb, float bare, float metal, float holo, float phase, floa
   float diff = .5+.5*dot(N, normalize(vec3(.35,.6,.7)));
   vec3 print = srgb*clamp(.55+.53*diff, 0., 1.04);
   vec3 foil = E*alb*mix(.85, 1.25, bare);
-  vec3 rainbow = spectrum(dot(R.xy, vec2(.7,.45))+phase);
-  vec3 Eh = E/(1.+.6*E);
-  foil = mix(foil, E*alb*.75+Eh*rainbow*rainbow*.3, holo*.85);
   vec3 col = mix(print, toScreen(foil), metal);
-  vec3 gloss = env(reflect(-V, NG), min(rough+.3, 1.))*coat*(.03+.5*fres)*(1.-bare);
+  vec3 RG = reflect(-V, NG);
+  vec3 soft = env(RG, min(rough+.3, 1.));
+  vec3 gloss = soft*coat*(.03+.5*fres)*(1.-bare);
   gloss /= 1.+gloss;
-  vec3 lit = 1.-(1.-pow(col, vec3(2.2)))*(1.-gloss);
+  vec3 rainbow = spectrum(dot(RG.xy, vec2(.7,.45))+phase);
+  float lamp = max(soft.r, max(soft.g, soft.b));
+  float thin = mix(mix(.12, 1., dot(srgb, vec3(.3, .6, .1))), 1., max(bare, metal));
+  vec3 sheen = rainbow*rainbow*holo*thin*(HOLO_REST+HOLO_LIGHT*smoothstep(1., 2.6, lamp));
+  sheen /= 1.+sheen;
+  vec3 lit = 1.-(1.-pow(col, vec3(2.2)))*(1.-gloss)*(1.-sheen);
   return pow(lit, vec3(1./2.2));
 }
 `;

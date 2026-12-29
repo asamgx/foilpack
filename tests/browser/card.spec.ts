@@ -89,3 +89,36 @@ test("content with no theme to lay it out is pointed out, once", async ({ page, 
   expect(seen.warnings()).toHaveLength(1);
   expect(seen.warnings()[0]).toContain("no theme");
 });
+
+test("under holo the picture keeps its light and dark", async ({ page }) => {
+  const r = await page.evaluate(async () => {
+    const halves = (ctx: CanvasRenderingContext2D, info: { width: number; height: number }) => {
+      ctx.fillStyle = "#101010";
+      ctx.fillRect(0, 0, info.width, info.height);
+      ctx.fillStyle = "#f0f0f0";
+      ctx.fillRect(0, 0, info.width / 2, info.height);
+    };
+    const plain = (ctx: CanvasRenderingContext2D, info: { width: number; height: number }) => {
+      ctx.fillStyle = "#000";
+      ctx.fillRect(0, 0, info.width, info.height);
+    };
+    const face = { color: halves, mask: plain };
+    const card = F.mountCard(T.host(300, 420), { front: face, back: face, frame: false, finish: "holo", holoPattern: "lines", idle: false, shadow: false });
+    await T.wait(600);
+    const bmp = await createImageBitmap((await card.toBlob({ width: 300, tilt: { x: 0, y: 0 } }))!);
+    const c = document.createElement("canvas");
+    c.width = bmp.width;
+    c.height = bmp.height;
+    const ctx = c.getContext("2d")!;
+    ctx.drawImage(bmp, 0, 0);
+    const mean = (x: number) => {
+      const d = ctx.getImageData(x, bmp.height * 0.3, 40, 120).data;
+      let sum = 0;
+      for (let i = 0; i < d.length; i += 4) sum += 0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2];
+      return sum / (d.length / 4);
+    };
+    return { light: mean(bmp.width * 0.2), dark: mean(bmp.width * 0.68) };
+  });
+  expect(r.light).toBeGreaterThan(195);
+  expect(r.dark).toBeLessThan(75);
+});
