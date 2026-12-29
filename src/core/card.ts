@@ -151,8 +151,8 @@ void main(){
 const VS = /* glsl */ `#version 300 es
 const float CAM = ${CAMERA};
 in vec2 a_uv;
-uniform vec2 u_size, u_rot;
-uniform vec3 u_pos;
+uniform vec2 u_size;
+uniform vec3 u_rot, u_pos;
 uniform float u_layer, u_bend, u_canvasAR, u_viewH;
 out vec2 v_uv; out vec3 v_p; out vec3 v_n; out vec3 v_t; out vec3 v_b;
 void main(){
@@ -161,7 +161,8 @@ void main(){
   vec3 t = vec3(u_size.x, 0., -u_bend*8.*c.x);
   vec3 b = vec3(0., u_size.y, 0.);
   float cx = cos(u_rot.x), sx = sin(u_rot.x), cy = cos(u_rot.y), sy = sin(u_rot.y);
-  mat3 r = mat3(cy,0.,-sy, 0.,1.,0., sy,0.,cy)*mat3(1.,0.,0., 0.,cx,sx, 0.,-sx,cx);
+  float cz = cos(u_rot.z), sz = sin(u_rot.z);
+  mat3 r = mat3(cy,0.,-sy, 0.,1.,0., sy,0.,cy)*mat3(1.,0.,0., 0.,cx,sx, 0.,-sx,cx)*mat3(cz,sz,0., -sz,cz,0., 0.,0.,1.);
   vec3 wp = r*p+u_pos;
   v_uv = a_uv; v_p = wp; v_t = r*t; v_b = r*b; v_n = r*normalize(cross(t, b));
   float w = CAM-wp.z;
@@ -184,7 +185,7 @@ void main(){
   float sd = length(max(q, 0.))+min(max(q.x, q.y), 0.)-u_corner;
   if (u_edgePass > 1.5) {
     // Shadow: the card's own outline, soft, laid down first.
-    o = vec4(0., 0., 0., (1.-smoothstep(-.1, .01, sd))*u_shadow);
+    o = vec4(0., 0., 0., (1.-smoothstep(-.1*u_size.x, .01*u_size.x, sd))*u_shadow);
     return;
   }
   float aa = fwidth(sd)+1e-5;
@@ -214,7 +215,7 @@ void main(){
   o = vec4(toScreen(col)*a, a);
 }`;
 
-interface Face {
+export interface Face {
   art: WebGLTexture;
   mask: WebGLTexture;
   bake: WebGLTexture;
@@ -223,6 +224,10 @@ interface Face {
 export interface CardDraw {
   rotX: number;
   rotY: number;
+  /** Turn within the card's own plane, as in a fanned hand. */
+  rotZ: number;
+  /** Width of the card. The pack is 1 wide. */
+  width: number;
   x: number;
   y: number;
   z: number;
@@ -331,13 +336,14 @@ export class CardLayer {
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     gl.useProgram(this.prog);
     gl.bindVertexArray(this.quad);
-    gl.uniform2f(u.u_size, 1, d.aspect);
-    gl.uniform2f(u.u_rot, d.rotX, d.rotY);
+    const W = d.width;
+    gl.uniform2f(u.u_size, W, W * d.aspect);
+    gl.uniform3f(u.u_rot, d.rotX, d.rotY, d.rotZ);
     gl.uniform3f(u.u_pos, d.x, d.y, d.z);
-    gl.uniform1f(u.u_bend, d.bend);
+    gl.uniform1f(u.u_bend, d.bend * W);
     gl.uniform1f(u.u_canvasAR, d.canvasAR);
     gl.uniform1f(u.u_viewH, d.viewH);
-    gl.uniform1f(u.u_corner, d.corner);
+    gl.uniform1f(u.u_corner, d.corner * W);
     gl.uniform3f(u.u_edge, d.edge[0], d.edge[1], d.edge[2]);
     gl.uniform1f(u.u_metal, d.metal);
     gl.uniform1f(u.u_holo, d.holo);
@@ -354,15 +360,15 @@ export class CardLayer {
     if (d.shadow > 0) {
       gl.uniform1f(u.u_edgePass, 2);
       gl.uniform1f(u.u_shadow, d.shadow);
-      gl.uniform1f(u.u_layer, -0.05);
-      gl.uniform3f(u.u_pos, d.x + Math.sin(d.rotY) * 0.03, d.y - 0.05, d.z);
+      gl.uniform1f(u.u_layer, -0.05 * W);
+      gl.uniform3f(u.u_pos, d.x + Math.sin(d.rotY) * 0.03 * W, d.y - 0.05 * W, d.z);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
       gl.uniform3f(u.u_pos, d.x, d.y, d.z);
     }
     gl.uniform1f(u.u_edgePass, 1);
     for (let n = 1; n <= 3; n++) {
       const i = showsBack ? n : 4 - n;
-      gl.uniform1f(u.u_layer, -THICK * (i / 4));
+      gl.uniform1f(u.u_layer, -THICK * W * (i / 4));
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     }
     gl.uniform1f(u.u_edgePass, 0);
@@ -370,7 +376,7 @@ export class CardLayer {
     const face = showsBack ? back : front;
     gl.cullFace(showsBack ? gl.FRONT : gl.BACK);
     gl.uniform1f(u.u_back, showsBack ? 1 : 0);
-    gl.uniform1f(u.u_layer, showsBack ? -THICK : 0);
+    gl.uniform1f(u.u_layer, showsBack ? -THICK * W : 0);
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, face.art);
     gl.activeTexture(gl.TEXTURE1);
@@ -395,8 +401,6 @@ export class CardLayer {
   }
 }
 
-const PATTERNS: HoloPattern[] = ["plain", "rays", "ice", "lines", "dots"];
-const TEXTURES: CardTexture[] = ["none", "linen", "brushed", "etched"];
 const clamp = (v: number, lo: number, hi: number) => (v < lo ? lo : v > hi ? hi : v);
 
 /** Turns any art source into a canvas of the given size. */
@@ -445,7 +449,7 @@ async function load(src: ArtSource, w: number, h: number, layer: "color" | "mask
   return el;
 }
 
-function parseColor(probe: HTMLElement, value: string): [number, number, number] {
+export function parseColor(probe: HTMLElement, value: string): [number, number, number] {
   probe.style.color = "";
   probe.style.color = value;
   const m = getComputedStyle(probe).color.match(/[\d.]+/g);
@@ -475,6 +479,67 @@ export function cardStyles(aspect = 1.4, fit = 0.8) {
       transformOrigin: "50% 50%",
     },
   } as const;
+}
+
+/** What a card is made of: the prop if given, else the theme's setting for this rarity, else the theme's default. */
+export function cardLook(opts: CardOptions) {
+  const s = opts.theme?.card;
+  const by = s?.byRarity?.[RARITIES[rarityLevel(opts.content?.rarity)]];
+  return {
+    finish: opts.finish ?? by?.finish ?? s?.finish ?? "gloss",
+    holoPattern: opts.holoPattern ?? by?.holoPattern ?? s?.holoPattern ?? "plain",
+    texture: opts.texture ?? by?.texture ?? s?.texture ?? "none",
+    edge: opts.edge ?? by?.edge ?? s?.edge ?? opts.theme?.foil ?? "#e9c877",
+    corner: opts.corner ?? by?.corner ?? s?.corner ?? 0.045,
+  };
+}
+
+/** The four finish numbers for a card: metal, holo, lacquer, roughness. */
+export function cardFinish(opts: CardOptions): [number, number, number, number] {
+  const f = cardLook(opts).finish;
+  if (typeof f === "string") return FINISH[f];
+  return [f.metal ?? 0.12, f.holo ?? 0, f.coat ?? 1, f.rough ?? 0.15];
+}
+
+export const HOLO_PATTERNS: HoloPattern[] = ["plain", "rays", "ice", "lines", "dots"];
+export const CARD_TEXTURES: CardTexture[] = ["none", "linen", "brushed", "etched"];
+
+export interface PaintedFaces {
+  /** Colour layer and mask layer. */
+  front?: [HTMLCanvasElement, HTMLCanvasElement];
+  back?: [HTMLCanvasElement, HTMLCanvasElement];
+}
+
+/**
+ * Draws a card's faces to canvases: through the theme's frame when there is one,
+ * otherwise from the `front` and `back` layers given. `css` resolves CSS colours.
+ */
+export async function paintCardFaces(opts: CardOptions, css: (v: string) => string, w: number, h: number, want = { front: true, back: true }): Promise<PaintedFaces> {
+  const s = opts.theme;
+  const framed = !!s && opts.frame !== false && !opts.front;
+  const palette = s ? { colors: [0, 1, 2, 3].map((i) => css(s.colors[i] ?? s.colors[0])) as FrameInfo["colors"], ink: css(s.ink), foil: css(s.foil) } : null;
+  const paint = (draw: FrameDraw, which: "color" | "mask", art: CanvasImageSource | null) => {
+    const cv = document.createElement("canvas");
+    cv.width = w;
+    cv.height = h;
+    const ctx = cv.getContext("2d")!;
+    ctx.fillStyle = "#000";
+    ctx.fillRect(0, 0, w, h);
+    draw(ctx, { width: w, height: h, layer: which, ...palette!, font: s!.fontFamily ?? DEFAULT_FONT, content: opts.content ?? {}, art, hasArt: !!opts.art, rarity: rarityLevel(opts.content?.rarity), surface: surfaceFor(which) });
+    return cv;
+  };
+  const out: PaintedFaces = {};
+  if (want.front) {
+    if (framed) {
+      const [art, artMask] = await Promise.all([opts.art ? load(opts.art, w, h, "color") : null, opts.artMask ? load(opts.artMask, w, h, "mask") : null]);
+      out.front = [paint(s!.frame, "color", art), paint(s!.frame, "mask", artMask)];
+    } else out.front = await Promise.all([rasterise(opts.front?.color, w, h, "color"), rasterise(opts.front?.mask, w, h, "mask")]);
+  }
+  if (want.back) {
+    if (s && !opts.back) out.back = [paint(s.back, "color", null), paint(s.back, "mask", null)];
+    else out.back = await Promise.all([rasterise(opts.back?.color, w, h, "color"), rasterise(opts.back?.mask, w, h, "mask")]);
+  }
+  return out;
 }
 
 export function createCard(els: CardElements, initial: CardOptions = {}): CardHandle {
@@ -526,24 +591,8 @@ export function createCard(els: CardElements, initial: CardOptions = {}): CardHa
   let cssH = 1;
   const odd = (n: number) => ((n % 2) + 2) % 2 === 1;
 
-  /** What the card is made of: the prop if given, else the theme's setting for this rarity, else the theme's default. */
-  function look() {
-    const s = opts.theme?.card;
-    const by = s?.byRarity?.[RARITIES[rarityLevel(opts.content?.rarity)]];
-    return {
-      finish: opts.finish ?? by?.finish ?? s?.finish ?? "gloss",
-      holoPattern: opts.holoPattern ?? by?.holoPattern ?? s?.holoPattern ?? "plain",
-      texture: opts.texture ?? by?.texture ?? s?.texture ?? "none",
-      edge: opts.edge ?? by?.edge ?? s?.edge ?? opts.theme?.foil ?? "#e9c877",
-      corner: opts.corner ?? by?.corner ?? s?.corner ?? 0.045,
-    };
-  }
-
-  function finish(): [number, number, number, number] {
-    const f = look().finish;
-    if (typeof f === "string") return FINISH[f];
-    return [f.metal ?? 0.12, f.holo ?? 0, f.coat ?? 1, f.rough ?? 0.15];
-  }
+  const look = () => cardLook(opts);
+  const finish = () => cardFinish(opts);
 
   /** Art is drawn at the size the card is shown, not bigger. */
   function artWidth() {
@@ -568,30 +617,11 @@ export function createCard(els: CardElements, initial: CardOptions = {}): CardHa
     shownSrcs = srcs;
     const mine = ++loading;
     try {
-      const paint = (draw: FrameDraw, which: "color" | "mask", art: CanvasImageSource | null) => {
-        const cv = document.createElement("canvas");
-        cv.width = w;
-        cv.height = h;
-        const ctx = cv.getContext("2d")!;
-        ctx.fillStyle = "#000";
-        ctx.fillRect(0, 0, w, h);
-        draw(ctx, { width: w, height: h, layer: which, ...palette!, font: s!.fontFamily ?? DEFAULT_FONT, content: opts.content ?? {}, art, hasArt: !!opts.art, rarity: rarityLevel(opts.content?.rarity), surface: surfaceFor(which) });
-        return cv;
-      };
-      let fc: HTMLCanvasElement, fm: HTMLCanvasElement, bc: HTMLCanvasElement, bm: HTMLCanvasElement;
-      if (framed) {
-        const [art, artMask] = await Promise.all([opts.art ? load(opts.art, w, h, "color") : null, opts.artMask ? load(opts.artMask, w, h, "mask") : null]);
-        fc = paint(s!.frame, "color", art);
-        fm = paint(s!.frame, "mask", artMask);
-      } else [fc, fm] = await Promise.all([rasterise(opts.front?.color, w, h, "color"), rasterise(opts.front?.mask, w, h, "mask")]);
-      if (s && !opts.back) {
-        bc = paint(s.back, "color", null);
-        bm = paint(s.back, "mask", null);
-      } else [bc, bm] = await Promise.all([rasterise(opts.back?.color, w, h, "color"), rasterise(opts.back?.mask, w, h, "mask")]);
+      const { front: [fc, fm], back: [bc, bm] } = (await paintCardFaces(opts, css, w, h)) as Required<PaintedFaces>;
       // The shaders build in the background; the art usually takes longer, but wait if not.
       while (!destroyed && !layer.ready()) await new Promise((r) => requestAnimationFrame(r));
       if (destroyed || mine !== loading) return;
-      const o = { aspect: aspect(), seed: opts.seed ?? 1, pattern: Math.max(0, PATTERNS.indexOf(L.holoPattern)), texture: Math.max(0, TEXTURES.indexOf(L.texture)) };
+      const o = { aspect: aspect(), seed: opts.seed ?? 1, pattern: Math.max(0, HOLO_PATTERNS.indexOf(L.holoPattern)), texture: Math.max(0, CARD_TEXTURES.indexOf(L.texture)) };
       layer.setFace(front, fc, fm, o);
       layer.setFace(back, bc, bm, { ...o, texture: o.texture });
       const first = !ready;
@@ -620,7 +650,7 @@ export function createCard(els: CardElements, initial: CardOptions = {}): CardHa
 
   let edgeKey = "";
   let edgeRgb: [number, number, number] = [0.8, 0.6, 0.2];
-  const drawArgs: CardDraw = { rotX: 0, rotY: 0, x: 0, y: 0, z: 0, aspect: 1.4, corner: 0.045, bend: 0.012, viewH: 1, canvasAR: 1, metal: 0, holo: 0, coat: 1, rough: 0.15, edge: edgeRgb, shadow: 0.34 };
+  const drawArgs: CardDraw = { rotX: 0, rotY: 0, rotZ: 0, width: 1, x: 0, y: 0, z: 0, aspect: 1.4, corner: 0.045, bend: 0.012, viewH: 1, canvasAR: 1, metal: 0, holo: 0, coat: 1, rough: 0.15, edge: edgeRgb, shadow: 0.34 };
 
   function draw(rotX: number, rotY: number) {
     if (!gl || !layer || !front || !back || !ready) return;

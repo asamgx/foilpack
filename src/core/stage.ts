@@ -1,0 +1,660 @@
+import { CARD_TEXTURES, CardLayer, HOLO_PATTERNS, cardFinish, cardLook, paintCardFaces, parseColor, type CardDraw, type CardOptions, type Face } from "./card";
+import { CAMERA } from "./glsl";
+import { DEFAULT_ASPECT, DEFAULT_FIT, createPack, packStyles, type PackElements, type PackFrame, type PackScene } from "./pack";
+import type { PackHandle, PackOptions } from "./types";
+
+/**
+ * The stage: a pack and any number of cards drawn in one canvas with one WebGL context.
+ * The card that rises out of the pack is the same object the visitor later holds.
+ *
+ * Distances are in pack widths, with the middle of the pack at the origin: x to the
+ * right, y up, z towards the viewer. Angles are in radians.
+ */
+
+/** Where a card is. `inPack` is 1 while the card sits inside the pack and moves with it, 0 once free. */
+export interface CardPose {
+  x: number;
+  y: number;
+  z: number;
+  rotX: number;
+  rotY: number;
+  rotZ: number;
+  scale: number;
+  inPack: number;
+}
+
+export interface MoveOptions {
+  /** How hard the spring pulls. Default 170. */
+  stiffness?: number;
+  /** How quickly it settles. Default: just enough not to bounce. */
+  damping?: number;
+  /** Milliseconds to wait before starting. */
+  delay?: number;
+  /** Stacking order to switch to when the move starts. Higher is in front; below 0 is behind the pack's front. */
+  order?: number;
+}
+
+export type StageCardOptions = Pick<CardOptions, "theme" | "content" | "art" | "artMask" | "frame" | "front" | "back" | "finish" | "holoPattern" | "texture" | "edge" | "corner" | "seed"> & {
+  /** Lean towards the pointer while it is over this card. Default false. */
+  interactive?: boolean;
+  /**
+   * Do not load this card's art until `load()` is called. Until then it is drawn as a
+   * card back. For long decks on phones: load the next few cards, `unload()` the ones behind.
+   */
+  lazy?: boolean;
+};
+
+export interface StageCard {
+  /** Real HTML over the card. It turns with the card and takes pointer events in stacking order. */
+  readonly overlay: HTMLElement;
+  /** Where the card is right now. */
+  readonly pose: Readonly<CardPose>;
+  readonly order: number;
+  /** Jump there. */
+  set(pose: Partial<CardPose>, order?: number): void;
+  /**
+   * Move there on a spring, carrying on from the current position and speed.
+   * Resolves true when it arrives, false if another `to` or `set` took over first.
+   * With reduced motion it jumps and resolves true.
+   */
+  to(pose: Partial<CardPose>, options?: MoveOptions): Promise<boolean>;
+  update(options: StageCardOptions): void;
+  /** Draw and upload this card's art now. Otherwise it happens the first time the card is seen. */
+  load(): Promise<void>;
+  /** Give this card's textures back. They are rebuilt the next time it is seen. */
+  unload(): void;
+  remove(): void;
+}
+
+export interface StageOptions extends PackOptions {
+  /** Width of a card. The pack is 1 wide. Default 0.86. */
+  cardWidth?: number;
+  /** Height divided by width of a card. Default 1.4. */
+  cardAspect?: number;
+  /** Width in pixels that card art is drawn at. Default 512, or 384 on small screens. */
+  cardResolution?: number;
+  /** Called with false when WebGL is missing or its context is lost, and true when it comes back. */
+  onContext?: (ok: boolean) => void;
+}
+
+export interface StageHandle extends Omit<PackHandle, "update"> {
+  addCard(options?: StageCardOptions, overlay?: HTMLElement): StageCard;
+  readonly cards: readonly StageCard[];
+  update(options: StageOptions): void;
+}
+
+export interface StageElements extends PackElements {
+  /** Holds the cards' overlays. Fills the host. */
+  overlays: HTMLElement;
+}
+
+const N = 8;
+const KEYS = ["x", "y", "z", "rotX", "rotY", "rotZ", "scale", "inPack"] as const;
+
+interface Item {
+  opts: StageCardOptions;
+  cur: Float64Array;
+  vel: Float64Array;
+  goal: Float64Array;
+  k: number;
+  c: number;
+  order: number;
+  overlay: HTMLElement;
+  ownOverlay: boolean;
+  front: Face | null;
+  backKey: string;
+  state: "none" | "loading" | "ready";
+  loaded: Promise<void> | null;
+  /** Resolves the move that is under way. */
+  settle: ((arrived: boolean) => void) | null;
+  /** Resolves a move that is still waiting out its delay. */
+  queued: ((arrived: boolean) => void) | null;
+  moving: boolean;
+  id: number;
+  timer: number;
+  hover: boolean;
+  hx: number;
+  hy: number;
+  leanX: number;
+  leanY: number;
+  css: string;
+  edge: [number, number, number];
+  edgeKey: string;
+  api: StageCard;
+}
+
+export function createStage(els: StageElements, initial: StageOptions = {}): StageHandle {
+  const { host, canvas, overlays } = els;
+  let opts: StageOptions = { ...initial };
+  const items: Item[] = [];
+  const backs = new Map<string, Face>();
+  let sorted: Item[] = [];
+  let resort = true;
+  let dirty = true;
+  let frame: PackFrame = { dt: 0, tiltX: 0, tiltY: 0, bob: 0, open: 0, opened: false, calm: false };
+  let ppu = 100;
+  let destroyed = false;
+  let ids = 0;
+
+  const packAspect = () => opts.aspect ?? DEFAULT_ASPECT;
+  const fit = () => opts.fit ?? DEFAULT_FIT;
+  const cardW = () => opts.cardWidth ?? 0.86;
+  const cardA = () => opts.cardAspect ?? 1.4;
+  const motion = typeof matchMedia === "function" ? matchMedia("(prefers-reduced-motion: reduce)") : null;
+  const still = () => (opts.reducedMotion === "auto" || opts.reducedMotion === undefined ? !!motion?.matches : opts.reducedMotion);
+  const merged = (it: Item): CardOptions => ({ ...it.opts, theme: it.opts.theme ?? opts.theme, aspect: cardA() });
+
+  const scene: PackScene = { step, behind: () => drawCards(true), front: () => drawCards(false) };
+  const pack = createPack({ ...els, scene }, opts);
+  let gl = canvas.getContext("webgl2");
+  let layer = gl && pack.webgl ? new CardLayer(gl) : null;
+  if (!layer) queueMicrotask(() => opts.onContext?.(false));
+  const probe = document.createElement("span");
+  canvas.appendChild(probe);
+  const css = (v: string) => {
+    probe.style.color = "";
+    probe.style.color = v;
+    return (probe.style.color && getComputedStyle(probe).color) || v;
+  };
+
+  // ---------------------------------------------------------------- art, loaded when first seen
+
+  const waiting: Item[] = [];
+  let running = 0;
+  function resolution() {
+    return opts.cardResolution ?? (Math.min(window.innerWidth, window.innerHeight) < 500 ? 384 : 512);
+  }
+  function backKeyOf(it: Item) {
+    const o = merged(it);
+    // Cards of one theme share a single back, so twelve cards cost one back, not twelve.
+    if (!o.theme || o.back) return `own:${it.id}`;
+    return JSON.stringify([o.theme.name, o.theme.colors, o.theme.ink, o.theme.foil, o.content?.logo]);
+  }
+  function ensure(it: Item): Promise<void> {
+    if (it.loaded) return it.loaded;
+    it.state = "loading";
+    it.loaded = new Promise<void>((done) => {
+      const run = async () => {
+        running++;
+        try {
+          const o = merged(it);
+          const L = cardLook(o);
+          const w = resolution();
+          const h = Math.round(w * cardA());
+          it.backKey = backKeyOf(it);
+          const faces = await paintCardFaces(o, css, w, h, { front: true, back: !backs.has(it.backKey) });
+          while (!destroyed && layer && !layer.ready()) await new Promise((r) => requestAnimationFrame(r));
+          if (destroyed || !layer || it.state !== "loading") return;
+          const set = { aspect: cardA(), seed: o.seed ?? 1, pattern: Math.max(0, HOLO_PATTERNS.indexOf(L.holoPattern)), texture: Math.max(0, CARD_TEXTURES.indexOf(L.texture)) };
+          it.front ??= layer.createFace();
+          layer.setFace(it.front, faces.front![0], faces.front![1], set);
+          if (faces.back && !backs.has(it.backKey)) {
+            const face = layer.createFace();
+            // A shared back takes the theme's own look, not this card's rarity.
+            const base = o.back ? L : cardLook({ ...o, content: undefined });
+            layer.setFace(face, faces.back[0], faces.back[1], { ...set, pattern: Math.max(0, HOLO_PATTERNS.indexOf(base.holoPattern)), texture: Math.max(0, CARD_TEXTURES.indexOf(base.texture)) });
+            backs.set(it.backKey, face);
+          }
+          it.state = "ready";
+          wake();
+        } catch (err) {
+          it.state = "none";
+          it.loaded = null;
+          if (typeof console !== "undefined") console.warn("foilpack: card art failed to load", err);
+        } finally {
+          running--;
+          done();
+          const next = waiting.shift();
+          if (next) void ensureRun(next);
+        }
+      };
+      // Two at a time, so a stack of cards does not stall the page as it appears.
+      if (running < 2) void run();
+      else {
+        (it as Item & { run?: () => Promise<void> }).run = run;
+        waiting.push(it);
+      }
+    });
+    return it.loaded;
+  }
+  const ensureRun = (it: Item) => (it as Item & { run?: () => Promise<void> }).run?.();
+  function forget(it: Item) {
+    if (it.front && layer) layer.deleteFace(it.front);
+    it.front = null;
+    it.state = "none";
+    it.loaded = null;
+  }
+
+  // ---------------------------------------------------------------- movement
+
+  function wake() {
+    dirty = true;
+    pack.redraw();
+  }
+
+  function step(f: PackFrame): 0 | 1 | 2 {
+    frame = f;
+    // 1: something needs redrawing. 2: a card is on the move or under the pointer.
+    let busy: 0 | 1 | 2 = dirty ? 2 : 0;
+    dirty = false;
+    const dt = f.dt;
+    for (const it of items) {
+      if (it.moving) {
+        let moving = false;
+        const steps = Math.ceil(dt / 0.006);
+        const h = dt / steps;
+        for (let s = 0; s < steps; s++)
+          for (let i = 0; i < N; i++) {
+            it.vel[i] += (it.k * (it.goal[i] - it.cur[i]) - it.c * it.vel[i]) * h;
+            it.cur[i] += it.vel[i] * h;
+          }
+        for (let i = 0; i < N; i++) if (Math.abs(it.goal[i] - it.cur[i]) > 6e-4 || Math.abs(it.vel[i]) > 4e-3) moving = true;
+        if (!moving) {
+          it.cur.set(it.goal);
+          it.vel.fill(0);
+          it.moving = false;
+          const done = it.settle;
+          it.settle = null;
+          done?.(true);
+        }
+        busy = 2;
+      }
+      // A free card leans with the pointer: towards it when hovered, otherwise with the scene.
+      const free = 1 - it.cur[7];
+      const lx = (it.hover ? it.hy * 0.22 : f.tiltX * 0.7) * free;
+      const ly = (it.hover ? it.hx * 0.32 : f.tiltY * 0.7) * free;
+      const e = f.calm ? 1 : 1 - Math.exp(-dt * 9);
+      if (Math.abs(lx - it.leanX) > 1e-4 || Math.abs(ly - it.leanY) > 1e-4) {
+        it.leanX += (lx - it.leanX) * e;
+        it.leanY += (ly - it.leanY) * e;
+        // Swaying along with the idle scene is not animation; following the pointer is.
+        if (it.hover) busy = 2;
+        else if (!busy) busy = 1;
+      }
+    }
+    return busy;
+  }
+
+  const d: CardDraw = { rotX: 0, rotY: 0, rotZ: 0, width: 1, x: 0, y: 0, z: 0, aspect: 1.4, corner: 0.045, bend: 0.012, viewH: 1, canvasAR: 1, metal: 0, holo: 0, coat: 1, rough: 0.15, edge: [0.8, 0.6, 0.2], shadow: 0 };
+
+  function drawCards(behindPack: boolean) {
+    if (!layer || !layer.ready()) return;
+    if (resort) {
+      sorted = [...items].sort((a, b) => a.order - b.order);
+      resort = false;
+      // Mark the card on top. HTML on a card underneath shows through the card over it,
+      // because all overlays sit above the canvas, so visible HTML is best kept to this one.
+      sorted.forEach((it, i) => it.overlay.toggleAttribute("data-pk-top", i === sorted.length - 1 && it.order >= 0));
+    }
+    const sealed = frame.open === 0 && !frame.opened;
+    const cx = Math.cos(frame.tiltX), sx = Math.sin(frame.tiltX), cy = Math.cos(frame.tiltY), sy = Math.sin(frame.tiltY);
+    for (const it of sorted) {
+      if (it.order < 0 !== behindPack) continue;
+      const k = it.cur[7];
+      // Inside a sealed pack nothing can be seen, so nothing is loaded or drawn.
+      if (k > 0.999 && sealed) continue;
+      let face = it.front;
+      if (it.state !== "ready" || !face) {
+        if (it.state === "none" && !it.opts.lazy) void ensure(it);
+        // Not loaded yet: stand in with the shared card back, if one exists by now.
+        face = backs.get((it.backKey ||= backKeyOf(it))) ?? null;
+        if (!face) continue;
+      }
+      // While inside, the card is carried by the pack: turned about the pack's middle and bobbing with it.
+      let x = it.cur[0], y = it.cur[1], z = it.cur[2];
+      if (k > 0) {
+        const y1 = cx * y - sx * z, z1 = sx * y + cx * z;
+        const x2 = cy * x + sy * z1, z2 = -sy * x + cy * z1;
+        x += (x2 - x) * k;
+        y += (y1 + frame.bob - y) * k;
+        z += (z2 - z) * k;
+      }
+      const o = merged(it);
+      const L = cardLook(o);
+      if (L.edge !== it.edgeKey) {
+        it.edgeKey = L.edge;
+        it.edge = parseColor(probe, L.edge);
+      }
+      const [metal, holo, coat, rough] = cardFinish(o);
+      d.x = x;
+      d.y = y;
+      d.z = z;
+      d.rotX = it.cur[3] + frame.tiltX * k + it.leanX;
+      d.rotY = it.cur[4] + frame.tiltY * k + it.leanY;
+      d.rotZ = it.cur[5];
+      d.width = cardW() * it.cur[6];
+      d.aspect = cardA();
+      d.corner = L.corner;
+      d.viewH = (packAspect() * 0.5) / fit();
+      d.canvasAR = canvas.width / canvas.height;
+      d.metal = metal;
+      d.holo = holo;
+      d.coat = coat;
+      d.rough = rough;
+      d.edge = it.edge;
+      d.shadow = 0.3 * (1 - k);
+      layer.draw(face, backs.get(it.backKey) ?? face, d);
+      place(it, d, k);
+    }
+  }
+
+  /** Puts a card's HTML where the card was just drawn. Writes only when something moved. */
+  function place(it: Item, p: CardDraw, k: number) {
+    const s = it.cur[6];
+    const next =
+      `perspective(${(+CAMERA * ppu).toFixed(1)}px) translate3d(${(p.x * ppu).toFixed(2)}px,${(-p.y * ppu).toFixed(2)}px,${(p.z * ppu).toFixed(2)}px) ` +
+      `rotateY(${p.rotY.toFixed(4)}rad) rotateX(${(-p.rotX).toFixed(4)}rad) rotateZ(${(-p.rotZ).toFixed(4)}rad) scale(${s.toFixed(4)})|${k > 0.5 || it.order < 0 ? 0 : 1}|${it.order}`;
+    if (next === it.css) return;
+    it.css = next;
+    const st = it.overlay.style;
+    st.transform = next.slice(0, next.indexOf("|"));
+    const shown = !(k > 0.5 || it.order < 0);
+    st.opacity = shown ? "1" : "0";
+    st.pointerEvents = shown ? "auto" : "none";
+    st.zIndex = String(1000 + it.order);
+  }
+
+  function sizeOverlays() {
+    const h = host.clientHeight || 1;
+    ppu = (h * fit()) / packAspect();
+    const w = cardW() * ppu;
+    for (const it of items) {
+      const st = it.overlay.style;
+      st.width = `${w.toFixed(2)}px`;
+      st.height = `${(w * cardA()).toFixed(2)}px`;
+      st.margin = `${(-w * cardA() * 0.5).toFixed(2)}px 0 0 ${(-w * 0.5).toFixed(2)}px`;
+      it.css = "";
+    }
+    wake();
+  }
+  const ro = typeof ResizeObserver === "function" ? new ResizeObserver(sizeOverlays) : null;
+  ro?.observe(host);
+
+  // ---------------------------------------------------------------- context loss
+
+  const onLost = () => opts.onContext?.(false);
+  const onRestored = () => {
+    gl = canvas.getContext("webgl2");
+    layer = gl ? new CardLayer(gl) : null;
+    backs.clear();
+    for (const it of items) {
+      it.front = null;
+      it.state = "none";
+      it.loaded = null;
+    }
+    opts.onContext?.(!!layer);
+    wake();
+  };
+  canvas.addEventListener("webglcontextlost", onLost);
+  canvas.addEventListener("webglcontextrestored", onRestored);
+
+  // ---------------------------------------------------------------- cards
+
+  function addCard(options: StageCardOptions = {}, overlay?: HTMLElement): StageCard {
+    const el = overlay ?? document.createElement("div");
+    if (!overlay) overlays.appendChild(el);
+    Object.assign(el.style, { position: "absolute", left: "50%", top: "50%", transformOrigin: "50% 50%", backfaceVisibility: "hidden", WebkitBackfaceVisibility: "hidden", opacity: "0", pointerEvents: "none", willChange: "transform" });
+    const it: Item = {
+      opts: { ...options },
+      cur: new Float64Array([0, 0, 0, 0, 0, 0, 1, 1]),
+      vel: new Float64Array(N),
+      goal: new Float64Array([0, 0, 0, 0, 0, 0, 1, 1]),
+      k: 170,
+      c: 26,
+      order: -1 - items.length,
+      overlay: el,
+      ownOverlay: !overlay,
+      front: null,
+      backKey: "",
+      state: "none",
+      loaded: null,
+      settle: null,
+      queued: null,
+      moving: false,
+      id: ++ids,
+      timer: 0,
+      hover: false,
+      hx: 0,
+      hy: 0,
+      leanX: 0,
+      leanY: 0,
+      css: "",
+      edge: [0.8, 0.6, 0.2],
+      edgeKey: "",
+      api: null as unknown as StageCard,
+    };
+    const pose = {} as CardPose;
+    KEYS.forEach((key, i) => Object.defineProperty(pose, key, { get: () => it.cur[i], enumerable: true }));
+    const give = (p: Partial<CardPose>, into: Float64Array) => KEYS.forEach((key, i) => p[key] !== undefined && (into[i] = p[key]!));
+    // Ends whatever move is under way or waiting, telling its caller whether it arrived.
+    const take = (arrived: boolean) => {
+      clearTimeout(it.timer);
+      const done = it.settle;
+      const waited = it.queued;
+      it.settle = it.queued = null;
+      done?.(arrived);
+      waited?.(arrived);
+    };
+    const reorder = (order?: number) => {
+      if (order === undefined || order === it.order) return;
+      it.order = order;
+      resort = true;
+    };
+    const onMove = (e: PointerEvent) => {
+      if (!it.opts.interactive) return;
+      it.hover = true;
+      it.hx = (e.offsetX / (el.offsetWidth || 1)) * 2 - 1;
+      it.hy = (e.offsetY / (el.offsetHeight || 1)) * 2 - 1;
+      wake();
+    };
+    const onLeave = () => {
+      it.hover = false;
+      wake();
+    };
+    el.addEventListener("pointermove", onMove);
+    el.addEventListener("pointerleave", onLeave);
+
+    it.api = {
+      overlay: el,
+      pose,
+      get order() {
+        return it.order;
+      },
+      set(p, order) {
+        take(false);
+        give(p, it.cur);
+        give(p, it.goal);
+        it.vel.fill(0);
+        it.moving = false;
+        reorder(order);
+        wake();
+      },
+      to(p, o = {}) {
+        take(false);
+        return new Promise<boolean>((resolve) => {
+          const start = () => {
+            give(p, it.goal);
+            reorder(o.order);
+            if (still()) {
+              it.cur.set(it.goal);
+              it.vel.fill(0);
+              it.moving = false;
+              wake();
+              return resolve(true);
+            }
+            it.k = o.stiffness ?? 170;
+            it.c = o.damping ?? 2 * Math.sqrt(it.k);
+            it.settle = resolve;
+            it.moving = true;
+            wake();
+          };
+          if (o.delay) {
+            it.queued = resolve;
+            it.timer = window.setTimeout(() => {
+              it.queued = null;
+              start();
+            }, o.delay);
+          } else start();
+        });
+      },
+      update(next) {
+        it.opts = { ...it.opts, ...next };
+        it.backKey = "";
+        forget(it);
+        wake();
+      },
+      load: () => ensure(it),
+      unload() {
+        forget(it);
+        wake();
+      },
+      remove() {
+        take(false);
+        forget(it);
+        el.removeEventListener("pointermove", onMove);
+        el.removeEventListener("pointerleave", onLeave);
+        if (it.ownOverlay) el.remove();
+        items.splice(items.indexOf(it), 1);
+        resort = true;
+        wake();
+      },
+    };
+    items.push(it);
+    resort = true;
+    sizeOverlays();
+    return it.api;
+  }
+
+  sizeOverlays();
+
+  return {
+    get webgl() {
+      return !!layer;
+    },
+    get cards() {
+      return items.map((it) => it.api);
+    },
+    addCard,
+    open: pack.open,
+    reset: pack.reset,
+    redraw: wake,
+    update(next) {
+      const themeChanged = next.theme !== undefined && next.theme !== opts.theme;
+      opts = { ...opts, ...next };
+      pack.update(next);
+      if (themeChanged) {
+        // Cards that take the stage's theme are repainted; cards with a theme of their own are left alone.
+        for (const face of backs.values()) layer?.deleteFace(face);
+        backs.clear();
+        for (const it of items)
+          if (!it.opts.theme) {
+            it.backKey = "";
+            forget(it);
+          }
+      }
+      sizeOverlays();
+    },
+    destroy() {
+      destroyed = true;
+      ro?.disconnect();
+      canvas.removeEventListener("webglcontextlost", onLost);
+      canvas.removeEventListener("webglcontextrestored", onRestored);
+      for (const it of [...items]) it.api.remove();
+      for (const face of backs.values()) layer?.deleteFace(face);
+      layer?.dispose();
+      probe.remove();
+      pack.destroy();
+    },
+  };
+}
+
+/** Builds a stage inside any element, for use without React. */
+export function mountStage(host: HTMLElement, options: StageOptions = {}): StageHandle {
+  const css = packStyles(options.aspect, options.fit);
+  const make = <K extends keyof HTMLElementTagNameMap>(tag: K, style: object) => {
+    const el = document.createElement(tag);
+    Object.assign(el.style, style);
+    host.appendChild(el);
+    return el;
+  };
+  const keep = host.style.aspectRatio || getComputedStyle(host).aspectRatio;
+  const positioned = getComputedStyle(host).position !== "static";
+  Object.assign(host.style, css.host, positioned ? { position: host.style.position } : null);
+  if (keep && keep !== "auto") host.style.aspectRatio = keep;
+  const shadow = make("div", css.shadow);
+  const glow = make("div", css.glow);
+  const canvas = make("canvas", css.canvas);
+  canvas.setAttribute("aria-hidden", "true");
+  const button = make("button", css.button);
+  button.type = "button";
+  const overlays = make("div", { position: "absolute", inset: "0", pointerEvents: "none" });
+  const stage = createStage({ host, canvas, button, glow, shadow, overlays }, options);
+  const destroy = stage.destroy;
+  return Object.assign(stage, {
+    destroy() {
+      destroy();
+      [shadow, glow, canvas, button, overlays].forEach((el) => el.remove());
+    },
+  });
+}
+
+// ---------------------------------------------------------------- ready-made moves
+// Small helpers built on `to` and `set`. Use them, change them, or write your own.
+
+const all = (ps: Promise<boolean>[]) => Promise.all(ps).then((r) => r.every(Boolean));
+
+/** Puts cards inside the pack as a stack, first card on top. Call before the pack is opened. */
+export function stack(cards: readonly StageCard[]) {
+  cards.forEach((c, i) => c.set({ x: 0, y: -0.1, z: -0.012 - i * 0.004, rotX: 0, rotY: 0, rotZ: 0, scale: 1, inPack: 1 }, -1 - i));
+}
+
+/** Lifts the stack so it stands out of the opened pack. */
+export function rise(cards: readonly StageCard[], o: { height?: number; stagger?: number } = {}) {
+  return all(cards.map((c, i) => c.to({ y: (o.height ?? 0.34) - i * 0.012 }, { delay: i * (o.stagger ?? 35), stiffness: 120 })));
+}
+
+/** Spreads cards into a hand, like cards held in a fan. */
+export function fan(cards: readonly StageCard[], o: { y?: number; spread?: number; radius?: number; scale?: number; stagger?: number } = {}) {
+  const n = cards.length;
+  const spread = o.spread ?? Math.min(0.16, 0.8 / Math.max(1, n - 1));
+  const radius = o.radius ?? 3.2;
+  return all(
+    cards.map((c, i) => {
+      const a = (i - (n - 1) / 2) * spread;
+      return c.to({ x: Math.sin(a) * radius, y: (o.y ?? -0.15) + (Math.cos(a) - 1) * radius, z: i * 0.004, rotX: 0, rotY: 0, rotZ: -a, scale: o.scale ?? 0.6, inPack: 0 }, { delay: i * (o.stagger ?? 45), order: i });
+    }),
+  );
+}
+
+/** Sends each card to its own place. */
+export function deal(cards: readonly StageCard[], places: Partial<CardPose>[], o: { stagger?: number } = {}) {
+  return all(cards.map((c, i) => c.to({ rotX: 0, rotY: 0, rotZ: 0, inPack: 0, ...places[i % places.length] }, { delay: i * (o.stagger ?? 60), order: i })));
+}
+
+/** Gathers cards into a loose pile. */
+export function pile(cards: readonly StageCard[], o: { x?: number; y?: number; scale?: number; stagger?: number } = {}) {
+  return all(
+    cards.map((c, i) => {
+      // The same card always lands the same way, so the pile does not reshuffle itself.
+      const r = Math.sin(i * 12.9898) * 43758.5453;
+      const j = r - Math.floor(r) - 0.5;
+      return c.to({ x: (o.x ?? 0) + j * 0.04, y: (o.y ?? 0) + i * 0.006, z: i * 0.004, rotX: 0, rotY: 0, rotZ: j * 0.16, scale: o.scale ?? 0.5, inPack: 0 }, { delay: i * (o.stagger ?? 30), order: i });
+    }),
+  );
+}
+
+/** Brings one card to the front and middle. */
+export function present(card: StageCard, o: { scale?: number; y?: number; order?: number } = {}) {
+  return card.to({ x: 0, y: o.y ?? 0, z: 0.3, rotX: 0, rotY: Math.round(card.pose.rotY / (Math.PI * 2)) * Math.PI * 2, rotZ: 0, scale: o.scale ?? 1.05, inPack: 0 }, { order: o.order ?? 999, stiffness: 140 });
+}
+
+/** A showy entrance for a special card: it comes forward and turns once right round. */
+export function reveal(card: StageCard, o: { scale?: number; y?: number; order?: number } = {}) {
+  const turns = Math.round(card.pose.rotY / (Math.PI * 2)) + 1;
+  return card.to({ x: 0, y: o.y ?? 0, z: 0.4, rotX: 0, rotY: turns * Math.PI * 2, rotZ: 0, scale: o.scale ?? 1.12, inPack: 0 }, { order: o.order ?? 999, stiffness: 70, damping: 13 });
+}
+
+/** Turns a card over. */
+export function flip(card: StageCard) {
+  return card.to({ rotY: (Math.round(card.pose.rotY / Math.PI) + 1) * Math.PI }, { stiffness: 110, damping: 15 });
+}

@@ -115,7 +115,7 @@ void main(){
 const SHARED = /* glsl */ `
 const float CR = ${CRIMP};
 const float CAM = ${CAMERA};
-uniform float u_aspect, u_open, u_fly, u_pull, u_dir, u_pass, u_bob, u_canvasAR, u_fit, u_side, u_puff, u_waist;
+uniform float u_aspect, u_open, u_fly, u_pull, u_dir, u_pass, u_bob, u_canvasAR, u_fit, u_side, u_puff, u_waist, u_sink;
 uniform vec2 u_tilt;
 float along(vec2 uv){ return u_dir > 0. ? uv.x : 1.-uv.x; }
 float tearFront(){ return u_open*1.12-.06; }
@@ -171,6 +171,10 @@ void main(){
   mat3 ry = mat3(cy,0.,-sy, 0.,1.,0., sy,0.,cy);
   mat3 r = ry*rx;
   vec3 wp = r*p0; wp.y += u_bob;
+  // Once open, the empty wrapper tips over and drops out of the picture.
+  float sa = u_sink*.12*-u_dir;
+  wp.xy = mat2(cos(sa), sin(sa), -sin(sa), cos(sa))*wp.xy;
+  wp.y -= u_sink*u_sink*u_aspect*.55;
   v_uv = a_uv; v_p = wp; v_t = r*t; v_b = r*b; v_n = r*normalize(cross(t, b))*u_side;
   float halfH = u_aspect*.5/u_fit;
   float w = CAM-wp.z;
@@ -207,6 +211,7 @@ void main(){
   float torn = smoothstep(0., .03, d);
   if (u_pass > .5) a *= smoothstep(0., aat, s)*(1.-u_fly*u_fly);
   else if (d > 0.) a *= 1.-smoothstep(-aat, 0., s);
+  a *= 1.-smoothstep(.45, 1., u_sink);
   if (a < .004) discard;
 
   // Creases and embossing bend the surface normal.
@@ -276,10 +281,20 @@ export interface RenderState {
   back: number;
   /** 1 for the "film" finish. */
   film: number;
+  /** 0 to 1: how far the opened wrapper has dropped away. */
+  sink: number;
+}
+
+/** Other things drawn in the same picture as the pack, such as cards. */
+export interface SceneLayers {
+  /** Draw what sits behind the pack's front. */
+  behind(): void;
+  /** Draw what sits in front of the pack. */
+  front(): void;
 }
 
 export class PackRenderer {
-  private gl: WebGL2RenderingContext;
+  readonly gl: WebGL2RenderingContext;
   private prog: WebGLProgram;
   private bakeProg: WebGLProgram;
   private u: Record<string, WebGLUniformLocation | null> = {};
@@ -293,8 +308,8 @@ export class PackRenderer {
   private texMask: WebGLTexture;
   private texBake: WebGLTexture;
   private indexCount: number;
-  private last = new Float64Array(14).fill(NaN);
-  private now = new Float64Array(14);
+  private last = new Float64Array(15).fill(NaN);
+  private now = new Float64Array(15);
   private texText: WebGLTexture;
   private film = false;
   private calm = new Float32Array(12);
@@ -536,26 +551,42 @@ export class PackRenderer {
     }
   }
 
-  /** Draws a frame. Returns false, and does nothing, when the picture would be identical. */
-  render(s: RenderState): boolean {
+  /**
+   * Draws a frame. Returns false, and does nothing, when the picture would be identical.
+   * `force` draws anyway, for when something else in the scene has changed.
+   */
+  render(s: RenderState, force = false, scene?: SceneLayers): boolean {
     if (!this.ready()) return false;
     // Compared in place, so a frame allocates nothing.
     const now = this.now;
     const last = this.last;
     now[0] = s.open, now[1] = s.fly, now[2] = s.pull, now[3] = s.tiltX, now[4] = s.tiltY, now[5] = s.bob;
-    now[6] = s.dir, now[7] = s.metal, now[8] = s.holo, now[9] = s.coat, now[10] = s.rough, now[11] = s.glow, now[12] = s.back, now[13] = s.film;
+    now[6] = s.dir, now[7] = s.metal, now[8] = s.holo, now[9] = s.coat, now[10] = s.rough, now[11] = s.glow, now[12] = s.back, now[13] = s.film, now[14] = s.sink;
     let same = true;
-    for (let i = 0; i < 14; i++) {
+    for (let i = 0; i < 15; i++) {
       if (!(Math.abs(now[i] - last[i]) < 2e-5)) same = false;
       last[i] = now[i];
     }
-    if (same) return false;
+    if (same && !force) return false;
 
     const gl = this.gl;
     const u = this.u;
     gl.viewport(0, 0, this.canvas.width, this.canvas.height);
     gl.clear(gl.COLOR_BUFFER_BIT);
+    scene?.behind();
+    if (s.sink < 0.999) this.drawPack(s);
+    scene?.front();
+    return true;
+  }
+
+  private drawPack(s: RenderState) {
+    const gl = this.gl;
+    const u = this.u;
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    gl.disable(gl.CULL_FACE);
     gl.useProgram(this.prog);
+    gl.uniform1f(u.u_sink, s.sink);
     gl.uniform1f(u.u_aspect, this.aspect);
     gl.uniform1f(u.u_fit, this.fit);
     gl.uniform1f(u.u_canvasAR, this.canvas.width / this.canvas.height);
@@ -611,7 +642,6 @@ export class PackRenderer {
       gl.bindVertexArray(this.stripVao);
       gl.drawElements(gl.TRIANGLES, this.stripCount, gl.UNSIGNED_SHORT, s.dir > 0 ? 0 : this.stripCount * 2);
     }
-    return true;
   }
 
   dispose() {

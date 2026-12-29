@@ -1,5 +1,5 @@
 import { CRIMP, DEFAULT_COLORS, DEFAULT_INK, DEFAULT_FOIL, drawPackArt, type ResolvedDesign } from "./art";
-import { PackRenderer, type RenderState } from "./renderer";
+import { PackRenderer, type RenderState, type SceneLayers } from "./renderer";
 import type { PackDesign, PackFinish, PackHandle, PackOptions } from "./types";
 
 /** The elements a pack is made of. The React component renders these; `mountPack` builds them. */
@@ -12,6 +12,27 @@ export interface PackElements {
   shadow?: HTMLElement | null;
   /** Where the cards go. `--pk-open` is set here, so only the cards restyle as the tear moves. */
   slot?: HTMLElement | null;
+  /** Other things drawn in the same canvas as the pack. Used by the stage for cards. */
+  scene?: PackScene | null;
+}
+
+/** What the pack is doing this frame, for anything sharing its canvas. */
+export interface PackFrame {
+  dt: number;
+  tiltX: number;
+  tiltY: number;
+  bob: number;
+  open: number;
+  opened: boolean;
+  calm: boolean;
+}
+
+export interface PackScene extends SceneLayers {
+  /**
+   * Called every frame before drawing. Returns 0 if nothing in the scene changed, 1 if it
+   * must be redrawn but is only idling along with the pack, 2 if something is animating.
+   */
+  step(frame: PackFrame): 0 | 1 | 2;
 }
 
 export const DEFAULT_ASPECT = 1.62;
@@ -159,12 +180,15 @@ export function createPack(els: PackElements, initial: PackOptions = {}): PackHa
   let needBake = false;
   let shownDraw: PackDesign["draw"];
   let lost = false;
+  let sceneBusy: 0 | 1 | 2 = 0;
+  const gone = () => !!opts.hidden || (st.opened && st.fly >= 1 && st.drop >= 1);
   // Drawing resolution is lowered, never raised, if the device cannot keep up.
   let resScale = 1;
   let slow = 0;
   let wasActive = false;
   let hintAt = 2.5;
-  const rs: RenderState = { open: 0, fly: 0, pull: 0, tiltX: 0, tiltY: 0, bob: 0, dir: 1, metal: 0, holo: 0, coat: 0, rough: 0, glow: 1, back: 0, film: 0 };
+  const rs: RenderState = { open: 0, fly: 0, pull: 0, tiltX: 0, tiltY: 0, bob: 0, dir: 1, metal: 0, holo: 0, coat: 0, rough: 0, glow: 1, back: 0, film: 0, sink: 0 };
+  const pf: PackFrame = { dt: 0, tiltX: 0, tiltY: 0, bob: 0, open: 0, opened: false, calm: false };
   // Free rotation, for control "orbit": where the pack has been turned to and how fast it is still spinning.
   const orb = { yaw: 0, pitch: 0, spin: 0, returning: false };
   const facing = () => Math.abs(Math.sin(orb.yaw / 2)) < 0.03 && Math.abs(orb.pitch) < 0.03;
@@ -298,7 +322,7 @@ export function createPack(els: PackElements, initial: PackOptions = {}): PackHa
     // The soft glow swells as the pack tears and is gone once the strip has flown.
     els.glow.style.opacity = softGlow
       ? (Math.sin(clamp(v * 0.6 + st.fly * 0.4, 0, 1) * Math.PI) * 0.55).toFixed(3)
-      : (smooth(0.03, 0.85, v) * (1 - 0.5 * smooth(0.3, 1, st.drop))).toFixed(3);
+      : (smooth(0.03, 0.85, v) * (1 - (els.scene ? 1 : 0.5) * smooth(0.3, 1, st.drop))).toFixed(3);
     if (rays && v > 0.01 && !still()) {
       spin ??= els.glow.animate?.([{ rotate: "0deg" }, { rotate: "360deg" }], { duration: 40000, iterations: Infinity }) ?? null;
       if (spin?.playState === "paused") spin.play();
@@ -412,7 +436,7 @@ export function createPack(els: PackElements, initial: PackOptions = {}): PackHa
       if ((st.hover && !orbit()) || st.mode === "drag") {
         ty = st.hx * 0.36;
         tx = st.hy * 0.2;
-      } else if (idle) {
+      } else if (idle && !(gone() && !els.scene)) {
         ty = Math.sin(st.t * 0.75) * 0.2;
         tx = Math.sin(st.t * 0.95 + 1) * 0.06;
       }
@@ -442,7 +466,7 @@ export function createPack(els: PackElements, initial: PackOptions = {}): PackHa
       if (Math.abs(orb.spin) < 0.01) orb.spin = 0;
     }
     let hint = 0;
-    if ((opts.hint ?? true) && facing() && idle && !st.hover && st.mode === "idle" && st.value === 0 && !st.opened && opts.interactive !== false) {
+    if ((opts.hint ?? true) && !opts.hidden && facing() && idle && !st.hover && st.mode === "idle" && st.value === 0 && !st.opened && opts.interactive !== false) {
       const h = (st.t - hintAt) / 1.2;
       if (h > 1) hintAt = st.t + 4.5;
       else if (h > 0) hint = 0.05 + Math.sin(Math.PI * h) ** 2 * 0.15;
@@ -450,15 +474,11 @@ export function createPack(els: PackElements, initial: PackOptions = {}): PackHa
     const calmDown = 1 - smooth(0, 0.25, st.value);
     const bob = idle ? Math.sin(st.t * 1.5) * 0.016 * calmDown : 0;
 
-    if (softGlow && st.opened && st.fly < 1) st.cssOpen = -1;
+    if (st.opened && ((softGlow && st.fly < 1) || (els.scene && st.drop < 1))) st.cssOpen = -1;
+    else if (st.opened && els.scene && st.drop >= 1 && st.cssOpen !== 2) st.cssOpen = -1;
     setOpenVar(st.value);
-    if (st.drop > 0) {
-      if (els.shadow) els.shadow.style.opacity = (1 - st.drop).toFixed(3);
-      const d = st.drop;
-      canvas.style.transform = `translate3d(0,${(d * d * 55).toFixed(2)}%,0) rotate(${(-dir() * d * 7).toFixed(2)}deg)`;
-      canvas.style.opacity = (1 - smooth(0.45, 1, d)).toFixed(3);
-      if (d >= 1) canvas.style.visibility = "hidden";
-    }
+    if (st.drop > 0 && els.shadow) els.shadow.style.opacity = (1 - st.drop).toFixed(3);
+    if (opts.hidden && els.shadow) els.shadow.style.opacity = "0";
 
     const [metal, holo, coat, rough] = FINISH[design().finish ?? "metal"];
     let drew = false;
@@ -482,16 +502,25 @@ export function createPack(els: PackElements, initial: PackOptions = {}): PackHa
       rs.rough = rough;
       // Light only spills out for a real tear, not for the idle hint.
       rs.glow = smooth(0, 0.1, st.value);
-      drew = renderer.render(rs);
+      rs.sink = opts.hidden ? 1 : st.drop;
+      pf.dt = dt;
+      pf.tiltX = st.tiltX;
+      pf.tiltY = st.tiltY;
+      pf.bob = bob;
+      pf.open = st.value;
+      pf.opened = st.opened || !!opts.hidden;
+      pf.calm = calm;
+      sceneBusy = els.scene?.step(pf) ?? 0;
+      drew = renderer.render(rs, sceneBusy > 0, els.scene ?? undefined);
     } else if (quiet === 0) {
       drawFlat();
       canvas.style.opacity = String(1 - st.value);
     }
 
     // Stop asking for frames once nothing has changed for a while.
-    const moving = st.mode !== "idle" || (st.opened && (st.fly < 1 || ((opts.dropOnOpen ?? true) && st.drop < 1)));
+    const moving = sceneBusy === 2 || st.mode !== "idle" || (st.opened && (st.fly < 1 || ((opts.dropOnOpen ?? true) && st.drop < 1)));
     quiet = drew || moving ? 0 : quiet + 1;
-    idling = !moving && !st.hover && !drag && st.value === 0 && orb.spin === 0 && !orb.returning;
+    idling = !moving && !st.hover && !drag && (st.value === 0 || st.opened) && orb.spin === 0 && !orb.returning;
     wasActive = !idling && drew;
     if (quiet < 20 && !(st.opened && !moving && quiet > 2)) schedule();
   }
@@ -531,8 +560,11 @@ export function createPack(els: PackElements, initial: PackOptions = {}): PackHa
     orb.yaw = orb.pitch = orb.spin = 0;
     opts.onTearStart?.();
     if (still() || !renderer) {
-      canvas.style.transition = "opacity .35s ease";
-      canvas.style.opacity = "0";
+      // Fade the whole canvas, unless cards share it: then the pack simply goes.
+      if (!els.scene) {
+        canvas.style.transition = "opacity .35s ease";
+        canvas.style.opacity = "0";
+      }
       st.fly = 1;
       st.drop = 1;
       st.value = 1;
@@ -574,7 +606,8 @@ export function createPack(els: PackElements, initial: PackOptions = {}): PackHa
   };
 
   const onMove = (e: PointerEvent) => {
-    if (st.opened) return;
+    // Once the pack is open the pointer still matters if cards share the canvas: they lean with it.
+    if (st.opened && !els.scene) return;
     if (e.pointerType === "mouse" || drag) {
       st.hover = true;
       trackHover(e);
@@ -678,6 +711,7 @@ export function createPack(els: PackElements, initial: PackOptions = {}): PackHa
   button.setAttribute("aria-label", opts.label ?? "Open the pack");
 
   // The observer hands over the new size, so resizing never asks the browser to lay the page out.
+  if (opts.hidden) button.style.display = "none";
   const ro = typeof ResizeObserver === "function" ? new ResizeObserver((entries) => size(entries[entries.length - 1].contentRect)) : null;
   ro?.observe(host);
   const io =
@@ -731,9 +765,7 @@ export function createPack(els: PackElements, initial: PackOptions = {}): PackHa
     orb.returning = false;
     button.style.display = "";
     host.removeAttribute("data-pk-open");
-    canvas.style.transform = "";
     canvas.style.opacity = "";
-    canvas.style.visibility = "";
     canvas.style.transition = "";
     if (els.shadow) els.shadow.style.opacity = "";
     setOpenVar(0);
@@ -746,6 +778,7 @@ export function createPack(els: PackElements, initial: PackOptions = {}): PackHa
     },
     open: autoOpen,
     reset,
+    redraw: kick,
     update(next) {
       const before = opts;
       opts = { ...opts, ...next };
@@ -828,6 +861,7 @@ export function mountPack(host: HTMLElement, options: PackOptions = {}): PackHan
     open: handle.open,
     reset: handle.reset,
     update: handle.update,
+    redraw: handle.redraw,
     slot,
     destroy() {
       handle.destroy();

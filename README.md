@@ -2,7 +2,7 @@
 
 A sealed foil pack for the web that the visitor tears open by hand. One small WebGL 2 program, no 3D engine, no dependencies.
 
-Status: early. The pack, the tear, single cards (front, back, edge, flip, tilt, shadow, PNG export), two styles and free rotation work. The shared stage for pack plus cards and card movements are not built yet. See Roadmap.
+Status: early. The pack, the tear, cards, two styles, free rotation, the film finish and the shared stage with card moves all work in Chromium. Not yet tested in Safari or on a phone. See Roadmap.
 
 ## Run the demo
 
@@ -111,6 +111,48 @@ const royal = defineTheme(flagship, { name: "royal", colors: ["#071447", "#1c46c
 
 Styles demo: http://localhost:5199/styles.html
 
+## Stage: a pack and its cards in one canvas
+
+A stage draws the pack and any number of cards in one canvas with one WebGL context. The card that rises out of the pack is the same object the visitor then holds.
+
+```tsx
+import { Stage, StageCard, flagship, rise, fan, present, reveal, flip, pile } from "foilpack";
+
+const stage = useRef<StageHandle>(null);
+
+<Stage
+  ref={stage}
+  theme={flagship}
+  design={{ title: "Unwrapped", logo }}
+  onTear={(progress) => {}}
+  onOpen={async () => {
+    await rise(stage.current!.cards);
+    await fan(stage.current!.cards);
+  }}
+  onContext={(ok) => {}}          // false: WebGL missing or lost, show a plain version
+>
+  {cards.map((c) => (
+    <StageCard key={c.id} content={c.content} art={c.art} interactive>
+      <a href={c.href}>Read the story</a>
+    </StageCard>
+  ))}
+</Stage>
+```
+
+- Distances are in pack widths with the pack's middle at the origin: x right, y up, z towards the viewer. Angles in radians.
+- A card has `pose` (`x, y, z, rotX, rotY, rotZ, scale, inPack`) and `order`. Higher order is in front; below 0 is behind the pack's front. `inPack` is 1 while the card sits in the pack and moves with it.
+- `card.set(pose, order?)` jumps. `card.to(pose, { stiffness, damping, delay, order })` moves on a spring from the current position and speed, and resolves `true` when it arrives or `false` if another `to` or `set` took over. With reduced motion it jumps and resolves `true`.
+- Ready-made moves, all built on `to` and all optional: `stack`, `rise`, `fan`, `deal`, `pile`, `present`, `reveal`, `flip`. Read them in `src/core/stage.ts`; they are a few lines each.
+- New cards start stacked inside the pack. `stage.open()` opens it without a drag.
+- A `StageCard` takes the stage's `theme` unless it has its own. Changing the stage's `theme` or `design` repaints without a remount.
+- `StageCard`'s ref is the card. Its children are real HTML over the card, turned with it, hidden while the card is in the pack, and they take pointer events in stacking order. `interactive` makes the card lean to the pointer over it.
+- HTML on a card that is underneath shows through the card over it, because every overlay sits above the canvas. The card on top is marked `data-pk-top`, so keep visible HTML to that one, for example `[data-pk-top] .label { opacity: 1 }`.
+- Art is loaded the first time a card can be seen: nothing while the pack is sealed. Cards of one theme share one back. `lazy` holds a card's art until `card.load()`; until then it is drawn as a back. `card.unload()` gives the textures back.
+- Memory, calculated: a loaded card front is about 5 MB of textures at the default 512 px (3.3 MB at 384 px, the default on small screens; set `cardResolution` to choose).
+- Without React: `mountStage(host, options)` then `stage.addCard(options)`, from `foilpack/core`.
+
+Stage demo: http://localhost:5199/stage.html (add `?theme=classic`).
+
 ## The "film" finish
 
 `finish: "film"` is thin plastic film instead of stiff foil: the print keeps its colour everywhere, creases only darken it, and a soft sheen with a tight glint along the creases is added on top. Flat sachet shape with straight sides.
@@ -173,7 +215,7 @@ import { Card } from "foilpack";
 - `--pk-tilt-x` and `--pk-tilt-y` are set on the children's wrapper.
 - A ref gives `flip()`, `update(options)` and `toBlob({ tilt, width })`, which returns a PNG of the art at a fixed angle. HTML children are not in the image.
 - Without React: `mountCard(element, options)` from `foilpack/core`.
-- Today each `Card` has its own WebGL context. The shared stage will put a pack and all its cards in one.
+- A standalone `Card` has its own WebGL context, and browsers allow only about 16. For more than a few cards, use the stage.
 
 Card demo: http://localhost:5199/card.html
 
@@ -207,7 +249,7 @@ Card demo: http://localhost:5199/card.html
 ## Roadmap
 
 1. Done: styles (Flagship, Classic), card frames drawn from content, free rotation and shape settings.
-2. Shared stage: a pack and its cards in one WebGL context, so the card that rises out of the pack is the one the visitor then holds. Per card: position, rotation, scale, stacking order, and a way to animate them.
-3. Movement presets on top of the stage: rise, deal, fan into a hand, rare reveal, collected pile.
+2. Done: shared stage and movement helpers.
+3. PNG export for a card on a stage.
 4. Later styles: sports chrome (brushed metal, refractor lines), arcade/pixel, minimal paper (matte, one foil stamp), playful (the bright "Sunny" pack).
 5. Two-image blend on a face that follows tilt, and a second art layer with parallax.

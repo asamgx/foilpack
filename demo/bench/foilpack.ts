@@ -33,7 +33,7 @@ export {};
   const g = cv.getContext("webgl2")!;
   const px = new Uint8Array(4);
   const run = (count: number) => {
-    for (let i = 0; i < count; i++) r.render({ open: 0, fly: 0, pull: 0, tiltX: Math.sin(i * 0.11) * 0.06, tiltY: Math.sin(i * 0.07) * 0.2, bob: 0, dir: 1, metal: 1, holo: 0, coat: 0.6, rough: 0.34, glow: 1, back: 0, film: 0 });
+    for (let i = 0; i < count; i++) r.render({ open: 0, fly: 0, pull: 0, tiltX: Math.sin(i * 0.11) * 0.06, tiltY: Math.sin(i * 0.07) * 0.2, bob: 0, dir: 1, metal: 1, holo: 0, coat: 0.6, rough: 0.34, glow: 1, back: 0, film: 0, sink: 0 });
     g.readPixels(0, 0, 1, 1, g.RGBA, g.UNSIGNED_BYTE, px);
   };
   run(30);

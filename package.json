@@ -1,6 +1,6 @@
 {
   "name": "foilpack",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Config-driven foil card packs for the web: a tearable pack, card shells and foils. No 3D engine.",
   "type": "module",
   "sideEffects": false,

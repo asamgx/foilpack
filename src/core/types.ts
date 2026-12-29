@@ -108,6 +108,8 @@ export interface PackOptions {
    * reports what the visitor does through `onTear`; feed that back in here.
    */
   open?: number;
+  /** Draw no pack at all. For a stage that only shows cards. */
+  hidden?: boolean;
   /** Stops floating, tilting and drawing. */
   paused?: boolean;
   /** Set false to ignore pointer and keyboard. Default true. */
@@ -137,6 +139,8 @@ export interface PackHandle {
   /** Seal the pack again. */
   reset(): void;
   update(options: PackOptions): void;
+  /** Ask for a new frame. Needed only if you change something the pack cannot see. */
+  redraw(): void;
   destroy(): void;
   /** False when WebGL 2 is missing and the flat fallback is showing. */
   readonly webgl: boolean;
