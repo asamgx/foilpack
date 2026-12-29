@@ -34,7 +34,7 @@ The customization demo (`npm run playground`), grown into the way people design 
 - [ ] The result written out for React, for plain JavaScript and as JSON, and read back in.
 - [ ] Ready-made starting points.
 - [ ] Controls for motion checked the way the others were. They only show while the pack is touched, so the script that compared pictures could not cover them.
-- [ ] Started with one command, `npx @asamgx/foilpack`. It should serve the built playground: under the development server (`npm run playground`) each slider move blocks the page for about 85 ms, and in the built pages for none that could be measured.
+- [x] Started with one command, `npx @asamgx/foilpack`. It serves a built copy that ships in the package, with the built-in styles only. Built matters: under the development server (`npm run playground`) each slider move blocks the page for about 85 ms, and in the built pages for none that could be measured.
 
 ## 4. Known weak spots
 

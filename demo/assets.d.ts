@@ -5,6 +5,7 @@ declare module "*?url" {
 
 interface ImportMeta {
   glob(pattern: string): Record<string, () => Promise<unknown>>;
+  env: { MODE: string };
 }
 
 declare module "*?raw" {

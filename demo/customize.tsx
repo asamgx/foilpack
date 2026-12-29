@@ -2,11 +2,6 @@ import { StrictMode, createContext, useContext, useEffect, useMemo, useRef, useS
 import { createRoot } from "react-dom/client";
 import { DEFAULT_COLORS, DEFAULT_FOIL, DEFAULT_INK, DEFAULT_LAYOUT, Stage, StageCard, VERSION, arcade, chrome, classic, deal, defineTheme, fan, finishOf, flagship, flip, paper, pile, playful, present, reveal, rise, stack, ticket, ticketLime, ticketViolet } from "@asamgx/foilpack";
 import type { CardContent, CardPose, MoveOptions, PackDesign, StageCardHandle, StageCardOptions, StageHandle, StageOptions, Theme } from "@asamgx/foilpack";
-// @ts-ignore: plain JavaScript handed over by another project
-import { LOOKS as FILM_LOOKS, draw as filmDraw } from "../reference/wtfsiw-film/art.js";
-import cutFont from "../reference/wtfsiw-film/wtfsiw-cut.woff?url";
-import groteskFont from "../reference/wtfsiw-film/space-grotesk-latin.woff2?url";
-import manropeFont from "../reference/wtfsiw-film/manrope-latin.woff2?url";
 import { dotGround } from "./examples/ground";
 import groundSource from "./examples/ground.ts?raw";
 import { posterPrinting } from "./examples/printing";
@@ -20,30 +15,9 @@ import movesSource from "./examples/moves.ts?raw";
 import { CARDS, MARK, PICTURES, sceneMask } from "./sample";
 import { picture, printed, resolved, samePrint } from "./probe";
 import { fromAddress, toAddress, type Changes } from "./address";
+import type { Card, Look } from "./looks";
 import "./customize.css";
 
-type Card = Pick<StageCardOptions, "content" | "art" | "artMask">;
-type Look = {
-  label: string;
-  theme?: Theme;
-  cards: Theme;
-  design?: Partial<PackDesign>;
-  from: string;
-  deck?: Card[];
-  page?: string;
-  stage?: Partial<StageOptions>;
-  card?: Partial<StageCardOptions>;
-  rise?: { height?: number; stagger?: number };
-  turn?: MoveOptions;
-};
-const film = (look: string): Partial<PackDesign> => ({
-  finish: "film",
-  glow: FILM_LOOKS[look].glow,
-  textLayer: true,
-  calm: [[0.14, 0.2, 0.85], [0.67, 0.8, 0.6]],
-  draw: (ctx, info) => filmDraw(ctx, info, { look, name: "Sam", note: "Rainy Sunday, no excuses.", count: 5 }),
-});
-const WTFSIW = "WTFSIW's own pack printing, on the film finish. Cards are the built-in ticket style. Words, colours and layout are part of its printing, so those controls are greyed out here.";
 const BUILT_IN: Look[] = [
   { label: "Default", cards: flagship, from: "No theme: the pack's own built-in design. Cards use Flagship." },
   { label: "Flagship", theme: flagship, cards: flagship, from: "Built in" },
@@ -55,41 +29,9 @@ const BUILT_IN: Look[] = [
   { label: "Ticket", theme: ticket, cards: ticket, from: "Built in" },
   { label: "Ticket lime", theme: ticketLime, cards: ticketLime, from: "Built in" },
   { label: "Ticket violet", theme: ticketViolet, cards: ticketViolet, from: "Built in" },
-  { label: "WTFSIW noir", cards: ticket, design: film("noir"), from: WTFSIW },
-  { label: "WTFSIW lime", cards: ticketLime, design: film("lime"), from: WTFSIW },
-  { label: "WTFSIW curtain", cards: ticketViolet, design: film("curtain"), from: WTFSIW },
 ];
 
-interface SiteLook {
-  loadFonts(): Promise<void>;
-  makeThemes(with_: { flagship: Theme; defineTheme: typeof defineTheme }): Record<string, Theme>;
-  design: PackDesign;
-  cards: Card[];
-  stageOptions: Partial<StageOptions>;
-  cardOptions: Partial<StageCardOptions>;
-  turn: MoveOptions;
-  riseOptions: { height?: number; stagger?: number };
-  looks: Record<string, { page: string }>;
-}
-const siteLook = Object.values(import.meta.glob("../reference/site-look/look.js"))[0] as (() => Promise<SiteLook>) | undefined;
-async function siteLooks(): Promise<Look[]> {
-  if (!siteLook) return [];
-  const site = await siteLook();
-  await site.loadFonts();
-  return Object.entries(site.makeThemes({ flagship, defineTheme })).map(([name, theme]) => ({
-    label: `Unwrapped ${name}`,
-    theme,
-    cards: theme,
-    design: site.design,
-    from: "The personal site's own look: its colours, card faces and backs, five real cards, and its settings (no lacquer, more bend). Its cards print their own words, so the card word controls do nothing here.",
-    deck: site.cards,
-    page: site.looks[name].page,
-    stage: site.stageOptions,
-    card: site.cardOptions,
-    rise: site.riseOptions,
-    turn: site.turn,
-  }));
-}
+const PACKAGED = import.meta.env.MODE === "package";
 
 const EXAMPLES: Record<string, { what: string; source: string }> = {
   None: { what: "", source: "" },
@@ -340,9 +282,7 @@ function App() {
   const opened = useRef(false);
 
   useEffect(() => {
-    siteLooks().then(setExtra, (err) => console.warn("The site's look could not be loaded", err));
-    const faces = [new FontFace("WTFSIW Cut", `url(${cutFont})`), new FontFace("Space Grotesk", `url(${groteskFont})`, { weight: "300 700" }), new FontFace("Manrope", `url(${manropeFont})`, { weight: "200 800" })];
-    Promise.all(faces.map((f) => f.load().then((l) => document.fonts.add(l)))).then(() => setFonts(true), () => setFonts(true));
+    import("./extra-looks").then((m) => m.extraLooks()).then((looks) => (setExtra(looks), setFonts(true)), (err) => console.warn("The other projects' looks could not be loaded", err));
   }, []);
 
   const address = toAddress({ look, page, example, set });
@@ -904,12 +844,14 @@ function App() {
           <p className="note">Only what you changed is listed. Functions are named, not printed; their source is in the examples above.</p>
         </Section>
 
-        <p className="links">
-          <a href="./card.html">Cards by themselves</a>
-          <a href="./styles.html">All styles side by side</a>
-          <a href="./tune.html">Sliders only</a>
-          <a href="./index.html">Pack only</a>
-        </p>
+        {PACKAGED ? null : (
+          <p className="links">
+            <a href="./card.html">Cards by themselves</a>
+            <a href="./styles.html">All styles side by side</a>
+            <a href="./tune.html">Sliders only</a>
+            <a href="./index.html">Pack only</a>
+          </p>
+        )}
         <p className="note">foilpack {VERSION} · screen {window.innerWidth}×{window.innerHeight} at {window.devicePixelRatio}x</p>
       </div>
       </Why.Provider>

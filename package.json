@@ -1,6 +1,6 @@
 {
   "name": "@asamgx/foilpack",
-  "version": "0.8.0",
+  "version": "0.9.0",
   "description": "A foil card pack for the web that people tear open by hand, and the cards that come out of it. WebGL 2, no 3D engine, no dependencies.",
   "license": "MIT",
   "repository": {
@@ -33,8 +33,13 @@
       "import": "./dist/core.js"
     }
   },
+  "bin": {
+    "foilpack": "bin/foilpack.mjs"
+  },
   "files": [
     "dist",
+    "bin",
+    "playground",
     "docs",
     "CHANGELOG.md"
   ],
@@ -42,14 +47,14 @@
     "access": "public"
   },
   "scripts": {
-    "build": "tsup",
+    "build": "tsup && vite build demo --mode package",
     "dev": "vite demo --port 5199",
     "typecheck": "tsc --noEmit",
     "bench:size": "node bench/size.mjs",
     "test": "playwright test",
     "test:unit": "playwright test --project=unit",
     "playground": "vite demo --port 5199 --open /customize.html",
-    "prepare": "tsup"
+    "prepare": "npm run build"
   },
   "peerDependencies": {
     "react": ">=18",
