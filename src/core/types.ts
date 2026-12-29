@@ -175,7 +175,7 @@ export interface StageLight {
 export interface FinishNumbers {
   /** How much the foil shows through the ink. */
   metal?: number;
-  /** How much rainbow there is. */
+  /** How much rainbow shows where the light catches. Dark ink blocks it; foil shows all of it. */
   holo?: number;
   /** How much clear lacquer lies over the print. */
   coat?: number;

@@ -28,7 +28,7 @@ export type CardTexture = "none" | "linen" | "brushed" | "etched";
 export interface CardFinish {
   /** How much the foil shows through the print. */
   metal?: number;
-  /** How much rainbow there is. It brings some metal with it. */
+  /** How much rainbow shows where the light catches the card. Dark ink blocks it; foil shows all of it. */
   holo?: number;
   /** How much clear lacquer lies over the print. */
   coat?: number;
@@ -248,7 +248,7 @@ void main(){
     N = normalize(N*flip-tilt);
     vec3 m = texture(u_mask, uv).rgb;
     float holo = clamp(u_holo*(1.-.5*m.r)+m.g, 0., 1.)*bk.a;
-    float metal = clamp(u_metal+u_holo*.5+m.r+m.g*.8, 0., 1.);
+    float metal = clamp(u_metal+m.r+m.g*.8, 0., 1.);
     col = foilShade(texture(u_art, uv).rgb, m.r, metal, holo, bk.b+uv.y*.7+uv.x*.25, u_coat, u_rough, N, NG, V);
     vec3 rim = env(reflect(-V, NG), min(u_rough+.3, 1.))*smoothstep(-.01, 0., sd)*.07*u_coat;
     rim /= 1.+rim;
@@ -573,10 +573,12 @@ export function cardLook(opts: CardOptions) {
   };
 }
 
+const CARD_HOLO: [number, number, number, number] = [0.15, 1, 0.9, 0.2];
+
 /** The four finish numbers for a card: metal, holo, lacquer, roughness. Each is kept from 0 to 1. */
 export function cardFinish(opts: CardOptions): [number, number, number, number] {
   const f = cardLook(opts).finish;
-  if (typeof f === "string") return FINISH[f] ?? FINISH.gloss;
+  if (typeof f === "string") return f === "holo" ? CARD_HOLO : (FINISH[f] ?? FINISH.gloss);
   return [within("finish.metal", f.metal, 0, 1, 0.12), within("finish.holo", f.holo, 0, 1, 0), within("finish.coat", f.coat, 0, 1, 1), within("finish.rough", f.rough, 0, 1, 0.15)];
 }
 

@@ -38,7 +38,7 @@ The customization demo (`npm run playground`), grown into the way people design 
 
 ## 4. Known weak spots
 
-- [ ] The `holo` finish over a picture is too loud and hides the picture.
+- [x] The `holo` finish over a picture is too loud and hides the picture.
 - [ ] On ordinary-density screens the crimped ends of the pack look noisy.
 - [ ] Pleats and teeth change so little at phone size that their settings seem to do nothing.
 - [ ] A card at rest uses more of the main thread than it needs to, because it sways.
