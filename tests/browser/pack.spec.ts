@@ -278,3 +278,81 @@ test("ribs on the sealed ends melt away when too fine to draw, and stay when the
   expect(busyness["220"]).toBeLessThan(0.8);
   expect(busyness["560"]).toBeGreaterThan(6);
 });
+
+type Clip = { x: number; y: number; width: number; height: number };
+type Box = { x: number; y: number; w: number; h: number };
+
+async function onePack(page: import("@playwright/test").Page, background: string, options: object): Promise<Box> {
+  return page.evaluate(
+    async ([bg, o]) => {
+      document.body.style.cssText = `margin:0;background:${bg}`;
+      document.querySelectorAll<HTMLElement>("[data-measured]").forEach((old) => old.remove());
+      const host = T.host(300, 480);
+      host.dataset.measured = "1";
+      F.mountPack(host, { idle: false, hint: false, scheme: "dark", fit: 0.92, seed: 2, ...o });
+      await T.frames(30);
+      await T.wait(600);
+      const b = host.querySelector("button")!.getBoundingClientRect();
+      return { x: b.x, y: b.y, w: b.width, h: b.height };
+    },
+    [background, options] as const,
+  );
+}
+
+async function measured(page: import("@playwright/test").Page, clip: Clip, how: "busyness" | "edge"): Promise<number> {
+  const shot = (await page.screenshot({ clip })).toString("base64");
+  return page.evaluate(
+    async ([png, kind]) => {
+      const bmp = await createImageBitmap(await (await fetch(`data:image/png;base64,${png}`)).blob());
+      const c = document.createElement("canvas");
+      c.width = bmp.width;
+      c.height = bmp.height;
+      const ctx = c.getContext("2d")!;
+      ctx.drawImage(bmp, 0, 0);
+      const d = ctx.getImageData(0, 0, bmp.width, bmp.height).data;
+      const at = (x: number, y: number, k: number) => d[(y * bmp.width + x) * 4 + k];
+      if (kind === "busyness") {
+        let sum = 0, n = 0;
+        for (let y = 0; y < bmp.height; y++)
+          for (let x = 0; x < bmp.width - 1; x++) {
+            for (let k = 0; k < 3; k++) sum += Math.abs(at(x, y, k) - at(x + 1, y, k));
+            n += 3;
+          }
+        return sum / n;
+      }
+      let top = Infinity, bottom = 0;
+      for (let x = 0; x < bmp.width; x++) {
+        let y = 0;
+        while (y < bmp.height && Math.abs(at(x, y, 0) - at(x, 0, 0)) + Math.abs(at(x, y, 1) - at(x, 0, 1)) + Math.abs(at(x, y, 2) - at(x, 0, 2)) < 60) y++;
+        top = Math.min(top, y);
+        bottom = Math.max(bottom, y);
+      }
+      return (bottom - top) / bmp.height;
+    },
+    [shot, how] as const,
+  );
+}
+
+test("pleats show under the sealed end, and more of them shows more", async ({ page }) => {
+  const busy: Record<string, number> = {};
+  for (const [name, options] of Object.entries({ none: { creases: { pleats: 0 } }, usual: {}, most: { creases: { pleats: 2 } } })) {
+    const b = await onePack(page, "#14131a", options);
+    busy[name] = await measured(page, { x: Math.round(b.x + b.w * 0.36), y: Math.round(b.y + b.h * 0.074), width: Math.round(b.w * 0.28), height: Math.round(b.h * 0.02) }, "busyness");
+  }
+  expect(busy.usual).toBeGreaterThan(busy.none * 3);
+  expect(busy.most).toBeGreaterThan(busy.usual * 1.5);
+});
+
+test("teeth are cut to the depth asked for, and fewer teeth are cut deeper", async ({ page }) => {
+  const depth: Record<string, number> = {};
+  for (const [name, options] of Object.entries({ straight: { shape: { teethDepth: 0 } }, usual: {}, deep: { shape: { teethDepth: 2 } }, few: { shape: { teeth: 8 } }, many: { shape: { teeth: 50 } } })) {
+    const b = await onePack(page, "#8d8a84", options);
+    depth[name] = (await measured(page, { x: Math.round(b.x + b.w * 0.2), y: Math.max(0, Math.round(b.y - b.h * 0.02)), width: Math.round(b.w * 0.6), height: Math.round(b.h * 0.08) }, "edge")) * 0.08;
+  }
+  expect(depth.straight).toBeLessThan(0.004);
+  expect(depth.usual).toBeGreaterThan(0.008);
+  expect(depth.usual).toBeLessThan(0.017);
+  expect(depth.deep).toBeGreaterThan(depth.usual * 1.6);
+  expect(depth.few).toBeGreaterThan(depth.usual * 1.6);
+  expect(depth.many).toBeLessThan(depth.usual * 0.8);
+});

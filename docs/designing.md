@@ -225,7 +225,8 @@ Multipliers run from 0 (off) through 1 (the default).
 | `openThreshold` | how far a drag must go before it finishes by itself | 0.2 to 0.9 | 0.6 |
 | `shape.puff` | how far the middle bulges | 0 to 0.3 | 0.095 |
 | `shape.waist` | how much the sides draw in | 0 to 0.15 | 0.045 |
-| `shape.teeth` | teeth along each sealed end | 4 to 60 | 26 |
+| `shape.teeth` | teeth along each sealed end; fewer are cut deeper, more are cut shallower | 4 to 60 | 26 (17 on film) |
+| `shape.teethDepth` | how deep the teeth cut, as a multiple of the usual; 0 is a straight edge | 0 to 2.5 | 1 |
 | `aspect` | height divided by width | 1 to 2.4 | 1.62 |
 | `fit` | share of the element's height the pack takes | 0.2 to 1 | 0.62 |
 | `motion.tilt` | how far it tilts to the pointer | 0 to 2 | 1 |

@@ -84,7 +84,8 @@ float surface(vec2 uv){
   c += ridged*ridged*ridged*.006;
   float calm = calmAt(1.-uv.y);
   float body = c*(.22+.78*near)*calm*u_creaseAmt;
-  body += (.5+.5*sin(uv.x*6.28318*27.+4.*fbm(vec2(uv.x*6., s))))*exp(-max(dEnd, 0.)/.035)*.0022*calm*u_pleats;
+  float pleat = .5+.5*sin(uv.x*6.28318*27.+4.*fbm(vec2(uv.x*6., s)));
+  body += pleat*exp(-max(dEnd, 0.)/(.035+.02*u_pleats))*.0022*(1.+1.6*u_pleats)*mix(1., calm, .6)*u_pleats;
 
   float r = fract(uv.x*RIBS);
   float rib = smoothstep(.08, .3, r)*smoothstep(.92, .7, r);
@@ -178,7 +179,7 @@ const FS = () => /* glsl */ `#version 300 es
 precision highp float;
 ${SHARED}
 uniform sampler2D u_art, u_mask, u_bake, u_text;
-uniform float u_metal, u_holo, u_coat, u_rough, u_glow, u_teeth, u_film;
+uniform float u_metal, u_holo, u_coat, u_rough, u_glow, u_teeth, u_tooth, u_film;
 in vec2 v_uv; in vec3 v_n; in vec3 v_p; in vec3 v_t; in vec3 v_b;
 out vec4 o;
 
@@ -193,7 +194,8 @@ void main(){
 
   float tri = abs(fract(uv.x*u_teeth)-.5)*2.;
   float aa = fwidth(uv.y)*1.2+1e-5;
-  float a = (1.-smoothstep(1.-.012*tri-aa, 1.-.012*tri, uv.y))*smoothstep(.012*tri, .012*tri+aa, uv.y);
+  float cut = u_tooth*tri;
+  float a = (1.-smoothstep(1.-cut-aa, 1.-cut, uv.y))*smoothstep(cut, cut+aa, uv.y);
   float aax = fwidth(uv.x)*1.2+1e-5;
   a *= smoothstep(0., aax, uv.x)*smoothstep(0., aax, 1.-uv.x);
 
@@ -309,6 +311,7 @@ export class PackRenderer {
   private puff = 0.095;
   private waist = 0.045;
   private teeth = 26;
+  private tooth = 0.012;
   private buffers: WebGLBuffer[] = [];
 
   constructor(
@@ -539,9 +542,10 @@ export class PackRenderer {
     calm.slice(0, 4).forEach(([from, to, amount = 0.85], i) => this.calm.set([from, to, amount], i * 3));
   }
 
-  /** The 3D shape: bulge, waist and the number of teeth on the sealed ends. */
-  setModel(puff: number, waist: number, teeth: number) {
-    if (puff === this.puff && waist === this.waist && teeth === this.teeth) return;
+  /** The 3D shape: bulge, waist, the number of teeth on the sealed ends and how deep they cut, as a share of the pack's height. */
+  setModel(puff: number, waist: number, teeth: number, tooth = 0.012) {
+    if (puff === this.puff && waist === this.waist && teeth === this.teeth && tooth === this.tooth) return;
+    this.tooth = tooth;
     this.puff = puff;
     this.waist = waist;
     this.teeth = teeth;
@@ -634,6 +638,7 @@ export class PackRenderer {
     gl.uniform1f(u.u_puff, this.puff);
     gl.uniform1f(u.u_waist, this.waist);
     gl.uniform1f(u.u_teeth, this.teeth);
+    gl.uniform1f(u.u_tooth, this.tooth);
     gl.uniform1f(u.u_film, s.film);
     gl.activeTexture(gl.TEXTURE3);
     gl.bindTexture(gl.TEXTURE_2D, this.texText);
