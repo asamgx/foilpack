@@ -1,5 +1,5 @@
-import { CAMERA, NOISE, STUDIO, checkProgram, makeTexture, programsDone, startProgram, uniformsOf } from "./glsl";
-import { within } from "./limits";
+import { CAMERA, NOISE, STUDIO, checkProgram, makeTexture, programsDone, release, startProgram, uniformsOf } from "./glsl";
+import { warn, within } from "./limits";
 import { FINISH } from "./pack";
 import { DEFAULT_FONT, DEFAULT_MONO } from "./art";
 import { RARITIES, rarityLevel, surfaceFor, type CardContent, type FrameDraw, type FrameInfo, type Theme } from "./theme";
@@ -157,13 +157,15 @@ void main(){
   o = vec4(clamp(vec2(hu,hv)/${SLOPE}, -1., 1.)*.5+.5, phase, amt);
 }`;
 
+const SHEEN_BOW = "3.";
+
 const VS = /* glsl */ `#version 300 es
 const float CAM = ${CAMERA};
 in vec2 a_uv;
 uniform vec2 u_size;
 uniform vec3 u_rot, u_pos;
 uniform float u_layer, u_bend, u_canvasAR, u_viewH;
-out vec2 v_uv; out vec3 v_p; out vec3 v_n; out vec3 v_t; out vec3 v_b;
+out vec2 v_uv; out vec3 v_p; out vec3 v_n; out vec3 v_t; out vec3 v_b; out vec3 v_ng;
 void main(){
   vec2 c = a_uv-.5;
   vec3 p = vec3(c*u_size, u_layer-u_bend*4.*c.x*c.x);
@@ -173,7 +175,11 @@ void main(){
   float cz = cos(u_rot.z), sz = sin(u_rot.z);
   mat3 r = mat3(cy,0.,-sy, 0.,1.,0., sy,0.,cy)*mat3(1.,0.,0., 0.,cx,sx, 0.,-sx,cx)*mat3(cz,sz,0., -sz,cz,0., 0.,0.,1.);
   vec3 wp = r*p+u_pos;
-  v_uv = a_uv; v_p = wp; v_t = r*t; v_b = r*b; v_n = r*normalize(cross(t, b));
+  // The lacquer reflects as if the card were bowed a little more than it is drawn. A lamp
+  // then crosses the face as a soft band, as on a real card, instead of lighting all of
+  // it at once when the card turns. The foil underneath keeps the true shape.
+  vec3 bow = vec3(u_size.x, 0., -u_bend*8.*c.x*${SHEEN_BOW});
+  v_uv = a_uv; v_p = wp; v_t = r*t; v_b = r*b; v_n = r*normalize(cross(t, b)); v_ng = r*normalize(cross(bow, b));
   float w = CAM-wp.z;
   gl_Position = vec4(wp.x/(u_viewH*u_canvasAR)*CAM, wp.y/u_viewH*CAM, -wp.z*.4*w, w);
 }`;
@@ -185,7 +191,7 @@ uniform sampler2D u_art, u_mask, u_bake;
 uniform vec2 u_size;
 uniform vec3 u_edge;
 uniform float u_corner, u_metal, u_holo, u_coat, u_rough, u_edgePass, u_back, u_shadow;
-in vec2 v_uv; in vec3 v_p; in vec3 v_n; in vec3 v_t; in vec3 v_b;
+in vec2 v_uv; in vec3 v_p; in vec3 v_n; in vec3 v_t; in vec3 v_b; in vec3 v_ng;
 out vec4 o;
 ${STUDIO}
 void main(){
@@ -212,11 +218,13 @@ void main(){
     vec2 uv = vec2(mix(v_uv.x, 1.-v_uv.x, u_back), v_uv.y);
     vec4 bk = texture(u_bake, uv);
     vec2 g = (bk.rg*2.-1.)*${SLOPE};
-    N = normalize(N*flip-g.x*flip*v_t/dot(v_t,v_t)-g.y*v_b/dot(v_b,v_b));
+    vec3 tilt = g.x*flip*v_t/dot(v_t,v_t)+g.y*v_b/dot(v_b,v_b);
+    vec3 NG = normalize(normalize(v_ng)*flip-tilt);
+    N = normalize(N*flip-tilt);
     vec3 m = texture(u_mask, uv).rgb;
     float holo = clamp(u_holo*(1.-.5*m.r)+m.g, 0., 1.)*bk.a;
     float metal = clamp(u_metal+m.r+m.g*.8, 0., 1.);
-    col = foilShade(texture(u_art, uv).rgb, m.r, metal, holo, bk.b+uv.y*.7+uv.x*.25, u_coat, u_rough, N, V);
+    col = foilShade(texture(u_art, uv).rgb, m.r, metal, holo, bk.b+uv.y*.7+uv.x*.25, u_coat, u_rough, N, NG, V);
     // The cut edge of the card catches a little light.
     vec3 rim = toScreen(env(reflect(-V, N), .3)*smoothstep(-.01, 0., sd)*.1);
     o = vec4((1.-(1.-col)*(1.-rim))*a, a);
@@ -571,6 +579,8 @@ export interface PaintedFaces {
 export async function paintCardFaces(opts: CardOptions, css: (v: string) => string, w: number, h: number, want = { front: true, back: true }): Promise<PaintedFaces> {
   const s = opts.theme;
   const framed = !!s && opts.frame !== false && !opts.front;
+  // Content and art are laid out by a theme's frame. With no theme there is nothing to draw them.
+  if (!s && !opts.front && (opts.content || opts.art)) warn("card.theme", "a card was given content or art but no theme, so they are not drawn. Pass a theme, such as flagship, or draw the face yourself with front.");
   const palette = s ? { colors: [0, 1, 2, 3].map((i) => css(s.colors[i] ?? s.colors[0])) as FrameInfo["colors"], ink: css(s.ink), foil: css(s.foil) } : null;
   const paint = (draw: FrameDraw, which: "color" | "mask", art: CanvasImageSource | null) => {
     const cv = document.createElement("canvas");
@@ -979,9 +989,7 @@ export function createCard(els: CardElements, initial: CardOptions = {}): CardHa
         layer.deleteFace(back);
         layer.dispose();
       }
-      setTimeout(() => {
-        if (!canvas.isConnected) gl?.getExtension("WEBGL_lose_context")?.loseContext();
-      }, 0);
+      if (gl) release(gl, canvas);
     },
   };
 }

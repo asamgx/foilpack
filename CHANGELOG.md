@@ -1,0 +1,98 @@
+# Changelog
+
+What changed in each version of foilpack, newest first. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Until 1.0, a change in the middle number may change behaviour or looks; a change in the last number is a fix.
+
+Nothing has been published to npm yet. Versions so far are local builds.
+
+## 0.6.0 - 2026-12-29
+
+### Added
+
+- Automated tests, run with `npm test`. Plain functions are tested in Node; everything else runs in Chromium, WebKit and an iPhone profile: opening by drag, key and call, springing shut, reduced motion, no WebGL, a lost graphics context, settings outside their limits, every built-in style, the stage's moves, PNG export, exact printed colour, and the demo pages. Size budgets for the built files are checked too.
+- A card given `content` or `art` but no theme now says so once in the console. Before, they were silently not drawn.
+
+### Changed
+
+- `reset()` now reports `onTear(0)`, like every other way of arriving at zero. Before, a page that followed the tear through `onTear` was left at 1 after a reset.
+- Lacquer on cards and packs is added as light, worked out in linear light with a roll-off. A little `coat` now gives a little sheen on any colour, where before even a low value could grey a whole dark face.
+- On cards the lacquer reflects as if the card were bowed a little more than it is drawn, so a lamp crosses the face as a soft band when the card turns. Before, the whole face lit up at once, which showed as a white flash during a flip. The foil underneath is unchanged, and `bend: 0` still gives a perfectly flat reflection.
+
+### Fixed
+
+- Destroying a pack, card or stage whose graphics context the browser had already taken away logged an error in Safari's engine.
+- A destroyed canvas now gives its drawing memory back at once instead of when the browser next collects garbage.
+- The fine-control demo page had no room for the pack on a phone-width screen.
+
+## 0.5.1 - 2026-12-29
+
+### Fixed
+
+- A card lying flat on another card no longer casts its own shadow, so a stack of twelve has one shadow and not twelve laid over each other. Fanned and lifted cards keep theirs.
+
+## 0.5.0 - 2026-12-29
+
+### Added
+
+- Fine control for packs: `creases` (amount, size, pleats, ribs), `tear` (at, ragged, curl, seconds), `motion` (tilt, sway, float, spring), `light` (angle, exposure, lip), and `design.finish` as four numbers.
+- Fine control for cards: `thickness`, `bend`, `shadow` as a strength, `tiltRange`, `light`. On a stage, the stage's `light` lights the pack and every card.
+- Safe limits. Every number has a documented range; a value outside it is pulled back in and reported once. No setting can stop a pack being readable, tearable or smooth, and none adds work per frame.
+- The `ticket` style, with `ticketLime` and `ticketViolet`: printed film like a cinema ticket, with poster lettering, a stub, and matching cards.
+- `design.note`, a second line of small print.
+- Custom `draw` functions receive the rest of the design and the seed.
+- A demo page with a slider for every setting (`demo/tune.html`).
+
+### Changed
+
+- Creases and crimp ribs are read more softly the smaller a pack is drawn, which removes sparkle on small packs on ordinary-density screens. Full size is unchanged.
+
+## 0.4.1 - 2026-12-29
+
+### Fixed
+
+- Printed colours are shown as printed. The tone curve used to bend hues, so a warm yellow came out lemon. Ink now keeps its own colour and only darkens in creases.
+- A picture that fails to load was fetched again on every frame. It is now reported once and the card is drawn without it; `load()` and `update()` try again.
+- Lacquer highlights no longer have hard, jagged edges on ordinary-density screens.
+
+## 0.4.0 - 2026-12-29
+
+### Added
+
+- Artwork from a picture (`art`, `artMask`), a ground function (`pattern`), eight layout pieces that can each be moved or removed (`layout`), `stamp` and `lot` options, and public drawing helpers.
+- Four more styles: `chrome`, `arcade`, `paper`, `playful`.
+- A design guide, `docs/designing.md`.
+
+### Changed
+
+- New default design: one flat ink colour, one piece of stamped metal, quiet sentence-case type, and a printer's colour strip with a lot number. The Flagship card frame and back follow it.
+- The opening light is one soft swell.
+
+### Removed
+
+- The turning light rays behind an opening pack, the radial-line artwork, the `rays` option and the "rays" holo pattern.
+
+## 0.3.0 - 2026-12-29
+
+### Added
+
+- The stage: a pack and any number of cards in one canvas and one graphics context. Cards have a pose and a stacking order, move on springs, and come with ready-made moves: `stack`, `rise`, `fan`, `deal`, `pile`, `present`, `reveal`, `flip`.
+- Card art loads when a card can first be seen, cards of one theme share a back, and `lazy` cards stand in as a back until loaded.
+- React: `Stage` and `StageCard`. Core: `mountStage` and `createStage`.
+
+### Changed
+
+- The opened wrapper drops away inside the canvas instead of by moving the canvas with CSS.
+- Idle sway stays at the idle frame rate when cards are present.
+
+## 0.2.0 - 2026-12-29
+
+First version kept in git. It already had the tearable pack, cards, themes (`flagship`, `classic`), the film finish, free rotation and shape settings, the no-WebGL fallback, reduced motion and recovery from a lost graphics context.
+
+### Changed
+
+- Renamed from packui to foilpack. The old name already reads as "package UI" elsewhere.
+
+### Fixed
+
+- A tear that was held and then released early settled on zero without a final `onTear(0)`.
+- `onTear(0)` was called once on mount.
+- A canvas kept by React across a remount (StrictMode) came back blank, because `destroy()` gave up its graphics context.

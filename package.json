@@ -1,6 +1,6 @@
 {
   "name": "foilpack",
-  "version": "0.5.1",
+  "version": "0.6.0",
   "description": "Config-driven foil card packs for the web: a tearable pack, card shells and foils. No 3D engine.",
   "type": "module",
   "sideEffects": false,
@@ -15,19 +15,25 @@
     }
   },
   "files": [
-    "dist"
+    "dist",
+    "docs",
+    "CHANGELOG.md"
   ],
   "scripts": {
     "build": "tsup",
     "dev": "vite demo --port 5199",
     "typecheck": "tsc --noEmit",
-    "bench:size": "node bench/size.mjs"
+    "bench:size": "node bench/size.mjs",
+    "test": "playwright test",
+    "test:unit": "playwright test --project=unit"
   },
   "peerDependencies": {
     "react": ">=18",
     "react-dom": ">=18"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.1",
+    "@types/node": "^26.6.12",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
     "@types/three": "^0.188.0",

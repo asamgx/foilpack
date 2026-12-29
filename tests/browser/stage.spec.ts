@@ -1,0 +1,135 @@
+import { expect, test } from "./setup";
+
+test("a stage draws the pack and twelve cards in one canvas", async ({ page, seen }) => {
+  const r = await page.evaluate(async () => {
+    const host = T.host(420, 560);
+    const stage = F.mountStage(host, { ...T.record(), theme: F.flagship, idle: false });
+    const cards = Array.from({ length: 12 }, (_, i) => stage.addCard({ content: { title: `Card ${i + 1}` } }));
+    F.stack(cards);
+    await T.wait(400);
+    stage.open();
+    await T.until(() => T.events.includes("open"));
+    const fanned = await F.fan(cards);
+    return { canvases: host.querySelectorAll("canvas").length, cards: stage.cards.length, live: T.live(host), fanned: Array.isArray(fanned) ? fanned.every(Boolean) : fanned };
+  });
+  expect(r).toEqual({ canvases: 1, cards: 12, live: true, fanned: true });
+  expect(seen.messages).toEqual([]);
+});
+
+test("a move resolves true on arrival and false when another takes over", async ({ page }) => {
+  const r = await page.evaluate(async () => {
+    const stage = F.mountStage(T.host(420, 560), { hidden: true, idle: false });
+    const card = stage.addCard();
+    card.set({ x: 0, y: 0, inPack: 0 });
+    const first = card.to({ x: 0.5 });
+    await T.wait(60);
+    const second = card.to({ x: -0.3 });
+    const results = await Promise.all([first, second]);
+    return { results, x: card.pose.x };
+  });
+  expect(r.results).toEqual([false, true]);
+  expect(r.x).toBeCloseTo(-0.3, 2);
+});
+
+test("a delayed move waits, then arrives", async ({ page }) => {
+  const r = await page.evaluate(async () => {
+    const stage = F.mountStage(T.host(420, 560), { hidden: true, idle: false });
+    const card = stage.addCard();
+    card.set({ x: 0, inPack: 0 });
+    const t0 = performance.now();
+    const move = card.to({ x: 0.4 }, { delay: 300 });
+    await T.wait(150);
+    const early = card.pose.x;
+    const arrived = await move;
+    return { early, arrived, took: performance.now() - t0, x: card.pose.x };
+  });
+  expect(r.early).toBe(0);
+  expect(r.arrived).toBe(true);
+  expect(r.took).toBeGreaterThan(300);
+  expect(r.x).toBeCloseTo(0.4, 2);
+});
+
+test("with reduced motion a move jumps straight there", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const r = await page.evaluate(async () => {
+    const stage = F.mountStage(T.host(420, 560), { hidden: true });
+    const card = stage.addCard();
+    card.set({ x: 0, inPack: 0 });
+    const t0 = performance.now();
+    const arrived = await card.to({ x: 0.4, rotY: Math.PI });
+    return { arrived, took: performance.now() - t0, x: card.pose.x, rotY: card.pose.rotY };
+  });
+  expect(r.arrived).toBe(true);
+  expect(r.took).toBeLessThan(200);
+  expect(r.x).toBe(0.4);
+  expect(r.rotY).toBe(Math.PI);
+});
+
+test("the card on top is marked, and the mark follows the order", async ({ page }) => {
+  const r = await page.evaluate(async () => {
+    const stage = F.mountStage(T.host(420, 560), { theme: F.flagship, hidden: true, idle: false });
+    const cards = [0, 1, 2].map((i) => stage.addCard({ content: { title: `Card ${i}` } }));
+    cards.forEach((c, i) => c.set({ x: i * 0.1, inPack: 0 }, i));
+    await T.wait(300);
+    const before = cards.map((c) => c.overlay.hasAttribute("data-pk-top"));
+    cards[0].set({}, 9);
+    await T.wait(300);
+    return { before, after: cards.map((c) => c.overlay.hasAttribute("data-pk-top")) };
+  });
+  expect(r.before).toEqual([false, false, true]);
+  expect(r.after).toEqual([true, false, false]);
+});
+
+test("removing a card takes it and its overlay away", async ({ page }) => {
+  const r = await page.evaluate(async () => {
+    const host = T.host(420, 560);
+    const stage = F.mountStage(host, { hidden: true, idle: false });
+    const a = stage.addCard(), b = stage.addCard();
+    a.overlay.id = "a";
+    b.remove();
+    await T.wait(100);
+    return { left: stage.cards.length, overlayGone: !b.overlay.isConnected, kept: !!host.querySelector("#a") };
+  });
+  expect(r).toEqual({ left: 1, overlayGone: true, kept: true });
+});
+
+test("a stage reports a lost graphics context and its return", async ({ page, seen }) => {
+  const r = await page.evaluate(async () => {
+    const said: boolean[] = [];
+    const host = T.host(420, 560);
+    const stage = F.mountStage(host, { theme: F.flagship, hidden: true, idle: false, onContext: (ok) => said.push(ok) });
+    const card = stage.addCard({ content: { title: "Still here" } });
+    card.set({ inPack: 0 });
+    await T.wait(500);
+    const lose = host.querySelector("canvas")!.getContext("webgl2")!.getExtension("WEBGL_lose_context")!;
+    lose.loseContext();
+    await T.wait(300);
+    lose.restoreContext();
+    await T.wait(800);
+    return { said, live: T.live(host), moved: await card.to({ x: 0.2 }) };
+  });
+  expect(r).toEqual({ said: [false, true], live: true, moved: true });
+  expect(seen.errors()).toEqual([]);
+});
+
+test("cards and stages that come and go leave nothing behind", async ({ page, seen }) => {
+  // See the same test for packs: a leak would use up the browser's graphics contexts.
+  for (let round = 0; round < 4; round++) {
+    await page.evaluate(async () => {
+      for (let i = 0; i < 5; i++) {
+        const a = T.host(120, 170), b = T.host(160, 200);
+        const card = F.mountCard(a, { theme: F.flagship, content: { title: "Gone soon" }, idle: false });
+        const stage = F.mountStage(b, { theme: F.flagship, idle: false });
+        stage.addCard({ content: { title: "Gone soon" } }).set({ inPack: 0 });
+        await T.wait(60);
+        a.remove();
+        b.remove();
+        card.destroy();
+        stage.destroy();
+        await T.wait(10);
+      }
+    });
+    await page.requestGC();
+  }
+  expect(seen.errors()).toEqual([]);
+});

@@ -48,7 +48,8 @@ vec3 toScreen(vec3 c){
 // artwork and returns the colour for the screen.
 // srgb: printed colour. bare: 1 where the metal has no ink on it. metal: how much the
 // foil shows through the ink. holo and phase: strength and offset of the rainbow.
-vec3 foilShade(vec3 srgb, float bare, float metal, float holo, float phase, float coat, float rough, vec3 N, vec3 V){
+// NG: the normal the lacquer reflects with, which may differ a little from N.
+vec3 foilShade(vec3 srgb, float bare, float metal, float holo, float phase, float coat, float rough, vec3 N, vec3 NG, vec3 V){
   vec3 alb = pow(srgb, vec3(2.2));
   vec3 R = reflect(-V, N);
   float fres = pow(1.-max(dot(N,V), 0.), 5.);
@@ -64,8 +65,12 @@ vec3 foilShade(vec3 srgb, float bare, float metal, float holo, float phase, floa
   vec3 col = mix(print, toScreen(foil), metal);
   // Lacquer over the print reflects a softer room than bare metal does, so its
   // highlights have soft edges, like light on film.
-  vec3 gloss = toScreen(env(R, min(rough+.3, 1.))*coat*(.03+.5*fres)*(1.-bare));
-  return 1.-(1.-col)*(1.-gloss);
+  // It is added as light, not as paint: worked out in linear light and rolled off, so a
+  // little lacquer adds a little sheen on any colour, and a lamp never turns a face white.
+  vec3 gloss = env(reflect(-V, NG), min(rough+.3, 1.))*coat*(.03+.5*fres)*(1.-bare);
+  gloss /= 1.+gloss;
+  vec3 lit = 1.-(1.-pow(col, vec3(2.2)))*(1.-gloss);
+  return pow(lit, vec3(1./2.2));
 }
 `;
 
@@ -113,6 +118,20 @@ export function uniformsOf(gl: WebGL2RenderingContext, prog: WebGLProgram) {
     out[info.name] = gl.getUniformLocation(prog, info.name);
   }
   return out;
+}
+
+/**
+ * Gives a context back once its canvas has left the page. A canvas still on the page is
+ * left alone: React keeps the element across a remount and a lost context cannot be
+ * used again. Browsers allow only a few contexts at a time, so this matters.
+ */
+export function release(gl: WebGL2RenderingContext, canvas: HTMLCanvasElement) {
+  setTimeout(() => {
+    if (canvas.isConnected) return;
+    if (!gl.isContextLost()) gl.getExtension("WEBGL_lose_context")?.loseContext();
+    // Drops the drawing buffer's memory now, without waiting for the garbage collector.
+    canvas.width = canvas.height = 1;
+  }, 0);
 }
 
 export function makeTexture(gl: WebGL2RenderingContext) {

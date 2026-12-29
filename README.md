@@ -266,6 +266,15 @@ Card demo: http://localhost:5199/card.html
 
 `demo/bench/three.ts` builds the same idle pack the usual way (three.js, physically based material, environment map) so there is something to compare against. `npm run bench:size` reports what each ships; the pages are at `/bench/foilpack.html` and `/bench/three.html` on the demo server, and each exposes `window.throughput(n)`.
 
+## Tests
+
+```sh
+npm test            # everything: Node, Chromium, WebKit, iPhone profile
+npm run test:unit   # plain functions and size budgets only, no browser
+```
+
+The browser tests load `demo/test.html`, which puts the library's source on a page, and drive it like a visitor: drag, keys, reduced motion, no WebGL, a lost graphics context, settings outside their limits. The first run needs `npx playwright install chromium webkit`. They cover engines, not devices: a real iPhone and a real Android phone still have to be checked by hand.
+
 ## Roadmap
 
 foilpack is meant to be open source (MIT) on npm, for developers shipping a reveal: a year in review, a launch, a reward, a drop. A great default in ten lines, everything adjustable, and fast on a phone.
@@ -274,7 +283,7 @@ Done so far: the pack, cards, the shared stage and its movement helpers, eight s
 
 Next, in this order:
 
-1. **Release readiness.** Real iPhone, Android and Safari testing. Automated tests that run the checks now done by hand (open by drag, key and call; context loss; reduced motion; limits). Licence, changelog, contribution notes. A docs and demo site. First public release follows this step.
+1. **Release readiness.** Done: automated tests and the changelog. Still to do: real iPhone, Android and Safari testing, the licence, contribution notes, and a docs and demo site. First public release follows this step.
 2. **Visual designer.** A page where a pack and its cards are designed with sliders, colour pickers and uploads, and the result is copied out as a config. It is also the front page of the docs site.
 3. **More reveal moments.** Drag and flick cards on the stage. Rarity reveals. Hooks for sound and haptics. PNG export for a card on a stage, and a recording of a whole opening.
 4. **More formats and frameworks.** Svelte and Vue components and a plain script build. New objects: a box of packs, an envelope, a blister pack.

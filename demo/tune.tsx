@@ -27,7 +27,7 @@ function App() {
   const theme = THEMES[themeName];
   const card = group(v, "card");
   return (
-    <main style={{ gridTemplateColumns: "minmax(0, 1fr) 380px" }}>
+    <main>
       <section className="stage" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", alignItems: "center", background: themeName === "classic" ? "#f3ecdc" : "#0c0c11" }}>
         <Pack
           ref={pack}
@@ -52,7 +52,7 @@ function App() {
           <button type="button" aria-pressed={ownFinish} onClick={() => setOwnFinish((o) => !o)}>finish by numbers</button>
         </fieldset>
         {CONTROLS.map(([heading, key, lo, hi]) => (
-          <label key={key} className="slider" style={{ gridTemplateColumns: "150px 1fr 44px", alignItems: "center", gap: 8, marginTop: heading ? 10 : 0 }}>
+          <label key={key} className="slider" style={{ gridTemplateColumns: "118px 1fr 40px", alignItems: "center", gap: 8, marginTop: heading ? 10 : 0 }}>
             <span style={{ opacity: heading ? 1 : 0.6 }}>{heading ? `${heading}: ` : ""}{key.split(".")[1]}</span>
             <input type="range" min={lo} max={hi} step={(hi - lo) / 200} value={v[key]} disabled={key.startsWith("finish.") && !ownFinish} onChange={(e) => setV({ ...v, [key]: Number(e.target.value) })} />
             <code style={{ fontSize: 11, textAlign: "right" }}>{v[key].toFixed(2)}</code>

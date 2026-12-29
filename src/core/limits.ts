@@ -18,7 +18,8 @@ export function within(name: string, value: number | undefined, lo: number, hi: 
   return value;
 }
 
-function warn(name: string, message: string) {
+/** Says something in the console once, however often it comes up. */
+export function warn(name: string, message: string) {
   if (told.has(name) || typeof console === "undefined") return;
   told.add(name);
   console.warn(`foilpack: ${message}`);

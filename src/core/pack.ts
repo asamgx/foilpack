@@ -795,7 +795,8 @@ export function createPack(els: PackElements, initial: PackOptions = {}): PackHa
     st.value = st.vel = st.goal = st.fly = st.drop = st.pull = 0;
     st.mode = "idle";
     st.opened = false;
-    st.emitted = 0;
+    // Whoever follows the tear hears that it is back at zero, as after any other move.
+    emit();
     orb.yaw = orb.pitch = orb.spin = 0;
     orb.returning = false;
     button.style.display = "";

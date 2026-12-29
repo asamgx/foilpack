@@ -4,3 +4,5 @@ dist
 .playwright-mcp
 # Reference pictures from another project: large, and not ours to publish
 reference/**/*.png
+test-results
+playwright-report
