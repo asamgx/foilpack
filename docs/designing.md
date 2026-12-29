@@ -25,7 +25,7 @@ mountPack(host, {
     kicker: "Series 01",
     edition: "2026",
     smallPrint: "12 stories inside",
-    colors: ["#111015", "#1f1d28", "#c9a45c", "#efe4c8"],   // ground, second, and two more for the colour strip
+    colors: ["#111015", "#39364a", "#c9a45c", "#efe4c8"],   // ground, second, and two more for the colour strip
     ink: "#ece6d8",        // printed text
     foil: "#e9c877",       // the stamped metal
     pattern: "plain",      // plain | band | split | stripe
@@ -171,7 +171,7 @@ export const royal = defineTheme(flagship, {
 Or write the card frame yourself. A frame is a function that draws one layer of a card front from its content. `f.surface(color, kind)` gives you the right fill for the layer being drawn, so one piece of code draws both layers:
 
 ```ts
-import { cover, tracked, type FrameDraw, type Theme } from "foilpack";
+import { cover, flagship, tracked, type FrameDraw, type Theme } from "foilpack";
 
 const frame: FrameDraw = (ctx, f) => {
   const { width: w, height: h, content: c } = f;

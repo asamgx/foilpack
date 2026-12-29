@@ -17,6 +17,9 @@
     "paths": {
       "foilpack": [
         "./src/index.ts"
+      ],
+      "foilpack/core": [
+        "./src/core/index.ts"
       ]
     }
   },

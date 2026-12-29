@@ -19,7 +19,15 @@ npx playwright install chromium webkit   # once, for the browser tests
 | `npm run test:unit` | Runs only the tests that need no browser |
 | `npm run bench:size` | Reports what a pack built here and with three.js ships |
 
-Run `npm run typecheck` and `npm test` before opening a pull request.
+## Making a change
+
+1. Branch from `main`.
+2. Keep the change to one topic.
+3. Add a line to `CHANGELOG.md` for anything a user of the library would notice.
+4. Run `npm run typecheck && npm run build && npm test`.
+5. Open a pull request. The same checks run there and must pass.
+
+If you work with a coding agent, `AGENTS.md` gives it these rules and the traps to avoid.
 
 ## Where things are
 
@@ -45,8 +53,8 @@ Run `npm run typecheck` and `npm test` before opening a pull request.
 
 **Bugs.** A fix comes with a test that fails without it.
 
-**Writing.** Documentation says what is true and measured, in plain words. If something has not been tested, say so.
+**Writing.** Documentation says what is true and measured, in plain words. If something has not been tested, say so. Code in the documentation that starts with an `import` line is type-checked by `tests/unit/docs.spec.ts`.
 
-## Changelog
+## Releases
 
-Add a line to `CHANGELOG.md` under the next version for anything a user would notice.
+A release is one commit that sets the version in `package.json` and in `src/core/index.ts`, dates the changelog entries, and updates `ROADMAP.md`. It is then tagged `vX.Y.Z`. Publishing to npm is done by a maintainer.

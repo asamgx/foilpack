@@ -16,32 +16,38 @@ Everything the library exports and how it behaves. For changing how a pack and i
 ## Pack
 
 ```tsx
+import type { ReactNode } from "react";
 import { Pack } from "foilpack";
 
-<Pack />                              // works with nothing: a plain foil pack you can tear
+// Works with nothing: a plain foil pack you can tear.
+export const plain = <Pack />;
 
-<Pack
-  design={{
-    title: "Unwrapped",
-    logo: { path: "M50 6 5 75 50 94 95 75Z" },   // SVG path data in a 100 by 100 box
-    kicker: "Series 01",
-    edition: "2026",
-    smallPrint: "12 stories inside",
-    colors: ["var(--pack-a)", "var(--pack-b)", "var(--pack-c)", "var(--pack-d)"],
-    ink: "#ece6d8",
-    foil: "#e9c877",
-    pattern: "plain",       // plain | band | split | stripe, or a function
-    finish: "metal",        // metal | holo | gloss | satin | film, or { metal, holo, coat, rough }
-  }}
-  tearDirection="ltr"
-  onTearStart={() => {}}
-  onTear={(progress) => {}}       // 0 to 1, every frame it changes
-  onTearEnd={(willOpen) => {}}
-  onOpen={() => {}}
->
-  {/* Rendered behind the pack front, in the pack's box. Real HTML. */}
-  <YourCards />
-</Pack>
+export function Designed({ children }: { children: ReactNode }) {
+  return (
+    <Pack
+      design={{
+        title: "Unwrapped",
+        logo: { path: "M50 6 5 75 50 94 95 75Z" },   // SVG path data in a 100 by 100 box
+        kicker: "Series 01",
+        edition: "2026",
+        smallPrint: "12 stories inside",
+        colors: ["var(--pack-a)", "var(--pack-b)", "var(--pack-c)", "var(--pack-d)"],
+        ink: "#ece6d8",
+        foil: "#e9c877",
+        pattern: "plain",       // plain | band | split | stripe, or a function
+        finish: "metal",        // metal | holo | gloss | satin | film, or { metal, holo, coat, rough }
+      }}
+      tearDirection="ltr"
+      onTearStart={() => {}}
+      onTear={(progress) => console.log(progress)}       // 0 to 1, each time it changes
+      onTearEnd={(willOpen) => console.log(willOpen)}
+      onOpen={() => {}}
+    >
+      {/* Rendered behind the pack front, in the pack's box. Real HTML. */}
+      {children}
+    </Pack>
+  );
+}
 ```
 
 The default design is one flat ink colour, one piece of stamped metal (your mark, or the title if there is no mark), quiet type, and a printer's colour strip with a lot number. Everything in it can be changed: move or remove any piece with `layout`, hand it a picture with `art` and `artMask`, draw your own ground with `pattern`, or replace it all with `draw`. See [designing.md](designing.md).
@@ -59,6 +65,9 @@ Other options: `aspect`, `fit`, `seed`, `paused`, `interactive`, `openThreshold`
 ```ts
 import { mountPack } from "foilpack/core";
 
+const element = document.getElementById("pack")!;
+const cardsElement = document.createElement("div");
+
 const pack = mountPack(element, { design: { title: "Tonight" }, onOpen: () => {} });
 pack.slot.append(cardsElement);   // goes behind the pack front
 pack.destroy();
@@ -71,27 +80,33 @@ pack.destroy();
 A stage draws the pack and any number of cards in one canvas with one WebGL context. The card that rises out of the pack is the same object the visitor then holds.
 
 ```tsx
-import { Stage, StageCard, flagship, rise, fan, present, reveal, flip, pile } from "foilpack";
+import { useRef } from "react";
+import { Stage, StageCard, fan, flagship, rise, type CardContent, type StageHandle } from "foilpack";
 
-const stage = useRef<StageHandle>(null);
+type Story = { id: string; content: CardContent; art: string; href: string };
 
-<Stage
-  ref={stage}
-  theme={flagship}
-  design={{ title: "Unwrapped", logo }}
-  onTear={(progress) => {}}
-  onOpen={async () => {
-    await rise(stage.current!.cards);
-    await fan(stage.current!.cards);
-  }}
-  onContext={(ok) => {}}          // false: WebGL missing or lost, show a plain version
->
-  {cards.map((c) => (
-    <StageCard key={c.id} content={c.content} art={c.art} interactive>
-      <a href={c.href}>Read the story</a>
-    </StageCard>
-  ))}
-</Stage>
+export function Stories({ cards }: { cards: Story[] }) {
+  const stage = useRef<StageHandle>(null);
+  return (
+    <Stage
+      ref={stage}
+      theme={flagship}
+      design={{ title: "Unwrapped" }}
+      onTear={(progress) => console.log(progress)}
+      onOpen={async () => {
+        await rise(stage.current!.cards);
+        await fan(stage.current!.cards);
+      }}
+      onContext={(ok) => console.log(ok)}          // false: WebGL missing or lost, show a plain version
+    >
+      {cards.map((c) => (
+        <StageCard key={c.id} content={c.content} art={c.art} interactive>
+          <a href={c.href}>Read the story</a>
+        </StageCard>
+      ))}
+    </Stage>
+  );
+}
 ```
 
 - Distances are in pack widths with the pack's middle at the origin: x right, y up, z towards the viewer. Angles in radians.
@@ -109,20 +124,24 @@ const stage = useRef<StageHandle>(null);
 ## Card
 
 ```tsx
-import { Card } from "foilpack";
+import { Card, type CardFace } from "foilpack";
 
-<Card
-  front={{ color: frontArt, mask: frontMask }}
-  back={{ color: backArt, mask: backMask }}
-  finish="holo"                       // metal | holo | gloss | satin, or { metal, holo, coat, rough } from 0 to 1
-  holoPattern="ice"                   // ice | lines | dots | plain
-  texture="linen"                     // none | linen | brushed | etched
-  edge="#e9c877"
-  flipped={false}
-  onTilt={(x, y) => {}}               // each from -1 to 1
->
-  <a href="/story">Read the story</a>  {/* real HTML, turns with the card */}
-</Card>
+export function Loose({ front, back }: { front: CardFace; back: CardFace }) {
+  return (
+    <Card
+      front={front}                       // { color, mask }
+      back={back}
+      finish="holo"                       // metal | holo | gloss | satin, or { metal, holo, coat, rough } from 0 to 1
+      holoPattern="ice"                   // ice | lines | dots | plain
+      texture="linen"                     // none | linen | brushed | etched
+      edge="#e9c877"
+      flipped={false}
+      onTilt={(x, y) => console.log(x, y)}   // each from -1 to 1
+    >
+      <a href="/story">Read the story</a>  {/* real HTML, turns with the card */}
+    </Card>
+  );
+}
 ```
 
 - Each layer is an image, a canvas, an `ImageBitmap`, SVG markup, a URL, or `(ctx, info) => void`. The two layers of a face are independent, so a photo for `color` with SVG markup for `mask` works.
@@ -146,26 +165,32 @@ A theme is one plain object that gives a pack and its cards a matching style. Ni
 - `ticket` (also `ticketLime`, `ticketViolet`): printed film like a cinema ticket. Poster lettering as big as the pack allows, a torn-off stub, print that keeps its colour. Uses the film finish.
 
 ```tsx
-import { Pack, Card, flagship, classic, defineTheme } from "foilpack";
+import { Card, Pack, defineTheme, flagship } from "foilpack";
 
-<Pack theme={flagship} design={{ title: "Unwrapped", logo }} />
+const logo = { path: "M50 6 5 75 50 94 95 75Z" };
 
-<Card
-  theme={flagship}
-  content={{
-    title: "Night Shift",
-    kicker: "Project",
-    number: "07 / 12",
-    rarity: "rare",                 // common | uncommon | rare | epic | legendary
-    facts: [{ label: "Nights", value: "41" }, { label: "Shipped", value: "3" }],
-    text: "Built after hours and shipped before anyone asked for it.",
-    logo,
-  }}
-  art={picture}                     // image, canvas, SVG markup, URL or draw function
-  artMask={pictureMask}             // optional: red metal, green holo, blue raised
-/>
+export const pack = <Pack theme={flagship} design={{ title: "Unwrapped", logo }} />;
 
-const royal = defineTheme(flagship, { name: "royal", colors: ["#071447", "#1c46c9", "#7dd3fc", "#e0f2fe"], foil: "#e6ebf5" });
+export function NightShift({ picture, pictureMask }: { picture: string; pictureMask?: string }) {
+  return (
+    <Card
+      theme={flagship}
+      content={{
+        title: "Night Shift",
+        kicker: "Project",
+        number: "07 / 12",
+        rarity: "rare",                 // common | uncommon | rare | epic | legendary
+        facts: [{ label: "Nights", value: "41" }, { label: "Shipped", value: "3" }],
+        text: "Built after hours and shipped before anyone asked for it.",
+        logo,
+      }}
+      art={picture}                     // image, canvas, SVG markup, URL or draw function
+      artMask={pictureMask}             // optional: red metal, green holo, blue raised
+    />
+  );
+}
+
+export const royal = defineTheme(flagship, { name: "royal", colors: ["#071447", "#1c46c9", "#7dd3fc", "#e0f2fe"], foil: "#e6ebf5" });
 ```
 
 - The prop is `theme`, not `style`, because in React `style` is CSS.
@@ -219,14 +244,19 @@ Every number has a safe range. A value outside it is pulled back in and reported
 ```ts
 import { mountPack } from "foilpack/core";
 
-mountPack(host, {
+mountPack(document.getElementById("pack")!, {
   seed: 3,
   design: {
     finish: "film",
     glow: "#dffb08",                       // the soft light behind the pack, in this colour
     calm: [[0.14, 0.2], [0.67, 0.8, 0.6]],  // fewer creases here, measured from the top; third number is how much
     textLayer: true,                        // ask draw for a third layer, "text"
-    draw(ctx, info) { /* info.layer is "color", "mask" or "text" */ },
+    draw(ctx, info) {
+      // info.layer is "color", "mask" or "text". The text layer starts clear: draw only words on it.
+      if (info.layer === "text") return;
+      ctx.fillStyle = info.layer === "color" ? info.colors[0] : "#000";
+      ctx.fillRect(0, 0, info.width, info.height);
+    },
   },
 });
 ```

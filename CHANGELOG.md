@@ -4,6 +4,22 @@ What changed in each version of foilpack, newest first. The format follows [Keep
 
 Nothing has been published to npm yet. Versions so far are local builds.
 
+## 0.7.7 - 2026-12-29
+
+Documentation and repository only. Nothing in the library's behaviour changed.
+
+### Added
+
+- `docs/getting-started.md`: from nothing to a pack that hands over its cards, in React and without it.
+- `docs/recipes.md`: ten short answers to common needs, such as a grid that fits any screen, HTML on a card, a long deck on a phone, and what to do without WebGL.
+- `AGENTS.md`, with `CLAUDE.md` pointing to it: the commands, the rules and the traps, for people working with a coding agent.
+- A test that type-checks every complete example in the README and the guides. It found seven examples in the reference and the design guide that did not compile; they do now.
+- The tests run on GitHub for every push to `main` and every pull request.
+
+### Fixed
+
+- The design guide still showed the old second colour of the default design.
+
 ## 0.7.6 - 2026-12-29
 
 No change in behaviour. This version is about the repository being ready to be read by others.
