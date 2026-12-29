@@ -74,6 +74,7 @@ After it is merged: tag it `vX.Y.Z` and push the tag. That starts `.github/workf
 | `src/core/renderer.ts` | Draws the pack |
 | `src/core/card.ts` | Draws cards; the standalone card |
 | `src/core/stage.ts` | A pack and cards in one canvas; card moves |
+| `src/core/cover.ts` | Works out which part of a card's HTML other cards cover |
 | `src/core/pack.ts` | Input, animation and state of the pack |
 | `src/core/glsl.ts` | Lighting and noise shared by pack and cards |
 | `src/core/art.ts` | The built-in pack artwork |

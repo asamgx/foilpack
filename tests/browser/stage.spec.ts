@@ -259,3 +259,58 @@ test("a fan left to itself fits across a narrow stage; given sizes are kept", as
   expect(r.asked).toBeGreaterThan(r.half);
   expect(r.scale).toBeCloseTo(0.6, 3);
 });
+
+test("HTML on a card is hidden where another card lies over it, and comes back when that card moves off", async ({ page }) => {
+  await page.evaluate(async () => {
+    const host = T.host(520, 640);
+    const stage = F.mountStage(host, { theme: F.flagship, idle: false, hint: false, hidden: true });
+    const cards = Array.from({ length: 3 }, (_, i) => stage.addCard({ content: { title: `Card ${i}` } }));
+    cards.forEach((c, i) => {
+      const el = Object.assign(document.createElement("div"), { id: `html${i}` });
+      el.style.cssText = "position:absolute;inset:0;background:rgb(255,0,200)";
+      if (i < 2) c.overlay.append(el);
+    });
+    stage.open();
+    await T.wait(200);
+    cards[0].set({ x: -0.25, y: 0, z: 0, rotY: 0.5, rotX: -0.3, scale: 0.6, inPack: 0 }, 0);
+    cards[1].set({ x: 0.45, y: 0.1, z: 0.01, rotZ: 0.3, scale: 0.6, inPack: 0 }, 1);
+    cards[2].set({ x: 0.05, y: 0, z: 0.02, scale: 0.5, inPack: 0 }, 2);
+    Object.assign(window, { cards });
+    await T.frames(6);
+    await T.until(() => cards[0].overlay.style.clipPath.startsWith("path"));
+  });
+  const top = (await page.evaluate(() => {
+    const b = (window as unknown as { cards: { overlay: HTMLElement; set(pose: object): void }[] }).cards[2].overlay.getBoundingClientRect();
+    return { x: b.x, y: b.y, w: b.width, h: b.height };
+  }))!;
+  const under = (x: number, y: number) => page.evaluate(([px, py]) => document.elementFromPoint(px, py)?.id ?? "", [x, y]);
+  const midY = top.y + top.h / 2;
+  expect(await under(top.x + 8, midY)).not.toMatch(/^html/);
+  expect(await under(top.x + top.w - 8, midY)).not.toMatch(/^html/);
+  expect(await under(top.x + top.w / 2, midY)).not.toMatch(/^html/);
+  expect(await under(top.x - 8, midY)).toBe("html0");
+  expect(await under(top.x + top.w + 8, midY)).toBe("html1");
+
+  const shot = (await page.screenshot({ clip: { x: Math.round(top.x + 10), y: Math.round(midY - 20), width: Math.round(top.w - 20), height: 40 } })).toString("base64");
+  const pink = await page.evaluate(async (png) => {
+    const bmp = await createImageBitmap(await (await fetch(`data:image/png;base64,${png}`)).blob());
+    const c = document.createElement("canvas");
+    c.width = bmp.width;
+    c.height = bmp.height;
+    const ctx = c.getContext("2d")!;
+    ctx.drawImage(bmp, 0, 0);
+    const d = ctx.getImageData(0, 0, bmp.width, bmp.height).data;
+    let n = 0;
+    for (let i = 0; i < d.length; i += 4) if (d[i] > 200 && d[i + 1] < 80 && d[i + 2] > 150) n++;
+    return n;
+  }, shot);
+  expect(pink).toBe(0);
+
+  const after = await page.evaluate(async () => {
+    const { cards } = window as unknown as { cards: { overlay: HTMLElement; set(pose: object): void }[] };
+    cards[2].set({ x: 0.05, y: 1.4 });
+    await T.until(() => cards[0].overlay.style.clipPath === "" && cards[1].overlay.style.clipPath === "");
+    return cards.map((c) => c.overlay.style.clipPath);
+  });
+  expect(after).toEqual(["", "", ""]);
+});
