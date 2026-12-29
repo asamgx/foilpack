@@ -43,6 +43,7 @@ export const Card = forwardRef<CardHandle, CardProps>(function Card({ children, 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     options.theme,
+    options.scheme,
     options.content ? JSON.stringify(options.content) : "",
     options.art,
     options.artMask,

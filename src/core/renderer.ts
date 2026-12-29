@@ -1,5 +1,5 @@
 import { CRIMP } from "./art";
-import { CAMERA, NOISE, STUDIO, checkProgram, makeTexture, programsDone, release, startProgram, uniformsOf } from "./glsl";
+import { CAMERA, NOISE, STUDIO, checkProgram, deletePrograms, makeTexture, programsDone, release, startProgram, uniformsOf } from "./glsl";
 
 /**
  * Draws the pack with one small WebGL 2 program and no 3D engine.
@@ -717,8 +717,7 @@ export class PackRenderer {
 
   dispose() {
     const gl = this.gl;
-    gl.deleteProgram(this.prog);
-    gl.deleteProgram(this.bakeProg);
+    deletePrograms(gl, [this.prog, this.bakeProg]);
     gl.deleteVertexArray(this.vao);
     gl.deleteVertexArray(this.stripVao);
     gl.deleteVertexArray(this.quad);

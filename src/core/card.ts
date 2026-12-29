@@ -1,5 +1,6 @@
-import { CAMERA, NOISE, STUDIO, checkProgram, makeTexture, programsDone, release, startProgram, uniformsOf } from "./glsl";
+import { CAMERA, NOISE, STUDIO, checkProgram, deletePrograms, makeTexture, programsDone, release, startProgram, uniformsOf } from "./glsl";
 import { warn, within } from "./limits";
+import { pageIsLight, themeFor, wantsLight, type Scheme } from "./scheme";
 import { FINISH } from "./pack";
 import { DEFAULT_FONT, DEFAULT_MONO } from "./art";
 import { RARITIES, rarityLevel, surfaceFor, type CardContent, type FrameDraw, type FrameInfo, type Theme } from "./theme";
@@ -33,6 +34,8 @@ export interface CardOptions {
    * and the theme draws the front. Any other prop here still wins over the theme.
    */
   theme?: Theme;
+  /** "auto" (the default) follows the page: a theme's light look on a light page. "dark" or "light" fixes it. */
+  scheme?: Scheme;
   /** The words for the theme's frame. */
   content?: CardContent;
   /** The picture for the theme's frame. */
@@ -419,8 +422,7 @@ export class CardLayer {
 
   dispose() {
     const gl = this.gl;
-    gl.deleteProgram(this.prog);
-    gl.deleteProgram(this.bakeProg);
+    deletePrograms(gl, [this.prog, this.bakeProg]);
     gl.deleteVertexArray(this.quad);
     this.buffers.forEach((b) => gl.deleteBuffer(b));
   }
@@ -608,7 +610,10 @@ export async function paintCardFaces(opts: CardOptions, css: (v: string) => stri
 
 export function createCard(els: CardElements, initial: CardOptions = {}): CardHandle {
   const { host, canvas, overlay } = els;
-  let opts: CardOptions = { ...initial };
+  // The theme as given, and the same theme as it looks on this page.
+  let given = initial.theme;
+  let pageLight = pageIsLight(host);
+  let opts: CardOptions = { ...initial, theme: themeFor(given, wantsLight(initial.scheme, pageLight)) };
   const aspect = () => opts.aspect ?? 1.4;
   const fit = () => opts.fit ?? 0.8;
 
@@ -910,7 +915,11 @@ export function createCard(els: CardElements, initial: CardOptions = {}): CardHa
     shownSrcs = [];
     void refreshArt();
   };
-  const onTheme = () => void refreshArt();
+  const onTheme = () => {
+    pageLight = pageIsLight(host);
+    opts = { ...opts, theme: themeFor(given, wantsLight(opts.scheme, pageLight)) };
+    void refreshArt();
+  };
   canvas.addEventListener("webglcontextlost", onLost);
   canvas.addEventListener("webglcontextrestored", onRestored);
   host.addEventListener("pointermove", onMove);
@@ -945,7 +954,9 @@ export function createCard(els: CardElements, initial: CardOptions = {}): CardHa
       if (to === undefined || to !== odd(st.turns)) setTurns(st.turns + 1);
     },
     update(next) {
+      if (next.theme !== undefined) given = next.theme;
       opts = { ...opts, ...next };
+      opts.theme = themeFor(given, wantsLight(opts.scheme, pageLight));
       if (next.flipped !== undefined && next.flipped !== odd(st.turns)) {
         st.turns += 1;
       }

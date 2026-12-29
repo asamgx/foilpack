@@ -189,6 +189,11 @@ export interface PackOptions {
   /** A matching style for the pack and its cards. `design` still wins over it. */
   theme?: import("./theme").Theme;
   /**
+   * "auto" (the default) uses the light look on a light page and the dark look on a dark
+   * one. "dark" or "light" fixes it. Colours you set yourself are never changed.
+   */
+  scheme?: import("./scheme").Scheme;
+  /**
    * "tear": dragging tears the pack. "orbit": dragging turns the pack right round,
    * back included, and a click or Enter opens it. Default "tear".
    */

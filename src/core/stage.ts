@@ -1,5 +1,6 @@
 import { CARD_TEXTURES, CardLayer, HOLO_PATTERNS, cardFinish, cardLook, paintCardFaces, parseColor, shadowOf, type CardDraw, type CardOptions, type Face } from "./card";
 import { within } from "./limits";
+import { pageIsLight, themeFor, wantsLight } from "./scheme";
 import { CAMERA } from "./glsl";
 import { DEFAULT_ASPECT, DEFAULT_FIT, createPack, packStyles, type PackElements, type PackFrame, type PackScene } from "./pack";
 import type { PackHandle, PackOptions } from "./types";
@@ -143,9 +144,29 @@ export function createStage(els: StageElements, initial: StageOptions = {}): Sta
   const cardA = () => opts.cardAspect ?? 1.4;
   const motion = typeof matchMedia === "function" ? matchMedia("(prefers-reduced-motion: reduce)") : null;
   const still = () => (opts.reducedMotion === "auto" || opts.reducedMotion === undefined ? !!motion?.matches : opts.reducedMotion);
-  const merged = (it: Item): CardOptions => ({ ...it.opts, theme: it.opts.theme ?? opts.theme, aspect: cardA() });
+  // Cards take the look that suits the page, like the pack.
+  let pageLight = pageIsLight(host);
+  const light = () => wantsLight(opts.scheme, pageLight);
+  const merged = (it: Item): CardOptions => ({ ...it.opts, theme: themeFor(it.opts.theme ?? opts.theme, light()), aspect: cardA() });
 
-  const scene: PackScene = { step, behind: () => drawCards(true), front: () => drawCards(false) };
+  /** Has cards painted again: those following the stage's theme, or all of them. */
+  function repaint(all: boolean) {
+    for (const face of backs.values()) layer?.deleteFace(face);
+    backs.clear();
+    for (const it of items)
+      if (all || !it.opts.theme) {
+        it.backKey = "";
+        forget(it);
+      }
+    wake();
+  }
+  const themed = () => {
+    const was = light();
+    pageLight = pageIsLight(host);
+    // Colours may be CSS variables, so cards are painted again whenever the page's theme changes.
+    repaint(was !== light());
+  };
+  const scene: PackScene = { step, behind: () => drawCards(true), front: () => drawCards(false), themed };
   const pack = createPack({ ...els, scene }, opts);
   let gl = canvas.getContext("webgl2");
   let layer = gl && pack.webgl ? new CardLayer(gl) : null;
@@ -572,18 +593,13 @@ export function createStage(els: StageElements, initial: StageOptions = {}): Sta
     redraw: wake,
     update(next) {
       const themeChanged = next.theme !== undefined && next.theme !== opts.theme;
+      const was = light();
       opts = { ...opts, ...next };
       pack.update(next);
-      if (themeChanged) {
-        // Cards that take the stage's theme are repainted; cards with a theme of their own are left alone.
-        for (const face of backs.values()) layer?.deleteFace(face);
-        backs.clear();
-        for (const it of items)
-          if (!it.opts.theme) {
-            it.backKey = "";
-            forget(it);
-          }
-      }
+      // Cards that take the stage's theme are repainted; cards with a theme of their own
+      // are left alone, unless the whole look switched between light and dark.
+      if (was !== light()) repaint(true);
+      else if (themeChanged) repaint(false);
       sizeOverlays();
     },
     destroy() {

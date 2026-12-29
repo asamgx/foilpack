@@ -186,6 +186,18 @@ mountPack(host, {
 - The mask layer is not used by film; there is no mirror metal, holo or embossing in this finish.
 - Film demo: http://localhost:5199/film.html (uses the artwork in `reference/wtfsiw-film`).
 
+## Light and dark pages
+
+The look follows the page. On a dark page you get dark foil; on a light page the default pack is pearl with dark ink, and the Flagship theme's cards are light too. The page is read from the background behind the pack and read again when your site switches theme.
+
+```tsx
+<Pack />                    // follows the page
+<Pack scheme="dark" />      // always the dark look
+<Stage scheme="light" theme={flagship} />
+```
+
+Colours you set yourself are never swapped. A theme says what changes on a light page in its `light` part; a theme without one looks the same everywhere.
+
 ## Fine control
 
 Every physical property has a setting: crease depth and size, pleats, ribs, where the tear runs and how ragged it is, the curl of the strip, timings, springs, tilt, sway, the direction and exposure of the light, the finish as four numbers, and for cards thickness, bend, shadow and tilt range.

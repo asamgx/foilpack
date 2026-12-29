@@ -191,6 +191,19 @@ export const mine: Theme = { ...flagship, name: "mine", frame, back: flagship.ba
 
 Helpers you can import: `cover` (fit a picture to a box), `tracked` (text with letter spacing that shrinks to fit), `wrap` (wrapped text), `roundRect`, `pips`, `drawLogo`. The built-in styles in `src/core/theme.ts`, `src/core/themes-more.ts` and `src/core/theme-ticket.ts` are the worked examples: Flagship is the restrained one, Arcade shows how far a frame can go (it turns the picture into pixel art), and Ticket shows a pack drawn entirely by the theme, with a third layer of small text kept readable over the light.
 
+## Light and dark pages
+
+A theme may carry a `light` part: the colours, and anything under `pack` or `card`, that change on a light page.
+
+```ts
+const mine = defineTheme(flagship, {
+  colors: ["#101a3a", "#1c2b5e", "#ffc936", "#ffffff"],
+  light: { colors: ["#fff8e6", "#ffe9b0", "#101a3a", "#101a3a"], ink: "#101a3a", pack: { finish: "satin" } },
+});
+```
+
+`scheme` chooses: `"auto"` (the default) follows the page, `"dark"` and `"light"` fix it. Giving a theme new colours with `defineTheme` drops the base theme's light part, so your colours are never swapped for someone else's; add your own `light` if you want both.
+
 ## 8. Fine control
 
 Past the artwork, every physical property of the foil and the cards has a setting. All are optional, all are plain numbers, and none costs anything at run time: they are baked once or passed straight to the graphics card.

@@ -92,6 +92,8 @@ export function startProgram(gl: WebGL2RenderingContext, vs: string, fs: string)
   }
   gl.bindAttribLocation(prog, 0, "a_uv");
   gl.linkProgram(prog);
+  // The shaders live on inside the program and go when it does.
+  for (const sh of gl.getAttachedShaders(prog) ?? []) gl.deleteShader(sh);
   return prog;
 }
 
@@ -100,6 +102,17 @@ export function programsDone(gl: WebGL2RenderingContext, progs: WebGLProgram[]):
   const ext = gl.getExtension("KHR_parallel_shader_compile");
   if (!ext) return true;
   return progs.every((p) => gl.getProgramParameter(p, ext.COMPLETION_STATUS_KHR));
+}
+
+/**
+ * Deletes programs once the browser has finished building them. A pack can be destroyed
+ * a moment after it was made (React's StrictMode does exactly that), and deleting a
+ * program that is still being built in the background makes Chrome log warnings.
+ */
+export function deletePrograms(gl: WebGL2RenderingContext, progs: WebGLProgram[], tries = 0) {
+  if (gl.isContextLost()) return;
+  if (tries < 40 && !programsDone(gl, progs)) return void setTimeout(deletePrograms, 50, gl, progs, tries + 1);
+  for (const p of progs) gl.deleteProgram(p);
 }
 
 /** Throws with the compiler's message if a finished program did not build. */

@@ -4,6 +4,25 @@ What changed in each version of foilpack, newest first. The format follows [Keep
 
 Nothing has been published to npm yet. Versions so far are local builds.
 
+## 0.7.0 - 2026-12-29
+
+### Added
+
+- The look follows the page. On a light page the default pack is pearl with dark ink, and the Flagship theme's cards are light too; on a dark page they are the dark foil as before. `scheme: "dark"` or `"light"` fixes it. The page is read from the background behind the pack, or from the text colour if there is none, and read again when the page switches theme.
+- A theme can carry a `light` part: what changes on a light page. Themes without one look the same everywhere.
+- `pageIsLight` and `themeFor` are exported.
+- An MIT licence.
+
+### Changed
+
+- With `theme: flagship` and no colours of your own, a pack and its cards on a light page are now light. Colours you set are never swapped, and a theme made with `defineTheme` and its own colours keeps them. Set `scheme: "dark"` for the old look.
+
+### Fixed
+
+- A pack or stage that React hid and showed again (`<Activity>`, which Next.js uses for a page you navigated away from) came back torn and without its button. It now comes back as it was, opened or sealed, and does not call `onOpen` a second time.
+- A pack destroyed a moment after it was made, as React's StrictMode does, could make Chrome log warnings about shader programs.
+- Shaders are freed once their program is built. Before, each rebuild on a kept canvas left a few behind.
+
 ## 0.6.0 - 2026-12-29
 
 ### Added

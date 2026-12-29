@@ -1,3 +1,4 @@
+import { LIGHT_COLORS, LIGHT_FOIL, LIGHT_INK } from "./scheme";
 import { DEFAULT_FONT, cover, drawLogo, tracked } from "./art";
 
 export { cover };
@@ -77,11 +78,22 @@ export interface Theme {
   frame: FrameDraw;
   /** Draws the card back. */
   back: FrameDraw;
+  /**
+   * What changes on a light page. A theme without this looks the same everywhere.
+   * Used when `scheme` is "light", or "auto" (the default) on a light page.
+   */
+  light?: ThemeLight;
 }
+
+/** The parts of a theme that may differ on a light page. */
+export type ThemeLight = Partial<Pick<Theme, "colors" | "ink" | "foil">> & { pack?: Partial<PackDesign>; card?: Theme["card"] };
 
 /** A copy of a theme with some parts replaced. `pack` and `card` are merged, not replaced whole. */
 export function defineTheme(base: Theme, changes: Partial<Omit<Theme, "pack" | "card">> & { pack?: Partial<PackDesign>; card?: Theme["card"] }): Theme {
-  return { ...base, ...changes, pack: { ...base.pack, ...changes.pack }, card: { ...base.card, ...changes.card } };
+  // New colours replace the base's light-page colours too, unless the change brings its own.
+  const recoloured = changes.colors || changes.ink || changes.foil;
+  const light = "light" in changes ? changes.light : recoloured ? undefined : base.light;
+  return { ...base, ...changes, pack: { ...base.pack, ...changes.pack }, card: { ...base.card, ...changes.card }, light };
 }
 
 export const RARITIES = ["common", "uncommon", "rare", "epic", "legendary"];
@@ -271,6 +283,8 @@ export const flagship: Theme = {
   ink: "#ece6d8",
   foil: "#e9c877",
   fontFamily: DEFAULT_FONT,
+  // On a light page: pearl paper, dark ink, the same gold.
+  light: { colors: LIGHT_COLORS, ink: LIGHT_INK, foil: LIGHT_FOIL, pack: { finish: "satin" } },
   pack: { pattern: "plain", finish: "metal" },
   card: {
     finish: { metal: 0.1, holo: 0, coat: 1, rough: 0.16 },

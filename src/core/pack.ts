@@ -1,5 +1,6 @@
 import { CRIMP, DEFAULT_COLORS, DEFAULT_INK, DEFAULT_FOIL, drawPackArt, type ResolvedDesign } from "./art";
 import { within } from "./limits";
+import { LIGHT_COLORS, LIGHT_FOIL, LIGHT_INK, pageIsLight, themeFor, wantsLight } from "./scheme";
 import { PackRenderer, type FoilSettings, type RenderState, type SceneLayers } from "./renderer";
 import type { FinishNumbers, PackDesign, PackFinish, PackHandle, PackOptions } from "./types";
 
@@ -34,6 +35,8 @@ export interface PackScene extends SceneLayers {
    * must be redrawn but is only idling along with the pack, 2 if something is animating.
    */
   step(frame: PackFrame): 0 | 1 | 2;
+  /** Called when the page's theme may have changed. */
+  themed?(): void;
 }
 
 export const DEFAULT_ASPECT = 1.62;
@@ -216,9 +219,12 @@ export function createPack(els: PackElements, initial: PackOptions = {}): PackHa
   const facing = () => Math.abs(Math.sin(orb.yaw / 2)) < 0.03 && Math.abs(orb.pitch) < 0.03;
 
   /** The pack's design: the theme's settings with the pack's own `design` on top. */
+  // The look follows the page unless told otherwise.
+  let pageLight = pageIsLight(host);
+  const light = () => wantsLight(opts.scheme, pageLight);
   function design(): PackDesign {
-    const t = opts.theme;
-    if (!t) return opts.design ?? {};
+    const t = themeFor(opts.theme, light());
+    if (!t) return light() ? { colors: LIGHT_COLORS, ink: LIGHT_INK, foil: LIGHT_FOIL, finish: "satin", ...opts.design } : (opts.design ?? {});
     return { colors: t.colors, ink: t.ink, foil: t.foil, fontFamily: t.fontFamily, ...t.pack, ...opts.design };
   }
   const orbit = () => opts.control === "orbit";
@@ -757,7 +763,11 @@ export function createPack(els: PackElements, initial: PackOptions = {}): PackHa
         })
       : null;
   io?.observe(host);
-  const onTheme = () => refreshArt();
+  const onTheme = () => {
+    pageLight = pageIsLight(host);
+    refreshArt();
+    els.scene?.themed?.();
+  };
   const mo = typeof MutationObserver === "function" ? new MutationObserver(onTheme) : null;
   mo?.observe(document.documentElement, { attributes: true, attributeFilter: ["class", "style", "data-theme"] });
   const scheme = typeof matchMedia === "function" ? matchMedia("(prefers-color-scheme: dark)") : null;
@@ -806,6 +816,17 @@ export function createPack(els: PackElements, initial: PackOptions = {}): PackHa
     if (els.shadow) els.shadow.style.opacity = "";
     setOpenVar(0);
     kick();
+  }
+
+  // Built again on elements an earlier pack left open. React does this when it shows a
+  // hidden page again (its effects are run afresh, the elements are kept). The pack carries
+  // on open and does not announce the opening a second time.
+  if (host.hasAttribute("data-pk-open")) {
+    st.opened = true;
+    st.value = st.goal = st.emitted = 1;
+    st.fly = 1;
+    st.drop = (opts.dropOnOpen ?? true) ? 1 : 0;
+    button.style.display = "none";
   }
 
   return {
@@ -889,6 +910,7 @@ export function mountPack(host: HTMLElement, options: PackOptions = {}): PackHan
   const button = make("button", css.button);
   button.type = "button";
   const handle = createPack({ host, canvas, button, glow, shadow, slot }, options);
+
   return {
     get webgl() {
       return handle.webgl;
