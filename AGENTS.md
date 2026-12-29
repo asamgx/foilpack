@@ -27,7 +27,7 @@ Before you say something is done: `npm run typecheck && npm run build && npm tes
 - **Build before testing sizes.** The browser tests load the source, but `tests/unit/size.spec.ts` reads `dist/` and `tests/unit/playground.spec.ts` reads `playground/`. A stale build gives wrong results.
 - **The browser tests need the demo server on port 5199.** Playwright starts it, or reuses one that is already running.
 - **Tests do not judge looks.** After a change to anything drawn, open the page and look. `demo/test.html` puts the library on `window.F` for quick experiments.
-- **The version is in two places:** `package.json` and `VERSION` in `src/core/index.ts`.
+- **The version is in three places:** `package.json`, `package-lock.json` and `VERSION` in `src/core/index.ts`. `npm install --package-lock-only` brings the lock file into line.
 - **Shader text** is written as ``const NAME = () => /* glsl */ `...`;``. The build shrinks what it finds in that exact form, and the function keeps unused shaders out of other people's bundles.
 - **No function call or object spread at the top of a module to build an export.** Bundlers cannot drop it. `tests/unit/size.spec.ts` catches this.
 - **`reference/site-look/` is private and ignored by git.** Never commit it. The demo works without it.
@@ -60,7 +60,7 @@ Commit messages: a subject in the imperative, under 72 characters, then a body t
 
 Maintainers only. In one commit:
 
-1. Set the version in `package.json` and in `src/core/index.ts`.
+1. Set the version in `package.json` and in `src/core/index.ts`, then run `npm install --package-lock-only`.
 2. Move the changelog entries under a heading for that version, with the date.
 3. Tick what is done in `ROADMAP.md` and add what was learned.
 4. `npm run typecheck && npm run build && npm test` on a Mac. GitHub checks every push in Chromium on Linux only; the WebKit and iPhone-profile tests are yours to run before a release.
