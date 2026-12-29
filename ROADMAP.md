@@ -18,8 +18,8 @@ Items are in the order they are planned. Nothing here is promised by a date.
 - [x] A getting-started guide: a pack, then a pack with cards, in React and without it.
 - [x] Recipes: cards laid out as a grid, a card brought forward and turned over, HTML on a card, a long deck on a phone, opening from a button, a server-rendered page.
 - [x] Every complete example in the documentation is type-checked by a test.
-- [ ] A guide to writing a theme, grown from the worked examples in the playground.
-- [ ] Notes on performance: what costs what, and how to measure it on your own page.
+- [x] A guide to writing a theme, grown from the worked examples in the playground.
+- [x] Notes on performance: what costs what, and how to measure it on your own page.
 - [ ] A documentation site with the playground as its front page.
 
 ## 3. Playground

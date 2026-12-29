@@ -20,13 +20,13 @@ test("a pack and a stage survive being hidden and shown again by React", async (
     );
   const hideAndShow = async () => {
     await page.click("#toggle");
-    await page.waitForTimeout(300);
+    await expect(page.locator("#toggle")).toHaveText("Show the page");
     await page.click("#toggle");
-    await page.waitForTimeout(700);
+    await expect(page.locator("#toggle")).toHaveText("Hide the page");
   };
 
   await hideAndShow();
-  expect(await state()).toEqual([
+  await expect.poll(state).toEqual([
     { open: false, button: true, live: true },
     { open: false, button: true, live: true },
   ]);
@@ -39,7 +39,7 @@ test("a pack and a stage survive being hidden and shown again by React", async (
   await expect(page.locator("#stage-opens")).toHaveText("1");
   await hideAndShow();
   await hideAndShow();
-  expect(await state()).toEqual([
+  await expect.poll(state).toEqual([
     { open: true, button: false, live: true },
     { open: true, button: false, live: true },
   ]);

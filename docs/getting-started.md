@@ -116,6 +116,7 @@ From here:
 - [Designing a pack](designing.md) goes from these few values to your own artwork and your own card frames.
 - The playground has a control for every setting and writes your choices out as code: clone the repository and run `npm run playground`.
 - [Recipes](recipes.md) has short answers to common needs.
+- [Writing a theme](themes.md) is for when the cards should look like yours too.
 - [Reference](reference.md) lists everything.
 
 ## Before you ship
