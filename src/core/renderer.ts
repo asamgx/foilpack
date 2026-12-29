@@ -40,6 +40,13 @@ float sq(float x){ return x*x; }
 // A straight fold: flat faces meeting at sharp creases, with a slope of one.
 float fold(vec2 p, float ang, float f, float ph){ return tri(dot(p, vec2(cos(ang), sin(ang)))*f+ph)/(2.*f); }
 
+// Places with small print can ask for fewer creases. v is measured from the top.
+float calmAt(float v){
+  float calm = 1.;
+  for (int i = 0; i < 4; i++) calm -= u_calm[i].z*smoothstep(u_calm[i].x-.02, u_calm[i].x+.01, v)*(1.-smoothstep(u_calm[i].y-.01, u_calm[i].y+.02, v));
+  return max(calm, 0.);
+}
+
 // The "film" finish: thin plastic film rather than stiff foil. Fine straight folds of
 // varied length, most running in from the two sealed ends, short pleats under each seal,
 // soft dents and a light puff of air. Heights are in pixels of a 330 wide pack.
@@ -47,10 +54,7 @@ float filmSurface(vec2 uv){
   const float W = 330.;
   float u = uv.x, v = 1.-uv.y, e = min(v, 1.-v);
   if (e < CR) return sin(u*W*.92)*.9/W;
-  // Places with small print can ask for fewer creases.
-  float calm = 1.;
-  for (int i = 0; i < 4; i++) calm -= u_calm[i].z*smoothstep(u_calm[i].x-.02, u_calm[i].x+.01, v)*(1.-smoothstep(u_calm[i].y-.01, u_calm[i].y+.02, v));
-  calm = max(calm, 0.);
+  float calm = calmAt(v);
   float air = pow(1.-pow(abs(2.*u-1.), 5.), .6)*min(1., sqrt((e-CR)/.16));
   float h = air*W*.055+sin(u*58.+sin(u*17.)*2.4)*2.3*exp(-(e-CR)/.045);
   h += vnoise(vec2(u*11.99, v*18.99)+u_seed*13.)*3.4;
@@ -84,9 +88,10 @@ float surface(vec2 uv){
           + .05*fold(w, 1.35, 1.9, .6+s*.3)+.018*fold(w, -.2, 12., .23);
   float ridged = 1.-abs(2.*fbm(vec2(q.x*8.+s*7., q.y*.9+s))-1.);
   c += ridged*ridged*ridged*.006;
-  float body = c*(.22+.78*near);
+  float calm = calmAt(1.-uv.y);
+  float body = c*(.22+.78*near)*calm;
   // Pleats pulled tight where the foil runs into the seal.
-  body += (.5+.5*sin(uv.x*6.28318*27.+4.*fbm(vec2(uv.x*6., s))))*exp(-max(dEnd, 0.)/.035)*.0022;
+  body += (.5+.5*sin(uv.x*6.28318*27.+4.*fbm(vec2(uv.x*6., s))))*exp(-max(dEnd, 0.)/.035)*.0022*calm;
 
   // The seal: flat-topped ribs crossed by two pressed bars.
   float r = fract(uv.x*46.);

@@ -1,6 +1,6 @@
 import { CAMERA, NOISE, STUDIO, checkProgram, makeTexture, programsDone, startProgram, uniformsOf } from "./glsl";
 import { FINISH } from "./pack";
-import { DEFAULT_FONT } from "./art";
+import { DEFAULT_FONT, DEFAULT_MONO } from "./art";
 import { RARITIES, rarityLevel, surfaceFor, type CardContent, type FrameDraw, type FrameInfo, type Theme } from "./theme";
 import type { PackFinish } from "./types";
 
@@ -17,7 +17,7 @@ export interface CardFace {
   mask?: ArtSource;
 }
 
-export type HoloPattern = "plain" | "rays" | "ice" | "lines" | "dots";
+export type HoloPattern = "plain" | "ice" | "lines" | "dots";
 export type CardTexture = "none" | "linen" | "brushed" | "etched";
 export interface CardFinish {
   metal?: number;
@@ -110,7 +110,7 @@ float surf(vec2 uv){
   vec2 q = vec2(uv.x, uv.y*u_aspect);
   float h = textureLod(u_mask, uv, 1.3).b*.0035;
   if (u_texture > 2.5) h += tri(dot(q, vec2(.7071))*64.)*.0005;
-  else if (u_texture > 1.5) h += fbm(vec2(q.x*3., q.y*150.))*.0009;
+  else if (u_texture > 1.5) h += fbm(vec2(q.x*3., q.y*150.))*.00035;
   else if (u_texture > .5) h += (.5+.5*sin(q.x*289.))*(.5+.5*sin(q.y*289.))*.00022;
   return h;
 }
@@ -501,7 +501,7 @@ export function cardFinish(opts: CardOptions): [number, number, number, number] 
   return [f.metal ?? 0.12, f.holo ?? 0, f.coat ?? 1, f.rough ?? 0.15];
 }
 
-export const HOLO_PATTERNS: HoloPattern[] = ["plain", "rays", "ice", "lines", "dots"];
+export const HOLO_PATTERNS: (HoloPattern | "")[] = ["plain", "", "ice", "lines", "dots"];
 export const CARD_TEXTURES: CardTexture[] = ["none", "linen", "brushed", "etched"];
 
 export interface PaintedFaces {
@@ -525,7 +525,7 @@ export async function paintCardFaces(opts: CardOptions, css: (v: string) => stri
     const ctx = cv.getContext("2d")!;
     ctx.fillStyle = "#000";
     ctx.fillRect(0, 0, w, h);
-    draw(ctx, { width: w, height: h, layer: which, ...palette!, font: s!.fontFamily ?? DEFAULT_FONT, content: opts.content ?? {}, art, hasArt: !!opts.art, rarity: rarityLevel(opts.content?.rarity), surface: surfaceFor(which) });
+    draw(ctx, { width: w, height: h, layer: which, ...palette!, font: s!.fontFamily ?? DEFAULT_FONT, mono: s!.monoFamily ?? DEFAULT_MONO, content: opts.content ?? {}, art, hasArt: !!opts.art, rarity: rarityLevel(opts.content?.rarity), surface: surfaceFor(which) });
     return cv;
   };
   const out: PaintedFaces = {};

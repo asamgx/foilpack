@@ -42,7 +42,7 @@ function art(set: { a: string; b: string; foil: string }): { front: { color: Art
   };
 }
 
-const PATTERNS: HoloPattern[] = ["rays", "ice", "lines", "dots", "plain"];
+const PATTERNS: HoloPattern[] = ["lines", "ice", "dots", "plain"];
 
 function App() {
   const params = new URLSearchParams(location.search);

@@ -1,8 +1,19 @@
 /** How the foil of the pack catches light. */
 export type PackFinish = "gloss" | "satin" | "metal" | "holo" | "film";
 
-/** Built-in artwork layouts. Use `design.draw` for your own. */
-export type PackPattern = "aurora" | "rays" | "facet" | "lines" | "plain";
+/** Built-in grounds: one ink colour, with at most one plain shape in a second. */
+export type PackPattern = "plain" | "band" | "split" | "stripe";
+
+/** Where one piece of the pack's built-in layout sits. Leave out what you do not want to change. */
+export interface PackSlot {
+  /** Share of the pack's width, from the left. */
+  x?: number;
+  /** Share of the pack's height, from the top. */
+  y?: number;
+  /** Share of the pack's width. For text it is the letter size. */
+  size?: number;
+  align?: "left" | "center" | "right";
+}
 
 export type TearDirection = "ltr" | "rtl";
 
@@ -40,8 +51,27 @@ export interface PackDesign {
   colors?: string[];
   /** Color of the small printed text. */
   ink?: string;
-  /** Color of the stamped metal: the crimped ends, the emblem ring, the logo and the title. */
+  /** Color of the stamped metal. By default the mark is the only metal on the pack. */
   foil?: string;
+  /**
+   * A picture for the whole front: an image, a canvas, SVG markup or a URL. It is laid
+   * over the ground, and the layout pieces are drawn on top unless `layout` is false.
+   */
+  art?: TexImageSource | string;
+  /** What `art` is made of, on black: red bare metal, green holo, blue raised. Optional. */
+  artMask?: TexImageSource | string;
+  /**
+   * Move, resize or switch off the pieces of the built-in layout: kicker, edition, mark,
+   * title, rule, strip, smallPrint, lot. `false` for a piece removes it; `layout: false`
+   * removes them all, leaving only the ground or your picture.
+   */
+  layout?: false | Partial<Record<"kicker" | "edition" | "mark" | "title" | "rule" | "strip" | "smallPrint" | "lot", PackSlot | false>>;
+  /** Which piece is stamped in metal. Default: the mark, or the title when there is no logo. */
+  stamp?: "mark" | "title" | "both" | "none";
+  /** The lot number in the corner. Default "Lot 0001", from the seed. `false` removes it. */
+  lot?: string | false;
+  /** CSS font-family for the small technical text. */
+  monoFamily?: string;
   /** Small label at the top left, such as "Series 01". */
   kicker?: string;
   /** Small label at the top right, such as "2026". */
@@ -50,17 +80,13 @@ export interface PackDesign {
   /** Use "\n" for a second line. */
   title?: string;
   smallPrint?: string;
-  pattern?: PackPattern;
+  /** A built-in ground, or a function that draws your own (called once per layer). */
+  pattern?: PackPattern | ((ctx: CanvasRenderingContext2D, info: PackArtInfo) => void);
   finish?: PackFinish;
   /** CSS font-family for the title and small print. */
   fontFamily?: string;
-  /**
-   * Colour of the light that comes out as the pack opens. Any CSS color. Giving one
-   * makes it a soft round glow.
-   */
-  glow?: string;
-  /** Thin rays in the light. Default true, false for the "film" finish. */
-  rays?: boolean;
+  /** Colour of the soft light that swells behind the pack as it opens. `false` for none. */
+  glow?: string | false;
   /**
    * For the "film" finish: stretches of the pack that should stay smoother, so small
    * print on them stays readable. Each is [from, to] measured from the top (0 to 1),
@@ -72,7 +98,7 @@ export interface PackDesign {
    * Whatever you draw on it (on a clear canvas) is laid over the light at the end.
    */
   textLayer?: boolean;
-  /** Replace the built-in artwork. Called once per layer. */
+  /** Replace the built-in artwork entirely. Called once per layer. */
   draw?: (ctx: CanvasRenderingContext2D, info: PackArtInfo) => void;
 }
 

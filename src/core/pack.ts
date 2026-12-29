@@ -94,15 +94,11 @@ export function packStyles(aspect = DEFAULT_ASPECT, fit = DEFAULT_FIT) {
       position: "absolute",
       left: "50%",
       top,
-      width: `${(fit / aspect) * 300}%`,
+      width: `${(fit / aspect) * 210}%`,
       aspectRatio: "1",
       transform: "translate(-50%,-50%)",
-      // A hot core with thin rays turning slowly behind it.
-      background:
-        "radial-gradient(circle, rgba(255,252,238,1) 0, rgba(255,232,160,.6) 22%, rgba(255,232,160,0) 58%)," +
-        "repeating-conic-gradient(from 0deg, rgba(255,244,210,0) 0deg, rgba(255,244,210,.5) 3deg, rgba(255,244,210,0) 7deg, rgba(255,244,210,0) 19deg)",
-      maskImage: "radial-gradient(circle, #000 0, rgba(0,0,0,.5) 35%, transparent 68%)",
-      WebkitMaskImage: "radial-gradient(circle, #000 0, rgba(0,0,0,.5) 35%, transparent 68%)",
+      // Light from inside the pack: one soft round swell behind the mouth, nothing else.
+      background: "radial-gradient(closest-side, rgba(255,246,224,.95), rgba(255,246,224,.42) 32%, rgba(255,246,224,.1) 66%, rgba(255,246,224,0))",
       opacity: 0,
       pointerEvents: "none",
     },
@@ -178,7 +174,7 @@ export function createPack(els: PackElements, initial: PackOptions = {}): PackHa
   let artKey = "";
   let bakeKey = `${seed()}|${dir()}`;
   let needBake = false;
-  let shownDraw: PackDesign["draw"];
+  let shownFns: unknown[] = [];
   let lost = false;
   let sceneBusy: 0 | 1 | 2 = 0;
   const gone = () => !!opts.hidden || (st.opened && st.fly >= 1 && st.drop >= 1);
@@ -208,6 +204,28 @@ export function createPack(els: PackElements, initial: PackOptions = {}): PackHa
     return getComputedStyle(probe).color || fallback;
   }
 
+  // Pictures the design points at (images, SVG markup, URLs), loaded once and kept.
+  const pictures = new Map<unknown, CanvasImageSource | "loading">();
+  function picture(src: TexImageSource | string | undefined): CanvasImageSource | null {
+    if (!src) return null;
+    if (typeof src !== "string") return src as CanvasImageSource;
+    const hit = pictures.get(src);
+    if (hit) return hit === "loading" ? null : hit;
+    pictures.set(src, "loading");
+    const el = new Image();
+    el.crossOrigin = "anonymous";
+    el.decoding = "async";
+    el.src = src.trimStart().startsWith("<") ? `data:image/svg+xml;charset=utf-8,${encodeURIComponent(src)}` : src;
+    el.decode().then(
+      () => {
+        pictures.set(src, el);
+        if (!destroyed) refreshArt(true);
+      },
+      (err) => typeof console !== "undefined" && console.warn("foilpack: pack art failed to load", err),
+    );
+    return null;
+  }
+
   function refreshArt(force = false) {
     const d = design();
     const colors = [0, 1, 2, 3].map((i) => resolve(d.colors?.[i] ?? DEFAULT_COLORS[i], DEFAULT_COLORS[i])) as ResolvedDesign["colors"];
@@ -217,9 +235,11 @@ export function createPack(els: PackElements, initial: PackOptions = {}): PackHa
       ink: resolve(d.ink ?? DEFAULT_INK, DEFAULT_INK),
       foil: resolve(d.foil ?? DEFAULT_FOIL, DEFAULT_FOIL),
     };
-    const key = JSON.stringify([colors, resolved.ink, resolved.foil, d.logo, d.title, d.smallPrint, d.kicker, d.edition, d.pattern, d.fontFamily, aspect(), seed(), orbit(), d.finish === "film", d.calm, d.textLayer, d.glow, d.rays]);
-    if (!force && key === artKey && d.draw === shownDraw) return;
-    shownDraw = d.draw;
+    const key = JSON.stringify([colors, resolved.ink, resolved.foil, d.logo, d.title, d.smallPrint, d.kicker, d.edition, d.pattern, d.fontFamily, aspect(), seed(), orbit(), d.finish === "film", d.calm, d.textLayer, d.glow, d.layout, d.stamp, d.lot, d.monoFamily, typeof d.art === "string" ? d.art : 0, typeof d.artMask === "string" ? d.artMask : 0]);
+    const fns = [d.draw, d.pattern, d.art, d.artMask];
+    if (!force && key === artKey && fns.every((f, i) => f === shownFns[i])) return;
+    shownFns = fns;
+    const pics = { art: picture(d.art), artMask: picture(d.artMask) };
     artKey = key;
     const w = artWidth();
     drawnWidth = w;
@@ -230,7 +250,7 @@ export function createPack(els: PackElements, initial: PackOptions = {}): PackHa
     ] as const) {
       cv.width = w;
       cv.height = h;
-      drawPackArt(cv.getContext("2d")!, w, h, resolved, layer, seed());
+      drawPackArt(cv.getContext("2d")!, w, h, resolved, layer, seed(), "front", pics);
     }
     renderer?.setArt(art, mask);
     if (renderer && orbit()) {
@@ -244,7 +264,8 @@ export function createPack(els: PackElements, initial: PackOptions = {}): PackHa
     }
     if (renderer) {
       const film = d.finish === "film";
-      renderer.setFilm(film, d.calm as number[][] | undefined);
+      // The built-in layout keeps its two rows of small print smooth unless told otherwise.
+      renderer.setFilm(film, (d.calm as number[][] | undefined) ?? (d.draw || d.layout === false ? [] : [[0.085, 0.135, 0.8], [0.8, 0.915, 0.8]]));
       // Film can carry a third layer: small words laid over the light so they stay readable.
       if (film && d.textLayer && d.draw) {
         const ctx = art.getContext("2d")!;
@@ -290,24 +311,15 @@ export function createPack(els: PackElements, initial: PackOptions = {}): PackHa
     kick();
   }
 
-  // The rays turn on the compositor, and only while there is light to see.
-  let spin: Animation | null = null;
-
-  // The light behind the pack: warm with turning rays by default; a soft round glow in
-  // one colour when a colour is given or the rays are switched off.
-  let rays = true;
-  let softGlow = false;
+  // The light behind the pack is one soft round swell, in a colour the design can set.
   let glowLayer = false;
   function lightUp(d: PackDesign) {
     const el = els.glow;
     if (!el) return;
-    rays = d.rays ?? d.finish !== "film";
-    softGlow = !!d.glow || !rays;
-    if (!softGlow) return;
-    const c = d.glow ?? "rgb(255,246,214)";
-    const round = `radial-gradient(closest-side, ${c}, color-mix(in srgb, ${c} 45%, transparent) 32%, color-mix(in srgb, ${c} 12%, transparent) 66%, transparent)`;
-    el.style.background = rays ? `${round}, repeating-conic-gradient(from 0deg, transparent 0deg, color-mix(in srgb, ${c} 50%, transparent) 3deg, transparent 7deg, transparent 19deg)` : round;
-    if (!rays) el.style.maskImage = el.style.webkitMaskImage = "none";
+    el.style.display = d.glow === false ? "none" : "";
+    if (!d.glow) return;
+    const c = d.glow;
+    el.style.background = `radial-gradient(closest-side, ${c}, color-mix(in srgb, ${c} 45%, transparent) 32%, color-mix(in srgb, ${c} 12%, transparent) 66%, transparent)`;
   }
 
   function setOpenVar(v: number) {
@@ -319,14 +331,8 @@ export function createPack(els: PackElements, initial: PackOptions = {}): PackHa
     // The layer is given back as soon as the pack is sealed again or the light has settled.
     const lit = v > 0.005 && !(st.opened && st.fly >= 1 && st.drop >= 1);
     if (lit !== glowLayer) els.glow.style.willChange = (glowLayer = lit) ? "opacity" : "";
-    // The soft glow swells as the pack tears and is gone once the strip has flown.
-    els.glow.style.opacity = softGlow
-      ? (Math.sin(clamp(v * 0.6 + st.fly * 0.4, 0, 1) * Math.PI) * 0.55).toFixed(3)
-      : (smooth(0.03, 0.85, v) * (1 - (els.scene ? 1 : 0.5) * smooth(0.3, 1, st.drop))).toFixed(3);
-    if (rays && v > 0.01 && !still()) {
-      spin ??= els.glow.animate?.([{ rotate: "0deg" }, { rotate: "360deg" }], { duration: 40000, iterations: Infinity }) ?? null;
-      if (spin?.playState === "paused") spin.play();
-    } else spin?.pause();
+    // The light swells as the pack tears and is gone once the strip has flown off.
+    els.glow.style.opacity = (Math.sin(clamp(v * 0.6 + st.fly * 0.4, 0, 1) * Math.PI) * 0.6).toFixed(3);
   }
 
   function emit() {
@@ -474,8 +480,8 @@ export function createPack(els: PackElements, initial: PackOptions = {}): PackHa
     const calmDown = 1 - smooth(0, 0.25, st.value);
     const bob = idle ? Math.sin(st.t * 1.5) * 0.016 * calmDown : 0;
 
-    if (st.opened && ((softGlow && st.fly < 1) || (els.scene && st.drop < 1))) st.cssOpen = -1;
-    else if (st.opened && els.scene && st.drop >= 1 && st.cssOpen !== 2) st.cssOpen = -1;
+    // The light keeps changing while the strip flies off, after the tear amount has stopped.
+    if (st.opened && st.fly < 1) st.cssOpen = -1;
     setOpenVar(st.value);
     if (st.drop > 0 && els.shadow) els.shadow.style.opacity = (1 - st.drop).toFixed(3);
     if (opts.hidden && els.shadow) els.shadow.style.opacity = "0";
@@ -824,7 +830,6 @@ export function createPack(els: PackElements, initial: PackOptions = {}): PackHa
       canvas.removeEventListener("webglcontextlost", onLost);
       canvas.removeEventListener("webglcontextrestored", onRestored);
       probe.remove();
-      spin?.cancel();
       renderer?.dispose();
     },
   };

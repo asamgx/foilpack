@@ -1,4 +1,6 @@
-import { DEFAULT_FONT, drawLogo, tracked } from "./art";
+import { DEFAULT_FONT, cover, drawLogo, tracked } from "./art";
+
+export { cover };
 import type { PackDesign, PackFinish, PackLogo } from "./types";
 
 /**
@@ -33,6 +35,8 @@ export interface FrameInfo {
   ink: string;
   foil: string;
   font: string;
+  /** The font for small technical text: numbers, codes. */
+  mono: string;
   content: CardContent;
   /** The picture for this layer, already loaded: the art on "color", the art's mask on "mask". */
   art: CanvasImageSource | null;
@@ -51,7 +55,7 @@ export type FrameDraw = (ctx: CanvasRenderingContext2D, f: FrameInfo) => void;
 
 export interface CardLook {
   finish?: PackFinish | { metal?: number; holo?: number; coat?: number; rough?: number };
-  holoPattern?: "plain" | "rays" | "ice" | "lines" | "dots";
+  holoPattern?: "plain" | "ice" | "lines" | "dots";
   texture?: "none" | "linen" | "brushed" | "etched";
   edge?: string;
   corner?: number;
@@ -63,6 +67,8 @@ export interface Theme {
   ink: string;
   foil: string;
   fontFamily?: string;
+  /** Font for numbers and codes. */
+  monoFamily?: string;
   /** Defaults for the pack. Anything in the pack's own `design` wins. */
   pack: Partial<PackDesign>;
   /** Defaults for every card, then extra settings by rarity. */
@@ -87,23 +93,12 @@ export const surfaceFor =
   (color, kind = "print") =>
     layer === "color" ? color : MASK[kind];
 
-function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
+export function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
   ctx.beginPath();
   ctx.roundRect(x, y, w, h, r);
 }
 
-/** Draws a picture so it fills a box, cropping what does not fit. */
-function cover(ctx: CanvasRenderingContext2D, img: CanvasImageSource, x: number, y: number, w: number, h: number) {
-  const iw = (img as HTMLImageElement).naturalWidth || (img as HTMLCanvasElement).width;
-  const ih = (img as HTMLImageElement).naturalHeight || (img as HTMLCanvasElement).height;
-  if (!iw || !ih) return;
-  const s = Math.max(w / iw, h / ih);
-  const sw = w / s;
-  const sh = h / s;
-  ctx.drawImage(img, (iw - sw) / 2, (ih - sh) / 2, sw, sh, x, y, w, h);
-}
-
-function wrap(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, maxWidth: number, lineHeight: number, maxLines: number) {
+export function wrap(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, maxWidth: number, lineHeight: number, maxLines: number) {
   const words = text.split(/\s+/);
   let line = "";
   let n = 0;
@@ -121,7 +116,7 @@ function wrap(ctx: CanvasRenderingContext2D, text: string, x: number, y: number,
 }
 
 /** A row of small marks, one more for each step of rarity. */
-function pips(ctx: CanvasRenderingContext2D, x: number, y: number, size: number, count: number, align: "left" | "right") {
+export function pips(ctx: CanvasRenderingContext2D, x: number, y: number, size: number, count: number, align: "left" | "right") {
   const gap = size * 1.5;
   const start = align === "right" ? x - gap * (count - 1) : x;
   for (let i = 0; i < count; i++) {
@@ -137,178 +132,152 @@ function pips(ctx: CanvasRenderingContext2D, x: number, y: number, size: number,
 }
 
 // ---------------------------------------------------------------- Flagship
+// Print-shop restraint: one ink colour, the picture, quiet type, and a single piece of
+// stamped metal (the title). The printer's colour strip is the signature detail, shared
+// with the pack.
+
+function ground(ctx: CanvasRenderingContext2D, f: FrameInfo) {
+  const { width: w, height: h } = f;
+  ctx.fillStyle = f.surface(f.colors[0]);
+  ctx.fillRect(0, 0, w, h);
+  if (f.layer !== "color") return;
+  const tone = ctx.createLinearGradient(0, 0, 0, h);
+  tone.addColorStop(0, "rgba(255,255,255,.045)");
+  tone.addColorStop(1, "rgba(0,0,0,.16)");
+  ctx.fillStyle = tone;
+  ctx.fillRect(0, 0, w, h);
+}
+
+/** Every colour of the job in a row, as on a press sheet. The last patch is the metal. */
+function strip(ctx: CanvasRenderingContext2D, f: FrameInfo, cx: number, cy: number, s: number) {
+  const patches: [string, "print" | "metal"][] = [...f.colors.map((c): [string, "print"] => [c, "print"]), [f.foil, "metal"]];
+  const x0 = cx - (patches.length * s) / 2;
+  patches.forEach(([c, kind], i) => {
+    ctx.fillStyle = f.surface(c, kind);
+    ctx.fillRect(x0 + i * s, cy - s / 2, s, s);
+  });
+  if (f.layer !== "color") return;
+  ctx.strokeStyle = f.ink;
+  ctx.globalAlpha = 0.35;
+  ctx.lineWidth = Math.max(1, f.width * 0.0018);
+  ctx.strokeRect(x0, cy - s / 2, patches.length * s, s);
+  ctx.globalAlpha = 1;
+}
+
+function hairline(ctx: CanvasRenderingContext2D, f: FrameInfo) {
+  if (f.layer !== "color") return;
+  const { width: w, height: h } = f;
+  ctx.strokeStyle = f.ink;
+  ctx.globalAlpha = 0.26;
+  ctx.lineWidth = Math.max(1, w * 0.0025);
+  roundRect(ctx, w * 0.045, w * 0.045, w * 0.91, h - w * 0.09, w * 0.02);
+  ctx.stroke();
+  ctx.globalAlpha = 1;
+}
 
 const flagshipFrame: FrameDraw = (ctx, f) => {
   const { width: w, height: h, content: c } = f;
   const color = f.layer === "color";
   const S = f.surface;
+  ground(ctx, f);
 
-  // Picture, edge to edge.
-  if (color) {
-    const g = ctx.createLinearGradient(0, 0, w * 0.4, h);
-    g.addColorStop(0, f.colors[1]);
-    g.addColorStop(1, f.colors[0]);
-    ctx.fillStyle = g;
-  } else ctx.fillStyle = "#000";
-  ctx.fillRect(0, 0, w, h);
+  // The picture, edge to edge. With no mask of its own, a rare card gets holo across it.
   if (f.art) cover(ctx, f.art, 0, 0, w, h);
   else if (!color && f.rarity >= 2) {
-    // No mask given for the picture: rare cards get holo across it.
     ctx.globalAlpha = 0.42;
     ctx.fillStyle = "#00ff00";
     ctx.fillRect(0, 0, w, h);
     ctx.globalAlpha = 1;
   }
 
-  // Shade the foot and the head so the words read. On the mask it fades the holo out the same way.
+  // The foot is calm, plain ground for the words, fading up into the picture. On the mask
+  // the same shape fades the holo out, so nothing shimmers behind the text.
   const shade = color ? f.colors[0] : "#000000";
-  const foot = ctx.createLinearGradient(0, h * 0.46, 0, h * 0.8);
+  const foot = ctx.createLinearGradient(0, h * 0.56, 0, h * 0.74);
   foot.addColorStop(0, "rgba(0,0,0,0)");
   foot.addColorStop(1, shade);
   ctx.fillStyle = foot;
-  ctx.globalAlpha = 0.96;
-  ctx.fillRect(0, h * 0.46, w, h * 0.54);
-  const head = ctx.createLinearGradient(0, 0, 0, h * 0.16);
+  ctx.fillRect(0, h * 0.56, w, h * 0.44);
+  const head = ctx.createLinearGradient(0, 0, 0, h * 0.14);
   head.addColorStop(0, shade);
   head.addColorStop(1, "rgba(0,0,0,0)");
+  ctx.globalAlpha = 0.6;
   ctx.fillStyle = head;
-  ctx.globalAlpha = 0.7;
-  ctx.fillRect(0, 0, w, h * 0.16);
+  ctx.fillRect(0, 0, w, h * 0.14);
   ctx.globalAlpha = 1;
+  hairline(ctx, f);
 
-  // Stamped border: one strong line and a hairline inside it.
-  const foil = S(f.foil, "foil");
-  ctx.strokeStyle = foil;
-  ctx.lineWidth = w * 0.009;
-  roundRect(ctx, w * 0.04, w * 0.04, w * 0.92, h - w * 0.08, w * 0.028);
-  ctx.stroke();
-  ctx.strokeStyle = S(f.foil, "metal");
-  ctx.lineWidth = w * 0.0025;
-  roundRect(ctx, w * 0.058, w * 0.058, w * 0.884, h - w * 0.116, w * 0.018);
-  ctx.stroke();
+  // Head: number, colour strip, rarity.
+  const x0 = w * 0.09;
+  const x1 = w * 0.91;
+  const headY = w * 0.105;
+  ctx.fillStyle = S(f.ink);
+  ctx.globalAlpha = color ? 0.82 : 1;
+  if (c.number) tracked(ctx, c.number, x0, headY, w * 0.03, 500, f.mono, 0.02, "left", w * 0.3, false);
+  if (c.rarity) tracked(ctx, c.rarity[0].toUpperCase() + c.rarity.slice(1), x1, headY, w * 0.03, 500, f.font, 0.01, "right", w * 0.3, false);
+  ctx.globalAlpha = 1;
+  strip(ctx, f, w / 2, headY, w * 0.022);
 
-  // Head: number, logo, rarity.
-  const flat = S(f.foil, "metal");
-  ctx.fillStyle = flat;
-  const headY = h * 0.082;
-  if (c.number) tracked(ctx, c.number, w * 0.09, headY, w * 0.032, 600, f.font, 0.2, "left", w * 0.3);
-  if (c.rarity) {
-    tracked(ctx, c.rarity, w * 0.91, headY, w * 0.032, 600, f.font, 0.2, "right", w * 0.3);
-    pips(ctx, w * 0.91, headY + w * 0.045, w * 0.017, f.rarity + 1, "right");
-  }
-  if (c.logo) drawLogo(ctx, c.logo, w / 2, headY + w * 0.01, w * 0.085, flat);
-
-  // Foot: kicker, title, facts, text.
+  // Foot: kicker, the stamped title, facts, one or two lines of text.
   const facts = (c.facts ?? []).slice(0, 3);
-  let y = h * (facts.length || c.text ? 0.7 : 0.8);
+  let y = h * (facts.length && c.text ? 0.775 : facts.length || c.text ? 0.815 : 0.87);
   if (c.kicker) {
     ctx.fillStyle = S(f.ink);
-    ctx.globalAlpha = 0.8;
-    tracked(ctx, c.kicker, w / 2, y - w * 0.085, w * 0.03, 600, f.font, 0.28, "center", w * 0.8);
+    ctx.globalAlpha = color ? 0.7 : 1;
+    tracked(ctx, c.kicker, x0, y - w * 0.078, w * 0.03, 500, f.font, 0.01, "left", w * 0.82, false);
     ctx.globalAlpha = 1;
   }
   if (c.title) {
-    ctx.fillStyle = foil;
-    tracked(ctx, c.title, w / 2, y, w * 0.1, 800, f.font, 0.09, "center", w * 0.82);
+    // The one piece of metal on the card.
+    ctx.fillStyle = S(f.foil, "foil");
+    tracked(ctx, c.title, x0, y, w * 0.092, 600, f.font, 0.005, "left", w * 0.82, false);
   }
-  y += w * 0.085;
-  ctx.fillStyle = flat;
-  ctx.fillRect(w * 0.09, y, w * 0.82, Math.max(1, h * 0.0016));
   if (facts.length) {
-    y += w * 0.07;
-    const col = (w * 0.82) / facts.length;
+    y += w * 0.105;
+    const col = (w * 0.82) / 3;
     facts.forEach((fact, i) => {
-      const cx = w * 0.09 + col * (i + 0.5);
-      ctx.fillStyle = flat;
-      tracked(ctx, fact.value, cx, y, w * 0.05, 700, f.font, 0.06, "center", col * 0.9);
       ctx.fillStyle = S(f.ink);
-      ctx.globalAlpha = 0.65;
-      tracked(ctx, fact.label, cx, y + w * 0.05, w * 0.024, 600, f.font, 0.24, "center", col * 0.9);
+      tracked(ctx, fact.value, x0 + col * i, y, w * 0.042, 500, f.mono, 0, "left", col * 0.92, false);
+      ctx.globalAlpha = color ? 0.6 : 1;
+      tracked(ctx, fact.label, x0 + col * i, y + w * 0.044, w * 0.026, 500, f.font, 0.01, "left", col * 0.92, false);
       ctx.globalAlpha = 1;
     });
-    y += w * 0.075;
+    y += w * 0.044;
   }
   if (c.text) {
     ctx.fillStyle = S(f.ink);
-    ctx.globalAlpha = 0.82;
-    ctx.font = `500 ${w * 0.03}px ${f.font}`;
-    ctx.textAlign = "center";
+    ctx.globalAlpha = color ? 0.78 : 1;
+    ctx.font = `400 ${w * 0.031}px ${f.font}`;
+    ctx.textAlign = "left";
     ctx.textBaseline = "middle";
-    wrap(ctx, c.text, w / 2, y + w * 0.055, w * 0.78, w * 0.043, 2);
+    wrap(ctx, c.text, x0, y + w * 0.07, w * 0.82, w * 0.044, facts.length ? 1 : 2);
     ctx.globalAlpha = 1;
   }
 };
 
 const flagshipBack: FrameDraw = (ctx, f) => {
   const { width: w, height: h, content: c } = f;
-  const color = f.layer === "color";
-  const S = f.surface;
-  if (color) {
-    const g = ctx.createLinearGradient(0, 0, w * 0.4, h);
-    g.addColorStop(0, f.colors[1]);
-    g.addColorStop(1, f.colors[0]);
-    ctx.fillStyle = g;
-  } else ctx.fillStyle = "#000";
-  ctx.fillRect(0, 0, w, h);
-  const cx = w / 2;
-  const cy = h / 2;
-  const reach = Math.hypot(w, h);
-  for (let i = 0; i < 96; i++) {
-    const a = (i / 96) * Math.PI * 2;
-    const wide = i % 4 === 0;
-    ctx.globalAlpha = wide ? 0.5 : 0.22;
-    ctx.strokeStyle = S(wide ? f.colors[3] : f.colors[2], wide ? "holo" : "print");
-    ctx.lineWidth = w * (wide ? 0.006 : 0.0025);
-    ctx.beginPath();
-    ctx.moveTo(cx + Math.cos(a) * w * 0.2, cy + Math.sin(a) * w * 0.2);
-    ctx.lineTo(cx + Math.cos(a) * reach, cy + Math.sin(a) * reach);
-    ctx.stroke();
-  }
-  ctx.globalAlpha = 1;
-  const foil = S(f.foil, "foil");
-  ctx.strokeStyle = foil;
-  ctx.lineWidth = w * 0.009;
-  roundRect(ctx, w * 0.04, w * 0.04, w * 0.92, h - w * 0.08, w * 0.028);
-  ctx.stroke();
-  if (color) {
-    const g = ctx.createLinearGradient(cx, cy - w * 0.3, cx, cy + w * 0.3);
-    g.addColorStop(0, f.colors[0]);
-    g.addColorStop(1, f.colors[1]);
-    ctx.fillStyle = g;
-  } else ctx.fillStyle = "#000";
-  ctx.beginPath();
-  ctx.arc(cx, cy, w * 0.27, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.lineWidth = w * 0.011;
-  ctx.beginPath();
-  ctx.arc(cx, cy, w * 0.27, 0, Math.PI * 2);
-  ctx.stroke();
-  ctx.lineWidth = w * 0.003;
-  for (let i = 0; i < 72; i++) {
-    const a = (i / 72) * Math.PI * 2;
-    const r1 = w * (i % 6 === 0 ? 0.322 : 0.307);
-    ctx.beginPath();
-    ctx.moveTo(cx + Math.cos(a) * w * 0.292, cy + Math.sin(a) * w * 0.292);
-    ctx.lineTo(cx + Math.cos(a) * r1, cy + Math.sin(a) * r1);
-    ctx.stroke();
-  }
-  if (c.logo) drawLogo(ctx, c.logo, cx, cy, w * 0.3, foil);
+  ground(ctx, f);
+  hairline(ctx, f);
+  // One large stamped mark, and the colour strip under it.
+  if (c.logo) drawLogo(ctx, c.logo, w / 2, h * 0.46, w * 0.44, f.surface(f.foil, "foil"));
+  strip(ctx, f, w / 2, h - w * 0.16, w * 0.03);
 };
 
-/** Dark foil with stamped metal. The look the pack started with. */
+/** One ink colour, the picture, quiet type and a single piece of stamped metal. */
 export const flagship: Theme = {
   name: "flagship",
-  colors: ["#0b0b10", "#2b2838", "#c9a45c", "#f1dfae"],
-  ink: "#f3ead7",
+  colors: ["#111015", "#1f1d28", "#c9a45c", "#efe4c8"],
+  ink: "#ece6d8",
   foil: "#e9c877",
   fontFamily: DEFAULT_FONT,
-  pack: { pattern: "rays", finish: "metal" },
+  pack: { pattern: "plain", finish: "metal" },
   card: {
-    finish: { metal: 0.14, holo: 0, coat: 1, rough: 0.16 },
-    holoPattern: "rays",
+    finish: { metal: 0.1, holo: 0, coat: 1, rough: 0.16 },
+    holoPattern: "lines",
     texture: "none",
     corner: 0.045,
-    byRarity: { rare: { holoPattern: "lines" }, epic: { holoPattern: "ice" }, legendary: { holoPattern: "ice", finish: { metal: 0.22, holo: 0.22, coat: 1, rough: 0.14 } } },
+    byRarity: { epic: { holoPattern: "ice" }, legendary: { holoPattern: "plain", finish: { metal: 0.22, holo: 0.22, coat: 1, rough: 0.14 } } },
   },
   frame: flagshipFrame,
   back: flagshipBack,
@@ -504,7 +473,7 @@ export const classic: Theme = {
   ink: "#1d1a16",
   foil: "#fff1b8",
   fontFamily: CLASSIC_FONT,
-  pack: { pattern: "rays", finish: "gloss", colors: ["#b93207", "#f2640c", "#f2b705", "#ffe08a"], ink: "#fff8e6", foil: "#ffe9a8" },
+  pack: { pattern: "band", finish: "gloss", colors: ["#b93207", "#f2640c", "#f2b705", "#ffe08a"], ink: "#fff8e6", foil: "#ffe9a8" },
   card: {
     finish: { metal: 0.04, holo: 0, coat: 0.9, rough: 0.22 },
     holoPattern: "dots",

@@ -27,17 +27,19 @@ cd /path/to/your/project && npm install /Users/andrewsam/code/packui
 ```tsx
 import { Pack } from "foilpack";
 
+<Pack />                              // works with nothing: a plain foil pack you can tear
+
 <Pack
   design={{
-    colors: ["var(--pack-a)", "var(--pack-b)", "var(--pack-c)", "var(--pack-d)"],
-    ink: "#f3ead7",
-    foil: "#e9c877",
-    logo: { path: "M50 6 5 75 50 94 95 75Z" },   // SVG path data in a 100 by 100 box
     title: "Unwrapped",
+    logo: { path: "M50 6 5 75 50 94 95 75Z" },   // SVG path data in a 100 by 100 box
     kicker: "Series 01",
     edition: "2026",
     smallPrint: "12 stories inside",
-    pattern: "rays",        // rays | aurora | facet | lines | plain
+    colors: ["var(--pack-a)", "var(--pack-b)", "var(--pack-c)", "var(--pack-d)"],
+    ink: "#ece6d8",
+    foil: "#e9c877",
+    pattern: "plain",       // plain | band | split | stripe, or a function
     finish: "metal",        // metal | holo | gloss | satin | film
   }}
   tearDirection="ltr"
@@ -50,6 +52,8 @@ import { Pack } from "foilpack";
   <YourCards />
 </Pack>
 ```
+
+The default design is one flat ink colour, one piece of stamped metal (your mark, or the title if there is no mark), quiet type, and a printer's colour strip with a lot number. Everything in it can be changed: move or remove any piece with `layout`, hand it a picture with `art` and `artMask`, draw your own ground with `pattern`, or replace it all with `draw`. See [docs/designing.md](docs/designing.md).
 
 - Size it with CSS. It fills its width and keeps a 4:5 box unless you set `aspect-ratio`.
 - The module starts with `"use client"`, so it can be imported from a Next.js server component file. It renders plain markup on the server and starts WebGL after mount.
@@ -73,10 +77,14 @@ pack.destroy();
 
 ## Styles (themes)
 
-A theme is one plain object that gives a pack and its cards a matching style. Two ship today:
+A theme is one plain object that gives a pack and its cards a matching style. Six ship today:
 
-- `flagship`: dark foil with stamped metal. Cards are full-art with collector details.
+- `flagship`: one ink colour, the picture, quiet type and a single piece of stamped metal. The default look.
 - `classic`: the feel of classic collectible cards: bright border, framed picture, name bar, facts, rarity marks. Its own layout, not any existing game's.
+- `chrome`: sports chrome. Brushed metal, cut corners, a slanted name plate, refractor lines on rare cards.
+- `arcade`: square pixels everywhere. The picture is turned into pixel art and facts become meters.
+- `paper`: matte stock, a serif, wide margins and one small foil stamp.
+- `playful`: bright colours, round shapes, thick outlines.
 
 ```tsx
 import { Pack, Card, flagship, classic, defineTheme } from "foilpack";
@@ -164,7 +172,7 @@ mountPack(host, {
   seed: 3,
   design: {
     finish: "film",
-    glow: "#dffb08",                       // soft round glow in this colour, no rays
+    glow: "#dffb08",                       // the soft light behind the pack, in this colour
     calm: [[0.14, 0.2], [0.67, 0.8, 0.6]],  // fewer creases here, measured from the top; third number is how much
     textLayer: true,                        // ask draw for a third layer, "text"
     draw(ctx, info) { /* info.layer is "color", "mask" or "text" */ },
@@ -173,7 +181,7 @@ mountPack(host, {
 ```
 
 - The "text" layer is drawn on a clear canvas and laid over the light at the end, so small words stay readable.
-- `glow` and `rays` work with any finish.
+- `glow` works with any finish; `glow: false` turns the light off.
 - The mask layer is not used by film; there is no mirror metal, holo or embossing in this finish.
 - Film demo: http://localhost:5199/film.html (uses the artwork in `reference/wtfsiw-film`).
 
@@ -199,7 +207,7 @@ import { Card } from "foilpack";
   front={{ color: frontArt, mask: frontMask }}
   back={{ color: backArt, mask: backMask }}
   finish="holo"                       // metal | holo | gloss | satin, or { metal, holo, coat, rough } from 0 to 1
-  holoPattern="ice"                   // rays | ice | lines | dots | plain
+  holoPattern="ice"                   // ice | lines | dots | plain
   texture="linen"                     // none | linen | brushed | etched
   edge="#e9c877"
   flipped={false}
@@ -251,5 +259,5 @@ Card demo: http://localhost:5199/card.html
 1. Done: styles (Flagship, Classic), card frames drawn from content, free rotation and shape settings.
 2. Done: shared stage and movement helpers.
 3. PNG export for a card on a stage.
-4. Later styles: sports chrome (brushed metal, refractor lines), arcade/pixel, minimal paper (matte, one foil stamp), playful (the bright "Sunny" pack).
+4. Done: more styles (chrome, arcade, paper, playful), the print-shop default design, artwork from pictures, movable layout pieces, and the design guide.
 5. Two-image blend on a face that follows tilt, and a second art layer with parallax.

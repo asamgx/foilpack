@@ -7,7 +7,7 @@ import "./demo.css";
 const MARK = "M50 6 5 75 50 94 95 75ZM41 20 50 26 59 20M50 26V94M5 75 50 54 95 75";
 
 const PALETTES: Record<string, { colors: string[]; ink: string; foil: string; page: string }> = {
-  Obsidian: { colors: ["#0b0b10", "#2b2838", "#c9a45c", "#f1dfae"], ink: "#f3ead7", foil: "#e9c877", page: "#0e0e13" },
+  Obsidian: { colors: ["#111015", "#1f1d28", "#c9a45c", "#efe4c8"], ink: "#ece6d8", foil: "#e9c877", page: "#0e0e13" },
   Royal: { colors: ["#071447", "#1c46c9", "#7dd3fc", "#e0f2fe"], ink: "#eaf2ff", foil: "#e6ebf5", page: "#080d24" },
   Crimson: { colors: ["#4a0611", "#c2122d", "#ff9aa5", "#ffd9c2"], ink: "#ffeedd", foil: "#f0cf85", page: "#16070a" },
   Emerald: { colors: ["#04281e", "#0f8a5f", "#7ff0c0", "#d8ffe9"], ink: "#e8fff4", foil: "#e6ebf5", page: "#06120e" },
@@ -16,7 +16,7 @@ const PALETTES: Record<string, { colors: string[]; ink: string; foil: string; pa
   Lime: { colors: ["#0c0b12", "#1c1a27", "#dffb08", "#dffb08"], ink: "#dffb08", foil: "#dffb08", page: "#0c0b12" },
 };
 const DARK_PAGES = new Set(["Obsidian", "Royal", "Crimson", "Emerald", "Lime"]);
-const PATTERNS: PackPattern[] = ["rays", "aurora", "facet", "lines", "plain"];
+const PATTERNS: PackPattern[] = ["plain", "band", "split", "stripe"];
 const FINISHES: PackFinish[] = ["metal", "holo", "gloss", "satin"];
 
 function Chips<T extends string>({ label, value, options, onChange }: { label: string; value: T; options: readonly T[]; onChange: (v: T) => void }) {
@@ -56,7 +56,7 @@ function useFps() {
 function App() {
   const params = new URLSearchParams(location.search);
   const [palette, setPalette] = useState(params.get("palette") ?? "Obsidian");
-  const [pattern, setPattern] = useState<PackPattern>((params.get("pattern") as PackPattern) ?? "rays");
+  const [pattern, setPattern] = useState<PackPattern>((params.get("pattern") as PackPattern) ?? "plain");
   const [finish, setFinish] = useState<PackFinish>((params.get("finish") as PackFinish) ?? "metal");
   const [dir, setDir] = useState<TearDirection>("ltr");
   const [progress, setProgress] = useState(Number(params.get("open") ?? 0));
