@@ -1,0 +1,37 @@
+import { expect, test } from "@playwright/test";
+import { START, fromAddress, toAddress, type Shared } from "../../demo/address";
+
+test("playground settings survive a trip through the page address with their types", () => {
+  const s: Shared = {
+    look: "Ticket lime",
+    page: "Light page",
+    example: "Own ground",
+    set: { "words.title": "Hello there & more", "words.edition": "2026", "words.lot": "", "words.note": "'quoted'", "colors.0": "#ff00aa", "finish.metal": 0.35, count: 12, "light.angle": -40, stamp: "both" },
+  };
+  const back = fromAddress("#" + toAddress(s));
+  expect(back).toEqual(s);
+  expect(typeof back.set["words.edition"]).toBe("string");
+  expect(typeof back.set.count).toBe("number");
+});
+
+test("nothing changed gives an empty address, and an empty address gives the start", () => {
+  expect(toAddress(START)).toBe("");
+  expect(fromAddress("")).toEqual(START);
+  expect(fromAddress("#")).toEqual(START);
+});
+
+test("a picture chosen from the device is left out of the address", () => {
+  expect(toAddress({ ...START, set: { art: "Your picture", "card.art": "Your picture", seed: 4 } })).toBe("seed=4");
+});
+
+test("an address cannot bring in odd keys, huge values or endless settings", () => {
+  const many = Array.from({ length: 400 }, (_, i) => `k${i}=1`).join("&");
+  const got = fromAddress(`#__proto__=1&a%20b=1&${"x".repeat(50)}=1&big=${"y".repeat(500)}&page=sideways&ok=2&${many}`);
+  expect(got.page).toBe("Dark page");
+  expect(got.set.ok).toBe(2);
+  expect("a b" in got.set).toBe(false);
+  expect("big" in got.set).toBe(false);
+  expect(Object.keys(got.set)).not.toContain("__proto__");
+  expect(Object.keys(got.set).length).toBeLessThanOrEqual(200);
+  expect(({} as Record<string, unknown>).polluted).toBeUndefined();
+});

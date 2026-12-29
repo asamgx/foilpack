@@ -19,6 +19,7 @@ import { carousel } from "./examples/moves";
 import movesSource from "./examples/moves.ts?raw";
 import { CARDS, MARK, PICTURES, sceneMask } from "./sample";
 import { picture, printed, resolved, samePrint } from "./probe";
+import { fromAddress, toAddress, type Changes } from "./address";
 import "./customize.css";
 
 type Card = Pick<StageCardOptions, "content" | "art" | "artMask">;
@@ -99,7 +100,6 @@ const EXAMPLES: Record<string, { what: string; source: string }> = {
   "Own move": { what: "card.to() and card.room: your own lay-out. Open the pack, then press Run the move.", source: movesSource },
 };
 
-type Changes = Record<string, string | number | boolean>;
 const Settings = createContext<{ set: Changes; put: (k: string, v: string | number | boolean | undefined) => void }>({ set: {}, put: () => {} });
 
 function group<T>(set: Changes, prefix: string): T | undefined {
@@ -318,15 +318,16 @@ const changedBy = (s: Changes, k: string, v: Value): Changes => {
 
 function App() {
   const stage = useRef<StageHandle>(null);
-  const [set, setSet] = useState<Changes>({});
+  const [first] = useState(() => fromAddress(location.hash));
+  const [set, setSet] = useState<Changes>(first.set);
   const put = (k: string, v: Value) => setSet((old) => changedBy(old, k, v));
   const has = (k: string) => k in set;
   const str = (k: string) => (k in set ? String(set[k]) : undefined);
   const num = (k: string) => (k in set ? (set[k] as number) : undefined);
 
-  const [look, setLook] = useState("Flagship");
-  const [page, setPage] = useState<"Dark page" | "Light page">("Dark page");
-  const [example, setExample] = useState("None");
+  const [look, setLook] = useState(first.look);
+  const [page, setPage] = useState(first.page);
+  const [example, setExample] = useState(first.example in EXAMPLES ? first.example : "None");
   const [slot, setSlot] = useState<(typeof SLOTS)[number]>("title");
   const [said, setSaid] = useState("Tear the pack along its top, or tap it.");
   const [shown, setShown] = useState(-1);
@@ -343,6 +344,32 @@ function App() {
     const faces = [new FontFace("WTFSIW Cut", `url(${cutFont})`), new FontFace("Space Grotesk", `url(${groteskFont})`, { weight: "300 700" }), new FontFace("Manrope", `url(${manropeFont})`, { weight: "200 800" })];
     Promise.all(faces.map((f) => f.load().then((l) => document.fonts.add(l)))).then(() => setFonts(true), () => setFonts(true));
   }, []);
+
+  const address = toAddress({ look, page, example, set });
+  const keepAddress = () => {
+    if (address !== location.hash.slice(1)) history.replaceState(null, "", address ? `#${address}` : location.pathname + location.search);
+  };
+  useEffect(() => {
+    const t = setTimeout(keepAddress, 300);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [address]);
+  useEffect(() => {
+    const read = () => {
+      const s = fromAddress(location.hash);
+      setSet(s.set);
+      setLook(s.look);
+      setPage(s.page);
+      setExample(s.example in EXAMPLES ? s.example : "None");
+    };
+    addEventListener("hashchange", read);
+    return () => removeEventListener("hashchange", read);
+  }, []);
+  const copyLink = () => {
+    keepAddress();
+    const left = Object.values(set).includes("Your picture") ? " A picture chosen from this device is not part of it." : "";
+    navigator.clipboard?.writeText(location.href).then(() => setSaid(`Link to this design copied.${left}`), () => setSaid("The link is in the address bar; it could not be copied from here."));
+  };
 
   const LOOKS = useMemo(() => [...BUILT_IN, ...extra], [extra]);
   const L = LOOKS.find((l) => l.label === look) ?? BUILT_IN[1];
@@ -663,8 +690,10 @@ function App() {
         <p className="note" aria-live="polite">{said}</p>
         <p className="note" style={{ marginTop: 6 }}>
           {changed ? `${changed} setting${changed === 1 ? "" : "s"} changed (shown in colour). ` : "Nothing changed yet: this is what the library does by itself. "}
-          {changed ? <button type="button" className="undo" onClick={() => setSet({})}>Reset all</button> : null}
+          {changed ? <button type="button" className="undo" onClick={() => setSet({})}>Reset all</button> : null}{" "}
+          <button type="button" className="undo" onClick={copyLink}>Copy link</button>
         </p>
+        <p className="note" style={{ marginTop: 6 }}>The page address always holds this design, so a copied link opens it as it is now.</p>
 
         <Section title="Style" hint={look} open>
           <fieldset>
