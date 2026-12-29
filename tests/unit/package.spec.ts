@@ -15,6 +15,14 @@ test("the version is the same in the package, the lock file and the code", () =>
   expect(lock.packages[""].version).toBe(pkg.version);
 });
 
+test("both packages point at the repository npm is told to trust, and the publish workflow keeps its name", () => {
+  const playground = JSON.parse(readFileSync("playground/package.json", "utf8"));
+  for (const p of [pkg, playground]) expect(p.repository.url).toBe("git+https://github.com/asamgx/foilpack.git");
+  const workflow = readFileSync(".github/workflows/publish.yml", "utf8");
+  expect(workflow).toContain("id-token: write");
+  expect(workflow.match(/npm publish/g)?.length).toBe(2);
+});
+
 test("the newest changelog entry is for this version", () => {
   const first = /^## (\S+)/m.exec(readFileSync("CHANGELOG.md", "utf8"))?.[1];
   expect(["Unreleased", pkg.version]).toContain(first);

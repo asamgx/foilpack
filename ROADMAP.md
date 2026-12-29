@@ -12,6 +12,7 @@ Items are in the order they are planned. Nothing here is promised by a date.
 - [x] Tests run on every push and pull request (GitHub Actions).
 - [x] Published to npm as `@asamgx/foilpack`. npm does not accept the plain name `foilpack`.
 - [x] Licence texts for the two open fonts under `reference/`.
+- [ ] Releases published from GitHub when a version tag is pushed, with no token stored. The workflow is written. It has not published yet: npm has to be told to trust it first, once for each package.
 
 ## 2. Documentation
 
