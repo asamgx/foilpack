@@ -28,6 +28,7 @@ void main(){ v_uv = a_uv; gl_Position = vec4(a_uv*2.-1., 0., 1.); }`;
 const BAKE_FS = () => /* glsl */ `#version 300 es
 precision highp float;
 const float CR = ${CRIMP};
+const float RIBS = 46.;
 uniform float u_seed, u_dir, u_aspect, u_seam, u_film, u_creaseAmt, u_creaseSize, u_pleats, u_ribs, u_tearAt, u_ragged;
 uniform vec3 u_calm[4];
 uniform sampler2D u_mask;
@@ -85,7 +86,7 @@ float surface(vec2 uv){
   float body = c*(.22+.78*near)*calm*u_creaseAmt;
   body += (.5+.5*sin(uv.x*6.28318*27.+4.*fbm(vec2(uv.x*6., s))))*exp(-max(dEnd, 0.)/.035)*.0022*calm*u_pleats;
 
-  float r = fract(uv.x*46.);
+  float r = fract(uv.x*RIBS);
   float rib = smoothstep(.08, .3, r)*smoothstep(.92, .7, r);
   float dv = min(uv.y, 1.-uv.y)/CR;
   float bars = clamp(smoothstep(.02, 0., abs(dv-.36)-.05)+smoothstep(.02, 0., abs(dv-.72)-.05), 0., 1.);
@@ -109,6 +110,7 @@ void main(){
 
 const SHARED = /* glsl */ `
 const float CR = ${CRIMP};
+const float RIBS = 46.;
 const float CAM = ${CAMERA};
 uniform float u_aspect, u_open, u_fly, u_pull, u_dir, u_pass, u_bob, u_canvasAR, u_fit, u_side, u_puff, u_waist, u_sink, u_curl;
 uniform vec2 u_tilt;
@@ -205,6 +207,9 @@ void main(){
   if (a < .004) discard;
 
   vec2 g = (bk.rg*2.-1.)*${SLOPE};
+  float sealed = max(smoothstep(1.-CR-.004, 1.-CR+.004, uv.y), 1.-smoothstep(CR-.004, CR+.004, uv.y));
+  float ribPixels = 1./(RIBS*fwidth(uv.x)+1e-6);
+  g.x *= mix(1., smoothstep(4., 9., ribPixels), sealed);
   vec3 N = normalize(normalize(v_n)-g.x*u_side*v_t/dot(v_t,v_t)-g.y*v_b/dot(v_b,v_b));
   bool inside = gl_FrontFacing == (u_side < 0.);
   if (inside) N = -N;

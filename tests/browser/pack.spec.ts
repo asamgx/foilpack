@@ -235,3 +235,46 @@ test("a custom draw function is handed the design and the seed", async ({ page }
   expect(got).toContain("color:Mine:Hello:7");
   expect(got).toContain("mask:Mine:Hello:7");
 });
+
+test("ribs on the sealed ends melt away when too fine to draw, and stay when there is room", async ({ page }) => {
+  test.skip((await page.evaluate(() => devicePixelRatio)) !== 1, "measured in pixels of an ordinary-density screen");
+  const boxes = await page.evaluate(async () => {
+    document.body.style.cssText = "margin:0;background:#14131a;display:flex;gap:10px;align-items:flex-start";
+    for (const width of [220, 560]) {
+      const host = T.host(width, Math.round(width * 1.3));
+      host.style.flex = "none";
+      host.dataset.width = String(width);
+      F.mountPack(host, { idle: false, hint: false, scheme: "dark", fit: 0.92, seed: 2 });
+    }
+    await T.frames(30);
+    await T.wait(600);
+    return [...document.querySelectorAll<HTMLElement>("[data-width]")].map((host) => {
+      const b = host.querySelector("button")!.getBoundingClientRect();
+      return { width: host.dataset.width, x: b.x, y: b.y, w: b.width, h: b.height };
+    });
+  });
+  const busyness: Record<string, number> = {};
+  for (const b of boxes) {
+    const clip = { x: Math.round(b.x + b.w * 0.15), y: Math.round(b.y + b.h * 0.012), width: Math.round(b.w * 0.7), height: Math.max(2, Math.round(b.h * 0.012)) };
+    const shot = (await page.screenshot({ clip })).toString("base64");
+    busyness[b.width!] = await page.evaluate(async (png) => {
+      const bmp = await createImageBitmap(await (await fetch(`data:image/png;base64,${png}`)).blob());
+      const c = document.createElement("canvas");
+      c.width = bmp.width;
+      c.height = bmp.height;
+      const ctx = c.getContext("2d")!;
+      ctx.drawImage(bmp, 0, 0);
+      const d = ctx.getImageData(0, 0, bmp.width, bmp.height).data;
+      let sum = 0, n = 0;
+      for (let y = 0; y < bmp.height; y++)
+        for (let x = 0; x < bmp.width - 1; x++) {
+          const i = (y * bmp.width + x) * 4;
+          sum += Math.abs(d[i] - d[i + 4]) + Math.abs(d[i + 1] - d[i + 5]) + Math.abs(d[i + 2] - d[i + 6]);
+          n++;
+        }
+      return sum / n / 3;
+    }, shot);
+  }
+  expect(busyness["220"]).toBeLessThan(0.8);
+  expect(busyness["560"]).toBeGreaterThan(6);
+});
