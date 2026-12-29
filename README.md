@@ -2,7 +2,7 @@
 
 A sealed foil pack for the web that the visitor tears open by hand. One small WebGL 2 program, no 3D engine, no dependencies.
 
-Status: early. The pack, the tear, cards, two styles, free rotation, the film finish and the shared stage with card moves all work in Chromium. Not yet tested in Safari or on a phone. See Roadmap.
+Status: early. The pack, the tear, cards, six styles, free rotation, the film finish and the shared stage with card moves all work in Chromium and in WebKit (Safari's engine), on desktop and at iPhone size. Not yet tried on a real phone or in Safari itself. See Roadmap.
 
 ## Run the demo
 
