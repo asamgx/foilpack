@@ -189,22 +189,29 @@ test("a finger moving over a card does not make it lean; a mouse does", async ({
     const card = stage.addCard({ content: { title: "One" }, interactive: true });
     card.set({ x: 0, y: 0, inPack: 0 });
     await card.load();
-    await T.wait(300);
     const el = card.overlay;
-    const at = () => el.style.transform;
-    const rest = at();
+    const settled = async () => {
+      let last = "";
+      for (let i = 0; i < 60; i++) {
+        await T.wait(120);
+        const now = el.style.transform;
+        if (now && now === last) return now;
+        last = now;
+      }
+      return last;
+    };
     const move = (pointerType: string) => {
       const b = el.getBoundingClientRect();
       el.dispatchEvent(new PointerEvent("pointermove", { pointerType, clientX: b.left + b.width * 0.9, clientY: b.top + b.height * 0.2, bubbles: true }));
     };
+    const rest = await settled();
     move("touch");
-    await T.wait(400);
-    const afterTouch = at();
+    const afterTouch = await settled();
     move("mouse");
-    await T.wait(400);
-    return { touchMoved: afterTouch !== rest, mouseMoved: at() !== rest };
+    const afterMouse = await settled();
+    return { placed: rest !== "", touchMoved: afterTouch !== rest, mouseMoved: afterMouse !== rest };
   });
-  expect(r).toEqual({ touchMoved: false, mouseMoved: true });
+  expect(r).toEqual({ placed: true, touchMoved: false, mouseMoved: true });
 });
 
 test("after reset the cards' HTML is out of the way and the pack can be torn again", async ({ page }) => {
