@@ -39,6 +39,7 @@ test("the customization demo takes every slider to both ends and runs every exam
   const count = await sliders.count();
   expect(count).toBeGreaterThan(40);
   for (let i = 0; i < count; i++) {
+    if (await sliders.nth(i).isDisabled()) continue;
     const [min, max] = await sliders.nth(i).evaluate((e: HTMLInputElement) => [e.min, e.max]);
     await sliders.nth(i).fill(max);
     await sliders.nth(i).fill(min);
@@ -59,4 +60,35 @@ test("the customization demo takes every slider to both ends and runs every exam
   expect(live).toBe(true);
   await expect(page.locator("pre").last()).toContainText("<Stage");
   expect(said).toEqual([]);
+});
+
+test("the customization demo greys out what the chosen style does not print, and says why", async ({ page }) => {
+  await page.goto("/customize.html");
+  await page.waitForSelector("canvas");
+  await page.evaluate(() => document.querySelectorAll("details").forEach((d) => (d.open = true)));
+  const title = page.locator('[id="words.title"]');
+  const note = page.locator('[id="words.note"]');
+  const ground = page.locator('[id="colors.0"]');
+
+  await expect(title).toBeEnabled();
+  await expect(ground).toBeEnabled();
+  await expect(note).toBeDisabled();
+  await expect(page.locator('[id="words.note-why"]')).toContainText("Ticket");
+
+  await page.getByRole("button", { name: "Ticket", exact: true }).click();
+  await expect(note).toBeEnabled();
+  await expect(title).toBeEnabled();
+  await expect(page.locator('[id="layout.title.x"]')).toBeDisabled();
+
+  await page.getByRole("button", { name: "WTFSIW noir", exact: true }).click();
+  await expect(title).toBeDisabled();
+  await expect(ground).toBeDisabled();
+  await expect(page.locator('[id="words.title-why"]')).toContainText("printed by one function");
+  await expect(page.locator('[id="tear.ragged"]')).toBeEnabled();
+
+  await page.getByRole("button", { name: "Flagship", exact: true }).click();
+  await page.getByRole("button", { name: "None of it", exact: true }).click();
+  await expect(title).toBeDisabled();
+  await expect(page.locator('[id="words.title-why"]')).toContainText("turned off under Layout");
+  await expect(ground).toBeEnabled();
 });

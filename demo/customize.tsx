@@ -1,6 +1,6 @@
 import { StrictMode, createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
-import { DEFAULT_COLORS, DEFAULT_FOIL, DEFAULT_INK, DEFAULT_LAYOUT, Stage, StageCard, VERSION, arcade, chrome, classic, deal, defineTheme, fan, flagship, flip, paper, pile, playful, present, reveal, rise, stack, ticket, ticketLime, ticketViolet } from "@asamgx/foilpack";
+import { DEFAULT_COLORS, DEFAULT_FOIL, DEFAULT_INK, DEFAULT_LAYOUT, Stage, StageCard, VERSION, arcade, chrome, classic, deal, defineTheme, fan, finishOf, flagship, flip, paper, pile, playful, present, reveal, rise, stack, ticket, ticketLime, ticketViolet } from "@asamgx/foilpack";
 import type { CardContent, CardPose, MoveOptions, PackDesign, StageCardHandle, StageCardOptions, StageHandle, StageOptions, Theme } from "@asamgx/foilpack";
 // @ts-ignore: plain JavaScript handed over by another project
 import { LOOKS as FILM_LOOKS, draw as filmDraw } from "../reference/wtfsiw-film/art.js";
@@ -18,6 +18,7 @@ import facesSource from "./examples/faces.ts?raw";
 import { carousel } from "./examples/moves";
 import movesSource from "./examples/moves.ts?raw";
 import { CARDS, MARK, PICTURES, sceneMask } from "./sample";
+import { picture, printed, resolved, samePrint } from "./probe";
 import "./customize.css";
 
 type Card = Pick<StageCardOptions, "content" | "art" | "artMask">;
@@ -41,7 +42,7 @@ const film = (look: string): Partial<PackDesign> => ({
   calm: [[0.14, 0.2, 0.85], [0.67, 0.8, 0.6]],
   draw: (ctx, info) => filmDraw(ctx, info, { look, name: "Sam", note: "Rainy Sunday, no excuses.", count: 5 }),
 });
-const WTFSIW = "WTFSIW's own pack printing, on the film finish. Cards are the built-in ticket style. Words and layout are part of its printing, so those controls do nothing here.";
+const WTFSIW = "WTFSIW's own pack printing, on the film finish. Cards are the built-in ticket style. Words, colours and layout are part of its printing, so those controls are greyed out here.";
 const BUILT_IN: Look[] = [
   { label: "Default", cards: flagship, from: "No theme: the pack's own built-in design. Cards use Flagship." },
   { label: "Flagship", theme: flagship, cards: flagship, from: "Built in" },
@@ -107,52 +108,90 @@ function group<T>(set: Changes, prefix: string): T | undefined {
   return Object.keys(out).length ? (out as T) : undefined;
 }
 
+const WHY = {
+  own: "The pack is printed by one function here, and it does not use this.",
+  fixed: "This style sets its own.",
+  noLayout: "The built-in pieces are turned off under Layout.",
+  removed: "This piece is removed under Layout.",
+  note: "Only styles with a place for a note print one, such as Ticket.",
+  noLogo: "There is no logo.",
+  noPicture: "Needs a picture first.",
+  unseen: "Nothing in this design shows it.",
+  numbers: "The numbers below have taken over.",
+  glowOff: "The light is switched off below.",
+  shadowOff: "Shadows are switched off below.",
+  onePage: "This style has one look for every page.",
+  still: "Reduced motion keeps the pack still.",
+  idleOff: "Idle motion is off.",
+  orbit: "In orbit a drag turns the pack and a tap opens it.",
+  fixedPack: "The visitor cannot tear this pack.",
+  faces: "The example gives finished faces, so no frame prints this.",
+};
+const REASONS = Object.values(WHY);
+const ONCE = REASONS.map((_, i) => `[data-why="${i}"] + [data-why="${i}"] .why`).join(",") + "{display:none}";
+const Why = createContext<(k: string) => string | undefined>(() => undefined);
+
+function useWhy(k: string) {
+  const why = useContext(Why)(k);
+  const row = why ? { "data-why": REASONS.indexOf(why) } : {};
+  const told = why ? <small className="why" id={`${k}-why`}>{why}</small> : null;
+  return { off: !!why, row, told, describedBy: why ? `${k}-why` : undefined };
+}
+
 function Num({ k, label, min, max, step, def }: { k: string; label: string; min: number; max: number; step?: number; def: number }) {
   const { set, put } = useContext(Settings);
+  const { off, row, told, describedBy } = useWhy(k);
   const on = k in set;
   const v = on ? (set[k] as number) : def;
   const st = step ?? (max - min) / 200;
   return (
-    <div className={on ? "num set" : "num"}>
+    <div className={`num${on ? " set" : ""}${off ? " off" : ""}`} {...row}>
       <label htmlFor={k}>{label}</label>
-      <input id={k} type="range" min={min} max={max} step={st} value={v} onChange={(e) => put(k, Number(e.target.value))} />
+      <input id={k} type="range" min={min} max={max} step={st} value={v} disabled={off} aria-describedby={describedBy} onChange={(e) => put(k, Number(e.target.value))} />
       <output>{st >= 1 ? v : v.toFixed(2)}</output>
       {on ? <button type="button" className="undo" aria-label={`Reset ${label}`} onClick={() => put(k, undefined)}>×</button> : <span />}
+      {told}
     </div>
   );
 }
 function Text({ k, label, def }: { k: string; label: string; def: string }) {
   const { set, put } = useContext(Settings);
+  const { off, row, told, describedBy } = useWhy(k);
   const on = k in set;
   return (
-    <div className={on ? "row set" : "row"}>
+    <div className={`row${on ? " set" : ""}${off ? " off" : ""}`} {...row}>
       <label htmlFor={k}>{label}</label>
-      <input id={k} type="text" value={on ? String(set[k]) : def} onChange={(e) => put(k, e.target.value)} />
+      <input id={k} type="text" value={on ? String(set[k]) : def} disabled={off} aria-describedby={describedBy} onChange={(e) => put(k, e.target.value)} />
       {on ? <button type="button" className="undo" aria-label={`Reset ${label}`} onClick={() => put(k, undefined)}>×</button> : <span />}
+      {told}
     </div>
   );
 }
 function Colour({ k, label, def }: { k: string; label: string; def: string }) {
   const { set, put } = useContext(Settings);
+  const { off, row, told, describedBy } = useWhy(k);
   const on = k in set;
   return (
-    <div className={on ? "row set" : "row"}>
+    <div className={`row${on ? " set" : ""}${off ? " off" : ""}`} {...row}>
       <label htmlFor={k}>{label}</label>
-      <input id={k} type="color" value={on ? String(set[k]) : def} onChange={(e) => put(k, e.target.value)} />
+      <input id={k} type="color" value={on ? String(set[k]) : def} disabled={off} aria-describedby={describedBy} onChange={(e) => put(k, e.target.value)} />
       {on ? <button type="button" className="undo" aria-label={`Reset ${label}`} onClick={() => put(k, undefined)}>×</button> : <span />}
+      {told}
     </div>
   );
 }
 function Pick({ k, label, options, note }: { k: string; label: string; options: readonly string[]; note?: ReactNode }) {
   const { set, put } = useContext(Settings);
+  const { off, row, told, describedBy } = useWhy(k);
   const now = k in set ? String(set[k]) : options[0];
   return (
-    <fieldset>
+    <fieldset className={off ? "off" : undefined} disabled={off} aria-describedby={describedBy} {...row}>
       <legend>{label}</legend>
       {options.map((o, i) => (
         <button key={o} type="button" aria-pressed={o === now} onClick={() => put(k, i === 0 ? undefined : o)}>{o}</button>
       ))}
-      {note ? <p className="note" style={{ flexBasis: "100%" }}>{note}</p> : null}
+      {told}
+      {note && !off ? <p className="note" style={{ flexBasis: "100%" }}>{note}</p> : null}
     </fieldset>
   );
 }
@@ -223,17 +262,64 @@ const SLOTS = Object.keys(DEFAULT_LAYOUT) as (keyof typeof DEFAULT_LAYOUT)[];
 const RARITIES = ["common", "uncommon", "rare", "epic", "legendary"];
 const TITLES = ["First Light", "Night Shift", "Summit", "Low Tide", "Encore", "Long Road", "Home", "Detour", "Overtime", "Reset", "Second Wind", "Afterglow"];
 const SWATCHES = ["Ground", "Ground 2", "Accent", "Accent 2"];
+const WORDS = ["title", "kicker", "edition", "smallPrint", "note", "lot"];
+const LOGOS = ["Sample mark", "None"];
+const LOGO_MODES = ["stroke", "fill"];
+const STAMPS = ["Style's own", "mark", "title", "both", "none"];
+const PATTERNS = ["Style's own", "plain", "band", "split", "stripe"];
+const ARTS = ["None", "Sample picture"];
+const MASKS = ["None", "Sample foil"];
+const LAYOUTS = ["As set below", "None of it"];
+const ALIGNS = ["Style's own", "left", "center", "right"];
+
+type Value = string | number | boolean | undefined;
+function probes(s: Changes, slot: (typeof SLOTS)[number]): [string, Value[]][] {
+  const other = <T extends Value>(k: string, a: T, b: T): [string, Value[]] => [k, [s[k] === a ? b : a]];
+  const choice = (k: string, options: readonly string[]): [string, Value[]] => [k, options.map((o, i) => (i === 0 ? undefined : o)).filter((v) => v !== s[k])];
+  const at = (k: "x" | "y" | "size") => (s[`layout.${slot}.${k}`] as number | undefined) ?? DEFAULT_LAYOUT[slot][k];
+  const shift = (v: number) => (v < 0.5 ? v + 0.3 : v - 0.3);
+  return [
+    ...WORDS.map((w) => other(`words.${w}`, "Qq", "Zz")),
+    other("fontFamily", "Georgia, serif", "Courier New, monospace"),
+    other("monoFamily", "Georgia, serif", "Courier New, monospace"),
+    ...[0, 1, 2, 3].map((i) => other(`colors.${i}`, "#ff00ff", "#00ff00")),
+    other("ink", "#ff00ff", "#00ff00"),
+    other("foil", "#ff00ff", "#00ff00"),
+    choice("logo", LOGOS),
+    choice("logo.mode", LOGO_MODES),
+    other("logo.strokeWidth", 14, 2),
+    choice("stamp", STAMPS),
+    choice("pattern", PATTERNS),
+    choice("art", ARTS),
+    choice("artMask", MASKS),
+    choice("layout", LAYOUTS),
+    [`layout.${slot}.off`, [s[`layout.${slot}.off`] ? undefined : true]],
+    [`layout.${slot}.x`, [shift(at("x"))]],
+    [`layout.${slot}.y`, [shift(at("y"))]],
+    [`layout.${slot}.size`, [at("size") > 0.03 ? at("size") * 0.5 : at("size") * 2]],
+    choice(`layout.${slot}.align`, ALIGNS),
+  ];
+}
+const PRINTED = /^(words\.|logo|stamp$|fontFamily$|monoFamily$|colors\.|ink$|foil$|glow|pattern$|finish|art$|artMask$|layout|aspect$|seed$|control$)/;
+function whenIdle(step: (left: () => number) => void) {
+  const budget = () => {
+    const from = performance.now();
+    return () => 6 - (performance.now() - from);
+  };
+  if ("requestIdleCallback" in window) requestIdleCallback((d) => step(d.didTimeout ? budget() : () => d.timeRemaining()), { timeout: 100 });
+  else setTimeout(() => step(budget()), 30);
+}
+const changedBy = (s: Changes, k: string, v: Value): Changes => {
+  const next = { ...s };
+  if (v === undefined) delete next[k];
+  else next[k] = v;
+  return next;
+};
 
 function App() {
   const stage = useRef<StageHandle>(null);
   const [set, setSet] = useState<Changes>({});
-  const put = (k: string, v: string | number | boolean | undefined) =>
-    setSet((old) => {
-      const next = { ...old };
-      if (v === undefined) delete next[k];
-      else next[k] = v;
-      return next;
-    });
+  const put = (k: string, v: Value) => setSet((old) => changedBy(old, k, v));
   const has = (k: string) => k in set;
   const str = (k: string) => (k in set ? String(set[k]) : undefined);
   const num = (k: string) => (k in set ? (set[k] as number) : undefined);
@@ -249,6 +335,7 @@ function App() {
   const [upload, setUpload] = useState<{ pack?: string; card?: string }>({});
   const [copied, setCopied] = useState(false);
   const [held, setHeld] = useState(false);
+  const [loadedPictures, setLoadedPictures] = useState(0);
   const opened = useRef(false);
 
   useEffect(() => {
@@ -262,19 +349,23 @@ function App() {
   const n = L.deck ? L.deck.length : (num("count") ?? 5);
   const cards = () => stage.current?.cards ?? [];
 
+  const pageLight = useMemo(() => {
+    if (!L.page) return page === "Light page";
+    const [r, g, b] = [1, 3, 5].map((i) => parseInt(L.page!.slice(i, i + 2), 16));
+    return r * 0.3 + g * 0.6 + b * 0.1 > 140;
+  }, [page, L]);
   useEffect(() => {
     const root = document.documentElement;
-    let light = page === "Light page";
-    if (L.page) {
-      const [r, g, b] = [1, 3, 5].map((i) => parseInt(L.page!.slice(i, i + 2), 16));
-      light = r * 0.3 + g * 0.6 + b * 0.1 > 140;
-      root.style.setProperty("--bg", L.page);
-    } else root.style.removeProperty("--bg");
-    root.dataset.theme = light ? "light" : "dark";
-  }, [page, L]);
+    if (L.page) root.style.setProperty("--bg", L.page);
+    else root.style.removeProperty("--bg");
+    root.dataset.theme = pageLight ? "light" : "dark";
+  }, [pageLight, L]);
 
   const baseColours = L.theme?.colors ?? DEFAULT_COLORS;
-  const design = useMemo<PackDesign>(() => {
+  const designFrom = (set: Changes): PackDesign => {
+    const has = (k: string) => k in set;
+    const str = (k: string) => (k in set ? String(set[k]) : undefined);
+    const num = (k: string) => (k in set ? (set[k] as number) : undefined);
     const words: PackDesign = {
       title: str("words.title") ?? "Unwrapped",
       kicker: str("words.kicker") ?? "Series 01",
@@ -314,8 +405,9 @@ function App() {
     if (example === "Own ground") d.pattern = dotGround;
     if (example === "Own printing") d.draw = posterPrinting;
     return d;
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [set, L, n, upload.pack, example, fonts]);
+  };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const design = useMemo(() => designFrom(set), [set, L, n, upload.pack, example, fonts]);
 
   const stageProps: Partial<StageOptions> = {
     theme: L.theme,
@@ -385,6 +477,71 @@ function App() {
   }, [n, L, set, upload.card]);
 
   const tall = num("cardAspect") ?? 1.4;
+
+  const lit = str("scheme") === "light" || (str("scheme") !== "dark" && pageLight);
+  const [ignored, setIgnored] = useState<ReadonlySet<string>>(new Set());
+  const printedFrom = JSON.stringify(Object.entries(set).filter(([k]) => PRINTED.test(k)));
+  useEffect(() => {
+    const on = { theme: L.theme, aspect: num("aspect") ?? L.stage?.aspect ?? 1.62, seed: num("seed") ?? 1, back: str("control") === "orbit" };
+    const loaded = () => setLoadedPictures((c) => c + 1);
+    const shot = (s: Changes, light = lit) => {
+      const d = designFrom(s);
+      return printed(d, { ...on, light, pictures: { art: picture(d.art, loaded), artMask: picture(d.artMask, loaded) } });
+    };
+    const jobs = probes(set, slot);
+    const out = new Set<string>();
+    let base: Uint8ClampedArray[] | undefined;
+    let next = 0;
+    let stopped = false;
+    const step = (left: () => number) => {
+      if (stopped) return;
+      base ??= shot(set);
+      do {
+        const [k, tries] = jobs[next++];
+        if (tries.every((v) => samePrint(base!, shot(changedBy(set, k, v))))) out.add(k);
+      } while (next < jobs.length && left() > 3);
+      if (next < jobs.length) return whenIdle(step);
+      const d = designFrom(set);
+      const finish = (light: boolean) => JSON.stringify(finishOf(resolved(d, L.theme, light).finish));
+      if (!cardTheme.light && finish(true) === finish(false) && samePrint(shot(set, true), shot(set, false))) out.add("scheme");
+      setIgnored(out);
+    };
+    whenIdle(step);
+    return () => {
+      stopped = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [printedFrom, L, n, upload.pack, example, fonts, slot, lit, cardTheme, loadedPictures]);
+
+  const why = (k: string): string | undefined => {
+    if (ignored.has(k)) {
+      const d = resolved(design, L.theme, lit);
+      const word = k.startsWith("words.") ? k.slice(6) : k.startsWith("layout.") ? k.split(".")[1] : "";
+      if (k === "scheme") return WHY.onePage;
+      if (d.draw) return WHY.own;
+      if (L.design && !k.startsWith("layout") && (word || k.split(".")[0]) in L.design) return WHY.fixed;
+      if (k.startsWith("logo.") && !d.logo) return WHY.noLogo;
+      if (k === "artMask" && !d.art) return WHY.noPicture;
+      if (d.layout === false && k !== "layout") return WHY.noLayout;
+      if (word && typeof d.layout === "object" && d.layout[word as (typeof SLOTS)[number]] === false && !k.endsWith(".off")) return WHY.removed;
+      if (k === "words.note") return WHY.note;
+      return WHY.unseen;
+    }
+    const still = str("reducedMotion") === "Reduced" || (!has("reducedMotion") && matchMedia("(prefers-reduced-motion: reduce)").matches);
+    const idleOff = str("idle") === "Off";
+    const fixedPack = str("interactive") === "Off";
+    const orbit = str("control") === "orbit";
+    if (k === "finishName" && group(set, "finish")) return WHY.numbers;
+    if (k === "card.finishName" && group(set, "cardFinish")) return WHY.numbers;
+    if (k === "glow.color" && str("glow") === "Off") return WHY.glowOff;
+    if (k === "card.shadow" && str("card.shadowOff") === "Off") return WHY.shadowOff;
+    if (still && ["motion.tilt", "motion.sway", "motion.float", "motion.spring", "idle", "hint", "openThreshold"].includes(k)) return WHY.still;
+    if (idleOff && ["motion.sway", "motion.float", "hint"].includes(k)) return WHY.idleOff;
+    if (fixedPack && ["hint", "openThreshold"].includes(k)) return WHY.fixedPack;
+    if (orbit && ["motion.tilt", "openThreshold"].includes(k)) return WHY.orbit;
+    if (example === "Own card faces" && ["card.title", "card.kicker", "card.text", "card.art", "card.artMask"].includes(k)) return WHY.faces;
+    return undefined;
+  };
   const move: MoveOptions = { stiffness: num("move.stiffness"), damping: num("move.damping") };
   const layOut = async (how: "fan" | "wide" | "pile" | "grid" | "own") => {
     setShown(-1);
@@ -454,6 +611,8 @@ function App() {
   return (
     <Settings.Provider value={{ set, put }}>
       <Show.Provider value={show}>
+      <Why.Provider value={why}>
+      <style>{ONCE}</style>
       <div className="top">
         <Stage
           ref={stage}
@@ -533,7 +692,7 @@ function App() {
           <Text k="words.smallPrint" label="smallPrint" def={`${n} stories inside`} />
           <Text k="words.note" label="note" def="Tear here. One year in cards." />
           <Text k="words.lot" label="lot" def="Lot 0001" />
-          <p className="note">An empty lot removes it. The note is used by styles with room for it, such as Ticket.</p>
+          <p className="note">An empty lot removes it.</p>
           <Text k="fontFamily" label="fontFamily" def="Helvetica Neue, Arial, sans-serif" />
           <Text k="monoFamily" label="monoFamily" def="ui-monospace, Menlo, monospace" />
           <Text k="label" label="label (for screen readers)" def="Open the pack" />
@@ -551,37 +710,33 @@ function App() {
         </Section>
 
         <Section title="Mark, ground and picture" hint="logo, stamp, pattern, art" scene="sealed">
-          <Pick k="logo" label="logo" options={["Sample mark", "None"]} />
-          <Pick k="logo.mode" label="logo.mode" options={["stroke", "fill"]} />
+          <Pick k="logo" label="logo" options={LOGOS} />
+          <Pick k="logo.mode" label="logo.mode" options={LOGO_MODES} />
           <Num k="logo.strokeWidth" label="logo.strokeWidth" min={2} max={14} step={1} def={6} />
-          <Pick k="stamp" label="stamp: what is pressed in metal" options={["Style's own", "mark", "title", "both", "none"]} />
-          <Pick k="pattern" label="pattern" options={["Style's own", "plain", "band", "split", "stripe"]} />
-          <Pick k="art" label="art: a picture across the pack" options={upload.pack ? ["None", "Sample picture", "Your picture"] : ["None", "Sample picture"]} />
-          <label className="file" style={{ justifySelf: "start" }}>
+          <Pick k="stamp" label="stamp: what is pressed in metal" options={STAMPS} />
+          <Pick k="pattern" label="pattern" options={PATTERNS} />
+          <Pick k="art" label="art: a picture across the pack" options={upload.pack ? [...ARTS, "Your picture"] : ARTS} />
+          <label className={why("art") ? "file off" : "file"} style={{ justifySelf: "start" }}>
             Choose a picture from this device
-            <input type="file" accept="image/*" onChange={pickFile("pack")} />
+            <input type="file" accept="image/*" disabled={!!why("art")} onChange={pickFile("pack")} />
           </label>
-          <Pick k="artMask" label="artMask: foil on the picture" options={["None", "Sample foil"]} note="A mask says what the picture is made of: red is bare metal, green rainbow foil, blue raised." />
+          <Pick k="artMask" label="artMask: foil on the picture" options={MASKS} note="A mask says what the picture is made of: red is bare metal, green rainbow foil, blue raised." />
         </Section>
 
         <Section title="Layout" hint="design.layout" scene="sealed">
-          <Pick k="layout" label="The built-in pieces" options={["As set below", "None of it"]} />
+          <Pick k="layout" label="The built-in pieces" options={LAYOUTS} />
           <fieldset>
             <legend>Piece</legend>
             {SLOTS.map((s) => (
               <button key={s} type="button" aria-pressed={s === slot} onClick={() => setSlot(s)}>{s}</button>
             ))}
           </fieldset>
-          <fieldset>
-            <legend>{slot}</legend>
-            <button type="button" aria-pressed={!set[`layout.${slot}.off`]} onClick={() => put(`layout.${slot}.off`, undefined)}>Shown</button>
-            <button type="button" aria-pressed={!!set[`layout.${slot}.off`]} onClick={() => put(`layout.${slot}.off`, true)}>Removed</button>
-          </fieldset>
+          <Pick key={slot + "o"} k={`layout.${slot}.off`} label={slot} options={["Shown", "Removed"]} />
           <Num key={slot + "x"} k={`layout.${slot}.x`} label="x" min={0} max={1} def={slotDefault.x} />
           <Num key={slot + "y"} k={`layout.${slot}.y`} label="y" min={0} max={1} def={slotDefault.y} />
           <Num key={slot + "s"} k={`layout.${slot}.size`} label="size" min={0.01} max={slot === "mark" || slot === "rule" ? 1 : 0.3} def={slotDefault.size} />
-          <Pick key={slot + "a"} k={`layout.${slot}.align`} label="align" options={[`Style's own`, "left", "center", "right"]} />
-          <p className="note">Positions are shares of the pack's width and height. Styles that print the whole pack themselves ignore the layout.</p>
+          <Pick key={slot + "a"} k={`layout.${slot}.align`} label="align" options={ALIGNS} />
+          <p className="note">Positions are shares of the pack's width and height.</p>
         </Section>
 
         <Section title="Finish" hint="design.finish" scene="sealed">
@@ -728,6 +883,7 @@ function App() {
         </p>
         <p className="note">foilpack {VERSION} · screen {window.innerWidth}×{window.innerHeight} at {window.devicePixelRatio}x</p>
       </div>
+      </Why.Provider>
       </Show.Provider>
     </Settings.Provider>
   );
