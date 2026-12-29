@@ -11,6 +11,7 @@ Nothing has been published to npm yet. Versions so far are local builds.
 - Holo no longer hides what is printed under it. The rainbow is now light added on top of the print: it shows where the lamp catches the surface, dark ink blocks it, and foil shows all of it. Before, it replaced the print, so a picture under `finish: "holo"` turned into stripes and patches. Measured on a card seen straight on: a white part of a picture came out at 138 of 255 before and comes out at 225 now, against 227 with no holo.
 - `finish: "holo"` on a card now means print with rainbow over it (`metal` 0.15). On a pack it is still a sheet of rainbow foil (`metal` 0.9), and looks as it did.
 - `holo` given as a number no longer raises `metal` with it; it shows by itself now. This undoes a change from 0.7.5.
+- The ribs on a pack's sealed ends fade into a smooth band when they would be less than about nine pixels apart, and return when there is room. On an ordinary-density screen they used to break up into irregular dashes that read as noise. Measured as the average difference between neighbouring pixels along the sealed end of a 100-pixel-wide pack: 2.3 before, 0.06 now. A large pack keeps its ribs. This applies to the film finish too.
 
 If you set `holo` on cards and liked the old look, raise `metal` alongside it.
 
