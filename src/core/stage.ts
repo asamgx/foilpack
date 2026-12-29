@@ -103,7 +103,7 @@ interface Item {
   ownOverlay: boolean;
   front: Face | null;
   backKey: string;
-  state: "none" | "loading" | "ready";
+  state: "none" | "loading" | "ready" | "failed";
   loaded: Promise<void> | null;
   /** Resolves the move that is under way. */
   settle: ((arrived: boolean) => void) | null;
@@ -198,7 +198,8 @@ export function createStage(els: StageElements, initial: StageOptions = {}): Sta
           it.state = "ready";
           wake();
         } catch (err) {
-          it.state = "none";
+          // Remembered as failed, so the next frame does not try again. `load()` and `update()` do.
+          it.state = "failed";
           it.loaded = null;
           if (typeof console !== "undefined") console.warn("foilpack: card art failed to load", err);
         } finally {
@@ -503,7 +504,10 @@ export function createStage(els: StageElements, initial: StageOptions = {}): Sta
         forget(it);
         wake();
       },
-      load: () => ensure(it),
+      load() {
+        if (it.state === "failed") it.state = "none";
+        return ensure(it);
+      },
       unload() {
         forget(it);
         wake();

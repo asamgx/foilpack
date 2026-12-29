@@ -255,16 +255,18 @@ void main(){
   } else if (inside) {
     col = env(reflect(-V, N), .2)*vec3(.82,.84,.88);
   } else {
-    vec3 alb = pow(texture(u_art, auv).rgb, vec3(2.2));
     vec3 m = texture(u_mask, auv).rgb;
     float holo = clamp(u_holo*(1.-.5*m.r)+m.g, 0., 1.);
     float metal = clamp(u_metal+m.r+m.g*.8, 0., 1.);
-    col = foilShade(alb, m.r, metal, holo, uv.y*.7+uv.x*.25+bk.b*.5, u_coat, u_rough, N, V);
+    col = foilShade(texture(u_art, auv).rgb, m.r, metal, holo, uv.y*.7+uv.x*.25+bk.b*.5, u_coat, u_rough, N, V);
     // Light spilling over the lip of the open pack.
-    col += vec3(1.,.92,.7)*torn*exp(min(s, 0.)/.07)*.9*u_glow*(1.-u_pass);
+    vec3 lip = vec3(1.,.92,.7)*torn*exp(min(s, 0.)/.07)*.55*u_glow*(1.-u_pass);
+    col = 1.-(1.-col)*(1.-min(lip, 1.));
+    film = true;
   }
   // Torn edge: a thin bright line of bare foil.
   float edge = (1.-smoothstep(.0015, .0055, abs(s)))*torn;
+  // By here the flag means: this colour is already for the screen.
   vec3 outc = film ? col : toScreen(col);
   o = vec4(mix(outc, vec3(1.), edge*.85)*a, a);
 }`;

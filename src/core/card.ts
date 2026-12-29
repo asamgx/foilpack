@@ -204,13 +204,14 @@ void main(){
     vec4 bk = texture(u_bake, uv);
     vec2 g = (bk.rg*2.-1.)*${SLOPE};
     N = normalize(N*flip-g.x*flip*v_t/dot(v_t,v_t)-g.y*v_b/dot(v_b,v_b));
-    vec3 alb = pow(texture(u_art, uv).rgb, vec3(2.2));
     vec3 m = texture(u_mask, uv).rgb;
     float holo = clamp(u_holo*(1.-.5*m.r)+m.g, 0., 1.)*bk.a;
     float metal = clamp(u_metal+m.r+m.g*.8, 0., 1.);
-    col = foilShade(alb, m.r, metal, holo, bk.b+uv.y*.7+uv.x*.25, u_coat, u_rough, N, V);
+    col = foilShade(texture(u_art, uv).rgb, m.r, metal, holo, bk.b+uv.y*.7+uv.x*.25, u_coat, u_rough, N, V);
     // The cut edge of the card catches a little light.
-    col += env(reflect(-V, N), .3)*smoothstep(-.01, 0., sd)*.1;
+    vec3 rim = toScreen(env(reflect(-V, N), .3)*smoothstep(-.01, 0., sd)*.1);
+    o = vec4((1.-(1.-col)*(1.-rim))*a, a);
+    return;
   }
   o = vec4(toScreen(col)*a, a);
 }`;
@@ -424,11 +425,41 @@ async function rasterise(src: ArtSource | undefined, w: number, h: number, layer
     el.crossOrigin = "anonymous";
     el.decoding = "async";
     el.src = src.trimStart().startsWith("<") ? `data:image/svg+xml;charset=utf-8,${encodeURIComponent(src)}` : src;
-    await el.decode();
+    try {
+      await el.decode();
+    } catch (err) {
+      // Left as the plain fill above: a dark face, or a mask with nothing special on it.
+      failed(src, err);
+      if (layer === "color") {
+        ctx.fillStyle = "#15141c";
+        ctx.fillRect(0, 0, w, h);
+      }
+      return cv;
+    }
     img = el;
   } else img = src;
   ctx.drawImage(img as CanvasImageSource, 0, 0, w, h);
   return cv;
+}
+
+// A picture that would not load is reported once and then left out, never fetched again
+// behind the caller's back. `load()` or `update()` on the card tries again.
+const warned = new Set<string>();
+function failed(src: ArtSource, err: unknown) {
+  const key = typeof src === "string" ? src.slice(0, 200) : "art";
+  if (warned.has(key)) return;
+  warned.add(key);
+  if (typeof console !== "undefined") console.warn(`foilpack: could not load ${key}; drawing the card without it`, err);
+}
+
+/** Like `load`, but a picture that cannot be loaded gives null instead of an error. */
+async function tryLoad(src: ArtSource, w: number, h: number, layer: "color" | "mask"): Promise<CanvasImageSource | null> {
+  try {
+    return await load(src, w, h, layer);
+  } catch (err) {
+    failed(src, err);
+    return null;
+  }
 }
 
 /** Loads an art source without stretching it, so a frame can crop it to its window. */
@@ -531,7 +562,7 @@ export async function paintCardFaces(opts: CardOptions, css: (v: string) => stri
   const out: PaintedFaces = {};
   if (want.front) {
     if (framed) {
-      const [art, artMask] = await Promise.all([opts.art ? load(opts.art, w, h, "color") : null, opts.artMask ? load(opts.artMask, w, h, "mask") : null]);
+      const [art, artMask] = await Promise.all([opts.art ? tryLoad(opts.art, w, h, "color") : null, opts.artMask ? tryLoad(opts.artMask, w, h, "mask") : null]);
       out.front = [paint(s!.frame, "color", art), paint(s!.frame, "mask", artMask)];
     } else out.front = await Promise.all([rasterise(opts.front?.color, w, h, "color"), rasterise(opts.front?.mask, w, h, "mask")]);
   }

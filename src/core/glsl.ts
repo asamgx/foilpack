@@ -34,28 +34,36 @@ vec3 env(vec3 r, float rough){
   return c*(1.-.55*smoothstep(-.15, -.75, el));
 }
 
-// One surface: ink over foil under lacquer.
-// alb: printed colour. bare: 1 where the metal has no ink on it. metal: how much the
+// Brightness is compressed for the screen without changing the colour: every channel is
+// scaled by the same amount, so a yellow stays that yellow however bright it gets.
+float curve(float x){ x *= .92; return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14), 0., 1.); }
+vec3 toScreen(vec3 c){
+  float m = max(max(c.r, c.g), max(c.b, 1e-4));
+  return pow(c*(curve(m)/m), vec3(1./2.2));
+}
+
+// One surface: ink over foil under lacquer. Takes the printed colour as it is in the
+// artwork and returns the colour for the screen.
+// srgb: printed colour. bare: 1 where the metal has no ink on it. metal: how much the
 // foil shows through the ink. holo and phase: strength and offset of the rainbow.
-vec3 foilShade(vec3 alb, float bare, float metal, float holo, float phase, float coat, float rough, vec3 N, vec3 V){
+vec3 foilShade(vec3 srgb, float bare, float metal, float holo, float phase, float coat, float rough, vec3 N, vec3 V){
+  vec3 alb = pow(srgb, vec3(2.2));
   vec3 R = reflect(-V, N);
   float fres = pow(1.-max(dot(N,V), 0.), 5.);
   vec3 E = env(R, mix(rough, .05, bare));
   float diff = .5+.5*dot(N, normalize(vec3(.35,.6,.7)));
-  vec3 print = alb*(.34+.92*diff);
+  // Print is shown as printed: the ink's own colour where it faces the light, only darker
+  // where a crease turns away. No tone curve touches it, so brand colours stay exact.
+  vec3 print = srgb*clamp(.55+.53*diff, 0., 1.04);
   vec3 foil = E*alb*mix(.85, 1.25, bare);
   vec3 rainbow = spectrum(dot(R.xy, vec2(.7,.45))+phase);
-  // Squared so the colours stay deep, and tied to the room so the foil flashes as it turns.
   vec3 Eh = E/(1.+.6*E);
   foil = mix(foil, E*alb*.75+Eh*rainbow*rainbow*.3, holo*.85);
-  return mix(print, foil, metal)+E*coat*(.03+.5*fres)*(1.-bare);
-}
-
-// Filmic curve, then to screen colours.
-vec3 toScreen(vec3 col){
-  col *= .92;
-  col = clamp((col*(2.51*col+.03))/(col*(2.43*col+.59)+.14), 0., 1.);
-  return pow(col, vec3(1./2.2));
+  vec3 col = mix(print, toScreen(foil), metal);
+  // Lacquer over the print reflects a softer room than bare metal does, so its
+  // highlights have soft edges, like light on film.
+  vec3 gloss = toScreen(env(R, min(rough+.3, 1.))*coat*(.03+.5*fres)*(1.-bare));
+  return 1.-(1.-col)*(1.-gloss);
 }
 `;
 
