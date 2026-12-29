@@ -38,6 +38,10 @@ export interface PackArtInfo {
   colors: [string, string, string, string];
   ink: string;
   foil: string;
+  /** The rest of the design as given: title, kicker, edition, smallPrint, note, logo, fonts. */
+  design: PackDesign;
+  /** The pack's seed, for anything that should vary from pack to pack. */
+  seed: number;
   /**
    * "color" is the printed artwork. "mask" says what the surface is made of, on black:
    * red for bare mirror metal, green for rainbow holo, blue for raised (embossed) areas.
@@ -80,6 +84,8 @@ export interface PackDesign {
   /** Use "\n" for a second line. */
   title?: string;
   smallPrint?: string;
+  /** A second, longer line of small print. Used by designs that have room for it, such as the ticket style. */
+  note?: string;
   /** A built-in ground, or a function that draws your own (called once per layer). */
   pattern?: PackPattern | ((ctx: CanvasRenderingContext2D, info: PackArtInfo) => void);
   finish?: PackFinish;

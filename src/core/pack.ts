@@ -235,7 +235,7 @@ export function createPack(els: PackElements, initial: PackOptions = {}): PackHa
       ink: resolve(d.ink ?? DEFAULT_INK, DEFAULT_INK),
       foil: resolve(d.foil ?? DEFAULT_FOIL, DEFAULT_FOIL),
     };
-    const key = JSON.stringify([colors, resolved.ink, resolved.foil, d.logo, d.title, d.smallPrint, d.kicker, d.edition, d.pattern, d.fontFamily, aspect(), seed(), orbit(), d.finish === "film", d.calm, d.textLayer, d.glow, d.layout, d.stamp, d.lot, d.monoFamily, typeof d.art === "string" ? d.art : 0, typeof d.artMask === "string" ? d.artMask : 0]);
+    const key = JSON.stringify([colors, resolved.ink, resolved.foil, d.logo, d.title, d.smallPrint, d.kicker, d.edition, d.pattern, d.fontFamily, aspect(), seed(), orbit(), d.finish === "film", d.calm, d.textLayer, d.glow, d.note, d.layout, d.stamp, d.lot, d.monoFamily, typeof d.art === "string" ? d.art : 0, typeof d.artMask === "string" ? d.artMask : 0]);
     const fns = [d.draw, d.pattern, d.art, d.artMask];
     if (!force && key === artKey && fns.every((f, i) => f === shownFns[i])) return;
     shownFns = fns;
@@ -271,7 +271,7 @@ export function createPack(els: PackElements, initial: PackOptions = {}): PackHa
         const ctx = art.getContext("2d")!;
         ctx.clearRect(0, 0, w, h);
         ctx.save();
-        d.draw(ctx, { width: w, height: h, crimp: h * CRIMP, colors, ink: resolved.ink, foil: resolved.foil, layer: "text" });
+        d.draw(ctx, { width: w, height: h, crimp: h * CRIMP, colors, ink: resolved.ink, foil: resolved.foil, design: resolved, seed: seed(), layer: "text" });
         ctx.restore();
         renderer.setText(art);
       } else renderer.setText(null);

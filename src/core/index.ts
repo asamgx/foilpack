@@ -8,6 +8,7 @@ export { PackRenderer } from "./renderer";
 export type * from "./types";
 export { defineTheme, flagship, classic, RARITIES } from "./theme";
 export { chrome, arcade, paper, playful } from "./themes-more";
+export { ticket, ticketLime, ticketViolet } from "./theme-ticket";
 export type { Theme, CardContent, CardLook, FrameDraw, FrameInfo } from "./theme";
 export { createCard, mountCard, cardStyles, CardLayer } from "./card";
 export type { ArtSource, CardFace, CardFinish, CardOptions, CardHandle, CardElements, HoloPattern, CardTexture } from "./card";

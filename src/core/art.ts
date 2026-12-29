@@ -162,7 +162,7 @@ export function drawPackArt(
   ctx.clearRect(0, 0, w, h);
   ctx.fillStyle = "#000";
   ctx.fillRect(0, 0, w, h);
-  const info: PackArtInfo = { width: w, height: h, crimp, colors: d.colors, ink: d.ink, foil: d.foil, layer };
+  const info: PackArtInfo = { width: w, height: h, crimp, colors: d.colors, ink: d.ink, foil: d.foil, design: d, seed, layer };
 
   // 1. The ground: a function of your own, a picture, or one of the built-in grounds.
   if (d.draw) {
