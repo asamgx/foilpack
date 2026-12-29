@@ -4,6 +4,20 @@ What changed in each version of foilpack, newest first. The format follows [Keep
 
 Nothing has been published to npm yet. Versions so far are local builds.
 
+## 0.7.4 - 2026-12-29
+
+### Added
+
+- The customization demo (`demo/customize.html`, replacing `demo/all.html`): a control for every setting the library exposes, on one page made for a phone, with a frame-rate readout and your current settings written out as code. Five worked examples, shown running with their source, cover what needs code of your own: a ground, whole-pack printing, a card theme, card faces, and a move.
+
+### Changed
+
+- Changing a stage card's thickness, bend, shadow, finish, edge or corner no longer paints the card again; only what is printed on it does. While a card is painted again its old face stays on show, where before it dropped back to the card back.
+
+### Fixed
+
+- React: `<Stage>` did not pass on later changes to `openThreshold`, `dropOnOpen` and `label`, and `<StageCard>` did not pass on changes to `shadow`, `thickness`, `bend` and `lazy`.
+
 ## 0.7.3 - 2026-12-29
 
 ### Fixed
@@ -15,7 +29,6 @@ Nothing has been published to npm yet. Versions so far are local builds.
 
 - `card.room`: how much the stage shows, in the units poses use, and the width of a card. For fitting your own lay-outs.
 - `StageCardHandle`: the type of a card on a stage, under a name that does not clash with the React component `StageCard`.
-- `demo/all.html`: one page, made for a phone, that switches through every style and setting.
 
 ## 0.7.2 - 2026-12-29
 

@@ -8,3 +8,8 @@ declare module "*?url" {
 interface ImportMeta {
   glob(pattern: string): Record<string, () => Promise<unknown>>;
 }
+
+declare module "*?raw" {
+  const source: string;
+  export default source;
+}

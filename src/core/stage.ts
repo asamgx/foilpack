@@ -99,6 +99,8 @@ export interface StageElements extends PackElements {
   overlays: HTMLElement;
 }
 
+/** The options that change what is printed on a card, so it must be painted again. */
+const PRINTED = ["theme", "content", "art", "artMask", "frame", "front", "back", "holoPattern", "texture", "seed"] as const;
 /** How long a face takes to fade in over its stand-in. */
 const FADE_MS = 220;
 const N = 8;
@@ -315,6 +317,17 @@ export function createStage(els: StageElements, initial: StageOptions = {}): Sta
     const idle = (window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number }).requestIdleCallback;
     ahead = idle ? idle(go, { timeout: 1500 }) : window.setTimeout(go, 400);
   }
+  /** Has one card painted again. Its old face stays on show until the new one is ready. */
+  function repaintOne(it: Item) {
+    const at = queue.indexOf(it);
+    if (at >= 0) queue.splice(at, 1);
+    it.done?.();
+    it.done = null;
+    it.loaded = null;
+    it.state = "none";
+    it.stoodIn = false;
+    it.fadeAt = 0;
+  }
   function forget(it: Item) {
     if (it.front && layer) layer.deleteFace(it.front);
     it.front = null;
@@ -406,9 +419,9 @@ export function createStage(els: StageElements, initial: StageOptions = {}): Sta
       let face = it.front;
       let under: Face | null = null;
       let fade = 1;
-      if (it.state !== "ready" || !face) {
-        // On screen and not painted yet: it goes to the front of the queue.
-        if ((it.state === "none" || (it.state === "loading" && !it.urgent)) && !it.opts.lazy) void ensure(it);
+      // On screen and not painted, or due to be painted again: it goes to the front of the queue.
+      if ((it.state === "none" || (it.state === "loading" && !it.urgent)) && !it.opts.lazy) void ensure(it);
+      if (!face) {
         // Until then the shared card back stands in, if one exists by now.
         face = backs.get((it.backKey ||= backKeyOf(it))) ?? null;
         if (!face) continue;
@@ -675,9 +688,17 @@ export function createStage(els: StageElements, initial: StageOptions = {}): Sta
         });
       },
       update(next) {
-        it.opts = { ...it.opts, ...next };
-        it.backKey = "";
-        forget(it);
+        const before = it.opts;
+        it.opts = { ...before, ...next };
+        // Only what is printed on the card needs painting again. Thickness, bend, shadow,
+        // finish and the like are read fresh every frame.
+        const printed = PRINTED.some((k) => (k === "content" ? JSON.stringify(before.content) !== JSON.stringify(it.opts.content) : before[k] !== it.opts[k]));
+        if (printed) {
+          it.backKey = "";
+          // A card that waits to be asked is put away; any other keeps its old face meanwhile.
+          if (it.opts.lazy) forget(it);
+          else repaintOne(it);
+        }
         wake();
       },
       load() {

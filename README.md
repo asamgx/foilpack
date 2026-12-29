@@ -278,6 +278,10 @@ Card demo: http://localhost:5199/card.html
 
 `demo/bench/three.ts` builds the same idle pack the usual way (three.js, physically based material, environment map) so there is something to compare against. `npm run bench:size` reports what each ships; the pages are at `/bench/foilpack.html` and `/bench/three.html` on the demo server, and each exposes `window.throughput(n)`.
 
+## Customization demo
+
+`npm run dev`, then open http://localhost:5199/customize.html. It has a control for every setting in this file, on one page made for a phone, and writes your current settings out as code you can copy. Five examples with their source show the parts that need code of your own: a ground, whole-pack printing, a card theme, card faces, and a move.
+
 ## Tests
 
 ```sh

@@ -53,7 +53,7 @@ export const Stage = forwardRef<StageHandle, StageProps>(function Stage({ childr
     const { onTearStart, onTear, onTearEnd, onOpen, onContext, ...plain } = latest.current;
     stage?.update(plain);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [stage, designKey, options.theme, options.scheme, options.control, options.tearDirection, options.seed, options.open, options.paused, options.interactive, options.hidden, options.reducedMotion, options.idle, options.hint, options.cardWidth, options.cardAspect, options.cardResolution, options.fit, options.aspect, JSON.stringify([options.creases, options.tear, options.motion, options.light, options.shape])]);
+  }, [stage, designKey, options.theme, options.scheme, options.control, options.tearDirection, options.seed, options.open, options.paused, options.interactive, options.hidden, options.reducedMotion, options.idle, options.hint, options.cardWidth, options.cardAspect, options.cardResolution, options.fit, options.aspect, options.openThreshold, options.dropOnOpen, options.label, JSON.stringify([options.creases, options.tear, options.motion, options.light, options.shape])]);
 
   useImperativeHandle(
     ref,
@@ -119,7 +119,7 @@ export const StageCard = forwardRef<StageCardHandle, StageCardProps>(function St
     if (first.current) return void (first.current = false);
     card?.update(latest.current);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [options.theme, options.content ? JSON.stringify(options.content) : "", options.art, options.artMask, options.frame, options.front?.color, options.front?.mask, options.back?.color, options.back?.mask, typeof f === "object" ? JSON.stringify(f) : f, options.holoPattern, options.texture, options.edge, options.corner, options.seed, options.interactive]);
+  }, [options.theme, options.content ? JSON.stringify(options.content) : "", options.art, options.artMask, options.frame, options.front?.color, options.front?.mask, options.back?.color, options.back?.mask, typeof f === "object" ? JSON.stringify(f) : f, options.holoPattern, options.texture, options.edge, options.corner, options.seed, options.interactive, options.shadow, options.thickness, options.bend, options.lazy]);
 
   useImperativeHandle(ref, () => card as StageCardHandle, [card]);
   useEffect(() => {

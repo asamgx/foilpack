@@ -19,7 +19,7 @@ const copySiteLook = {
 export default defineConfig({
   plugins: [react(), copySiteLook],
   // Every demo page is built, so the built demo can be opened on a phone.
-  build: { rollupOptions: { input: Object.fromEntries(["index", "all", "card", "styles", "stage", "film", "tune"].map((n) => [n, fileURLToPath(new URL(`./${n}.html`, import.meta.url))])) } },
+  build: { rollupOptions: { input: Object.fromEntries(["index", "customize", "card", "styles", "stage", "film", "tune"].map((n) => [n, fileURLToPath(new URL(`./${n}.html`, import.meta.url))])) } },
   resolve: {
     alias: { foilpack: fileURLToPath(new URL("../src/index.ts", import.meta.url)) },
   },
