@@ -33,7 +33,15 @@ The customization demo (`npm run playground`), grown into the way people design 
 - [x] Settings the current style ignores are greyed out, with the reason. For everything printed on the pack this is tested, not listed: the playground redraws the printing with the setting changed and greys it out if nothing differs, so it holds for your own printing too. Motion settings that cancel each other are greyed out by rule. Not covered: words on a card that a card frame does not print.
 - [x] Settings kept in the page address, so a design can be sent as a link. The link holds the style, the page, the example and every changed setting. A picture chosen from the device is not in it.
 - [ ] The result written out for React, for plain JavaScript and as JSON, and read back in.
-- [ ] Ready-made starting points.
+- [ ] Ready-made starting points: complete designs to open and change, each a pack with its cards.
+  - A creature-collecting card game, in a few rarities: plain, holo, full art.
+  - Football player cards with a rating, in tiers: bronze, silver, gold, a special edition.
+  - Tickets: a concert ticket, a cinema ticket, a boarding pass.
+  - A year in review.
+  - Film-night packs, as WTFSIW makes them. WTFSIW's own artwork is in the repository only; whether it goes into the published playground is its owner's call.
+  - Lighter ones: a sticker pack, a birthday pack, a lucky draw.
+
+  These are our own designs in the manner of each kind. None copies a real product's frames, names, logos or artwork.
 - [ ] Controls for motion checked the way the others were. They only show while the pack is touched, so the script that compared pictures could not cover them.
 - [x] Started with one command, `npx @asamgx/foilpack-playground`. It is a package of its own, so the library carries no playground and no command. It serves a built copy with the built-in styles only. Built matters: under the development server (`npm run playground`) each slider move blocks the page for about 85 ms, and in the built pages for none that could be measured.
 
