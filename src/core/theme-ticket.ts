@@ -1,5 +1,5 @@
 import { DEFAULT_FONT, cover, drawLogo, tracked } from "./art";
-import { defineTheme, pips, wrap, type FrameDraw, type FrameInfo, type Theme } from "./theme";
+import { pips, wrap, type FrameDraw, type FrameInfo, type Theme } from "./theme";
 import type { PackArtInfo } from "./types";
 
 /**
@@ -243,55 +243,55 @@ const ticketBack: FrameDraw = (ctx, f: FrameInfo) => {
   if (c.logo) drawLogo(ctx, c.logo, w / 2, h / 2, w * 0.4, f.surface(f.foil, "foil"));
 };
 
+// Shared by the three looks. Each look below is written out in full, with no function
+// call or spread at the top of the file, so a bundler can drop the looks a page never uses.
+const FINISH = { metal: 0, holo: 0, coat: 0.3, rough: 0.5 };
+// Fewer creases over the top line and over the stub, so the small words stay readable.
+const CALM: [number, number, number][] = [
+  [0.14, 0.2, 0.85],
+  [0.67, 0.8, 0.6],
+];
+// Ground at the edge, ground in the middle, the stub's second ink, the stub's paper.
+
 /** The ticket style in its dark look: near-black film, lettering in acid lime. */
 export const ticket: Theme = {
   name: "ticket",
-  // Ground at the edge, ground in the middle, the stub's second ink, the stub's paper.
   colors: ["#0b0c10", "#23242e", "#43444f", "#fdfcf5"],
   ink: "#fdfcf5",
   foil: "#dffb08",
   fontFamily: HEAVY,
   monoFamily: DEFAULT_FONT,
-  pack: {
-    finish: "film",
-    glow: "#dffb08",
-    textLayer: true,
-    // Fewer creases over the top line and over the stub, so the small words stay readable.
-    calm: [
-      [0.14, 0.2, 0.85],
-      [0.67, 0.8, 0.6],
-    ],
-    draw: ticketPack,
-    // The pack's own lettering falls back to the heavy face unless a font is given.
-    fontFamily: undefined,
-  },
-  card: {
-    finish: { metal: 0, holo: 0, coat: 0.3, rough: 0.5 },
-    holoPattern: "lines",
-    texture: "none",
-    edge: "#dffb08",
-    corner: 0.04,
-  },
+  // The pack's own lettering falls back to the heavy face unless a font is given.
+  pack: { finish: "film", glow: "#dffb08", textLayer: true, calm: CALM, draw: ticketPack, fontFamily: undefined },
+  card: { finish: FINISH, holoPattern: "lines", texture: "none", edge: "#dffb08", corner: 0.04 },
   frame: ticketFrame,
   back: ticketBack,
 };
 
 /** The ticket style the other way round: lime film, lettering in near-black. */
-export const ticketLime: Theme = defineTheme(ticket, {
+export const ticketLime: Theme = {
   name: "ticket-lime",
   colors: ["#b9d400", "#ecff4a", "#43444f", "#fdfcf5"],
   ink: "#0e0f13",
   foil: "#15161c",
-  pack: { glow: "#dffb08" },
-  card: { edge: "#15161c" },
-});
+  fontFamily: HEAVY,
+  monoFamily: DEFAULT_FONT,
+  pack: { finish: "film", glow: "#dffb08", textLayer: true, calm: CALM, draw: ticketPack, fontFamily: undefined },
+  card: { finish: FINISH, holoPattern: "lines", texture: "none", edge: "#15161c", corner: 0.04 },
+  frame: ticketFrame,
+  back: ticketBack,
+};
 
 /** The ticket style in violet, for a third option. */
-export const ticketViolet: Theme = defineTheme(ticket, {
+export const ticketViolet: Theme = {
   name: "ticket-violet",
   colors: ["#33246b", "#8d74e6", "#43444f", "#fdfcf5"],
   ink: "#fdfcf5",
   foil: "#fdf3c8",
-  pack: { glow: "#bca6ff" },
-  card: { edge: "#fdf3c8" },
-});
+  fontFamily: HEAVY,
+  monoFamily: DEFAULT_FONT,
+  pack: { finish: "film", glow: "#bca6ff", textLayer: true, calm: CALM, draw: ticketPack, fontFamily: undefined },
+  card: { finish: FINISH, holoPattern: "lines", texture: "none", edge: "#fdf3c8", corner: 0.04 },
+  frame: ticketFrame,
+  back: ticketBack,
+};

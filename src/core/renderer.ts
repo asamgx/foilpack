@@ -38,11 +38,13 @@ export const DEFAULT_FOIL_SETTINGS: FoilSettings = { creaseAmount: 1, creaseSize
 /** Largest wrinkle slope the bake can store. */
 const SLOPE = "1.4";
 
-const BAKE_VS = /* glsl */ `#version 300 es
+// Shader text is made when a renderer is built, not when the file loads, so a bundler can
+// drop it from pages that never use this renderer.
+const BAKE_VS = () => /* glsl */ `#version 300 es
 in vec2 a_uv; out vec2 v_uv;
 void main(){ v_uv = a_uv; gl_Position = vec4(a_uv*2.-1., 0., 1.); }`;
 
-const BAKE_FS = /* glsl */ `#version 300 es
+const BAKE_FS = () => /* glsl */ `#version 300 es
 precision highp float;
 const float CR = ${CRIMP};
 uniform float u_seed, u_dir, u_aspect, u_seam, u_film, u_creaseAmt, u_creaseSize, u_pleats, u_ribs, u_tearAt, u_ragged;
@@ -142,7 +144,7 @@ float along(vec2 uv){ return u_dir > 0. ? uv.x : 1.-uv.x; }
 float tearFront(){ return u_open*1.12-.06; }
 `;
 
-const VS = /* glsl */ `#version 300 es
+const VS = () => /* glsl */ `#version 300 es
 ${SHARED}
 in vec2 a_uv;
 out vec2 v_uv; out vec3 v_n; out vec3 v_p; out vec3 v_t; out vec3 v_b;
@@ -202,7 +204,7 @@ void main(){
   gl_Position = vec4(wp.x/(halfH*u_canvasAR)*CAM, wp.y/halfH*CAM, -wp.z*.4*w, w);
 }`;
 
-const FS = /* glsl */ `#version 300 es
+const FS = () => /* glsl */ `#version 300 es
 precision highp float;
 ${SHARED}
 uniform sampler2D u_art, u_mask, u_bake, u_text;
@@ -369,8 +371,8 @@ export class PackRenderer {
     });
     if (!gl) throw new Error("foilpack: WebGL 2 is not available");
     this.gl = gl;
-    this.prog = startProgram(gl, VS, FS);
-    this.bakeProg = startProgram(gl, BAKE_VS, BAKE_FS);
+    this.prog = startProgram(gl, VS(), FS());
+    this.bakeProg = startProgram(gl, BAKE_VS(), BAKE_FS());
 
     // Grid for the pack.
     const verts = new Float32Array((NX + 1) * (NY + 1) * 2);

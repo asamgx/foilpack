@@ -4,6 +4,12 @@ What changed in each version of foilpack, newest first. The format follows [Keep
 
 Nothing has been published to npm yet. Versions so far are local builds.
 
+## 0.7.1 - 2026-12-29
+
+### Fixed
+
+- A page that imports only the pack no longer carries the card's shaders and the ticket styles, and the other way round. From the built file, a pack-only page went from 20.8 to 16.8 KB gzipped and a card-only page from 15.6 to 10.2 KB. Reported by the WTFSIW integration.
+
 ## 0.7.0 - 2026-12-29
 
 ### Added

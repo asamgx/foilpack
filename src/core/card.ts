@@ -107,11 +107,13 @@ const SLOPE = "1.4";
 const THICK = 0.012;
 const IDLE_FPS = 30;
 
-const BAKE_VS = /* glsl */ `#version 300 es
+// Shader text is made when a renderer is built, not when the file loads, so a bundler can
+// drop it from pages that never use this renderer.
+const BAKE_VS = () => /* glsl */ `#version 300 es
 in vec2 a_uv; out vec2 v_uv;
 void main(){ v_uv = a_uv; gl_Position = vec4(a_uv*2.-1., 0., 1.); }`;
 
-const BAKE_FS = /* glsl */ `#version 300 es
+const BAKE_FS = () => /* glsl */ `#version 300 es
 precision highp float;
 uniform sampler2D u_mask;
 uniform float u_texture, u_pattern, u_seed, u_aspect;
@@ -162,7 +164,7 @@ void main(){
 
 const SHEEN_BOW = "3.";
 
-const VS = /* glsl */ `#version 300 es
+const VS = () => /* glsl */ `#version 300 es
 const float CAM = ${CAMERA};
 in vec2 a_uv;
 uniform vec2 u_size;
@@ -187,7 +189,7 @@ void main(){
   gl_Position = vec4(wp.x/(u_viewH*u_canvasAR)*CAM, wp.y/u_viewH*CAM, -wp.z*.4*w, w);
 }`;
 
-const FS = /* glsl */ `#version 300 es
+const FS = () => /* glsl */ `#version 300 es
 precision highp float;
 const float CAM = ${CAMERA};
 uniform sampler2D u_art, u_mask, u_bake;
@@ -283,8 +285,8 @@ export class CardLayer {
   private buffers: WebGLBuffer[] = [];
 
   constructor(readonly gl: WebGL2RenderingContext) {
-    this.prog = startProgram(gl, VS, FS);
-    this.bakeProg = startProgram(gl, BAKE_VS, BAKE_FS);
+    this.prog = startProgram(gl, VS(), FS());
+    this.bakeProg = startProgram(gl, BAKE_VS(), BAKE_FS());
     this.quad = gl.createVertexArray()!;
     gl.bindVertexArray(this.quad);
     const vb = gl.createBuffer()!;

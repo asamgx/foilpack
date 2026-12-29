@@ -1,6 +1,6 @@
 {
   "name": "foilpack",
-  "version": "0.7.0",
+  "version": "0.7.1",
   "description": "Config-driven foil card packs for the web: a tearable pack, card shells and foils. No 3D engine.",
   "license": "MIT",
   "type": "module",
@@ -39,6 +39,7 @@
     "@types/react-dom": "^19.0.0",
     "@types/three": "^0.188.0",
     "@vitejs/plugin-react": "^5.0.0",
+    "esbuild": "^0.28.2",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "three": "^0.188.0",
