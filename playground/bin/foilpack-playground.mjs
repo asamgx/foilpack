@@ -5,7 +5,7 @@ import { spawn } from "node:child_process";
 import { extname, isAbsolute, join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const root = fileURLToPath(new URL("../playground/", import.meta.url));
+const root = fileURLToPath(new URL("../site/", import.meta.url));
 const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".svg": "image/svg+xml", ".png": "image/png", ".woff2": "font/woff2" };
 const args = process.argv.slice(2);
 const value = (name) => (args.includes(name) ? args[args.indexOf(name) + 1] : undefined);
@@ -13,7 +13,7 @@ const value = (name) => (args.includes(name) ? args[args.indexOf(name) + 1] : un
 if (args.includes("--help") || args.includes("-h")) {
   console.log(`foilpack playground: design a pack and its cards, then copy the settings as code.
 
-  npx @asamgx/foilpack [--port <number>] [--no-open]
+  npx @asamgx/foilpack-playground [--port <number>] [--no-open]
 
   --port <number>   Port to serve on. Default 5177; if it is taken, a free one is used.
   --no-open         Do not open a browser.
@@ -25,7 +25,7 @@ It serves files from this package on this computer only (127.0.0.1) and sends no
 const asked = value("--port");
 const port = asked === undefined ? 5177 : Number(asked);
 if (!Number.isInteger(port) || port < 0 || port > 65535) {
-  console.error(`foilpack: --port needs a whole number from 0 to 65535, got "${asked}".`);
+  console.error(`foilpack-playground: --port needs a whole number from 0 to 65535, got "${asked}".`);
   process.exit(1);
 }
 
@@ -57,11 +57,11 @@ function ready() {
 
 server.once("error", (err) => {
   if (err.code !== "EADDRINUSE" || asked !== undefined) {
-    console.error(`foilpack: could not start on port ${port}: ${err.message}`);
+    console.error(`foilpack-playground: could not start on port ${port}: ${err.message}`);
     process.exit(1);
   }
   server.once("error", (again) => {
-    console.error(`foilpack: could not start: ${again.message}`);
+    console.error(`foilpack-playground: could not start: ${again.message}`);
     process.exit(1);
   });
   server.listen(0, "127.0.0.1", ready);

@@ -72,12 +72,12 @@ Only a pack: `<Pack onOpen={...} />` or `mountPack(element, options)`. Only a ca
 ## Try every setting
 
 ```sh
-npx @asamgx/foilpack
+npx @asamgx/foilpack-playground
 ```
 
 This opens the playground in your browser. It has a control for every setting, shows the frame rate, and writes your settings out as code to copy. A setting the chosen style does not use is greyed out, with the reason. The page address holds the design, so a copied link opens it again.
 
-The command serves files from the package to your own computer only. `--port` picks the port and `--no-open` leaves the browser alone.
+The playground is a package of its own, so the library stays small and nothing is added to your project. The command serves files to your own computer only. `--port` picks the port and `--no-open` leaves the browser alone.
 
 ## Size and speed
 

@@ -13,11 +13,11 @@ function files(dir: string, out: string[] = []) {
 }
 
 function serve(...args: string[]) {
-  return serveFrom(".", ...args);
+  return serveFrom("playground", ...args);
 }
 
 function serveFrom(folder: string, ...args: string[]) {
-  const child = spawn(process.execPath, [`${folder}/bin/foilpack.mjs`, "--no-open", ...args]);
+  const child = spawn(process.execPath, [`${folder}/bin/foilpack-playground.mjs`, "--no-open", ...args]);
   const url = new Promise<string>((resolve, reject) => {
     let said = "";
     child.stdout.on("data", (d) => {
@@ -31,19 +31,32 @@ function serveFrom(folder: string, ...args: string[]) {
 }
 
 test("the packaged playground holds nothing from other projects", () => {
-  const all = files("playground");
-  expect(all).toContain("playground/customize.html");
+  const all = files("playground/site");
+  expect(all).toContain("playground/site/customize.html");
   const theirs = /wtfsiw|site-look|rethink|archivo|grotesk|manrope/i;
   expect(all.filter((f) => theirs.test(f) || /\.(woff2?|webp|png|jpe?g)$/.test(f))).toEqual([]);
   expect(all.filter((f) => theirs.test(readFileSync(f, "utf8")))).toEqual([]);
 });
 
-test("the package ships the command and the playground, and no folder that holds other projects' work", () => {
+test("the library's package has no command and no playground in it", () => {
   const pkg = JSON.parse(readFileSync("package.json", "utf8"));
-  expect(pkg.files).toEqual(["dist", "bin", "playground", "docs", "CHANGELOG.md"]);
-  expect(pkg.bin).toEqual({ foilpack: "bin/foilpack.mjs" });
-  expect(statSync("bin/foilpack.mjs").mode & 0o111).not.toBe(0);
-  expect(readFileSync("bin/foilpack.mjs", "utf8").startsWith("#!/usr/bin/env node\n")).toBe(true);
+  expect(pkg.files).toEqual(["dist", "docs", "CHANGELOG.md"]);
+  expect(pkg.bin).toBeUndefined();
+});
+
+test("the playground's package ships its command and its pages, depends on nothing, and has the library's version", () => {
+  const lib = JSON.parse(readFileSync("package.json", "utf8"));
+  const pkg = JSON.parse(readFileSync("playground/package.json", "utf8"));
+  expect(pkg.name).toBe("@asamgx/foilpack-playground");
+  expect(pkg.version).toBe(lib.version);
+  expect(pkg.files).toEqual(["bin", "site"]);
+  expect(pkg.bin).toEqual({ "foilpack-playground": "bin/foilpack-playground.mjs" });
+  expect(pkg.dependencies ?? {}).toEqual({});
+  expect(pkg.peerDependencies ?? {}).toEqual({});
+  expect(statSync("playground/bin/foilpack-playground.mjs").mode & 0o111).not.toBe(0);
+  expect(readFileSync("playground/bin/foilpack-playground.mjs", "utf8").startsWith("#!/usr/bin/env node\n")).toBe(true);
+  expect(readFileSync("playground/README.md", "utf8")).toContain(`playground ${lib.version} draws with foilpack ${lib.version}`);
+  expect(readFileSync("playground/LICENSE", "utf8")).toBe(readFileSync("LICENSE", "utf8"));
 });
 
 test("the command serves the playground to this computer only and nothing outside its folder", async () => {
@@ -80,7 +93,7 @@ test("the command takes another port when its usual one is taken, and refuses a 
     first.child.kill();
     second.child.kill();
   }
-  const bad = spawn(process.execPath, ["bin/foilpack.mjs", "--no-open", "--port", "eighty"]);
+  const bad = spawn(process.execPath, ["playground/bin/foilpack-playground.mjs", "--no-open", "--port", "eighty"]);
   let said = "";
   bad.stderr.on("data", (d) => (said += d));
   const code = await new Promise((resolve) => bad.on("exit", resolve));
@@ -90,9 +103,9 @@ test("the command takes another port when its usual one is taken, and refuses a 
 
 test("the command works from a folder whose path has a hidden part, as npx installs it", async () => {
   const home = mkdtempSync(`${tmpdir()}/foilpack-`);
-  const folder = `${home}/.npm/_npx/node_modules/@asamgx/foilpack`;
-  cpSync("bin", `${folder}/bin`, { recursive: true });
-  cpSync("playground", `${folder}/playground`, { recursive: true });
+  const folder = `${home}/.npm/_npx/node_modules/@asamgx/foilpack-playground`;
+  cpSync("playground/bin", `${folder}/bin`, { recursive: true });
+  cpSync("playground/site", `${folder}/site`, { recursive: true });
   const { child, url } = serveFrom(folder, "--port", "0");
   try {
     const base = await url;

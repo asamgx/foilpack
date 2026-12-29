@@ -114,7 +114,7 @@ export function RoyalPack() {
 From here:
 
 - [Designing a pack](designing.md) goes from these few values to your own artwork and your own card frames.
-- The playground has a control for every setting and writes your choices out as code: run `npx @asamgx/foilpack`.
+- The playground has a control for every setting and writes your choices out as code: run `npx @asamgx/foilpack-playground`.
 - [Recipes](recipes.md) has short answers to common needs.
 - [Writing a theme](themes.md) is for when the cards should look like yours too.
 - [Reference](reference.md) lists everything.
