@@ -4,6 +4,17 @@ What changed in each version of foilpack, newest first. The format follows [Keep
 
 On npm as `@asamgx/foilpack` from 0.7.8. Versions before that were local builds and were never published. 0.8.0 and 0.9.0 were tagged but not published either: what they changed first reached npm in 0.9.1.
 
+## Unreleased
+
+### Added
+
+- `shape.teethDepth`: how deep the teeth along the sealed ends cut, as a multiple of the usual depth. 0 to 2.5, default 1; 0 is a straight edge.
+
+### Changed
+
+- Pleats show. `creases.pleats` did almost nothing: the pleats were a fraction as strong as the creases, and the calm band under the seal flattened what was left. At the default they are now short ridges running out of each sealed end, and at 2 they are plain to see. This changes the default look of every pack that is not on the film finish, slightly, just under the top seal and above the bottom one. Measured as the average difference between neighbouring pixels in a band under the top seal: 0.30 with pleats off, and at the default 0.46 before and 5.8 now. Set `creases.pleats` to 0 for the old look.
+- Fewer teeth are cut deeper and more teeth shallower, as a zigzag cut is on a real pack. Before, every count was cut to one depth, so 8 teeth made a shallow wave and 50 made needles. A pack with the default count looks as it did (26, or 17 on the film finish). Measured as a share of the pack's height: 8 teeth cut 0.011 deep before and 0.023 now; 50 teeth 0.011 before and 0.005 now.
+
 ## 0.9.1 - 2026-12-30
 
 ### Added

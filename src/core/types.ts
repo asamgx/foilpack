@@ -191,8 +191,10 @@ export interface PackShape {
   puff?: number;
   /** How much the sides draw in where it bulges. Default 0.045. */
   waist?: number;
-  /** Number of teeth along each sealed end. Default 26. */
+  /** Number of teeth along each sealed end, 4 to 60. Default 26, or 17 on the film finish. Fewer teeth are cut deeper and more are cut shallower, as on a real pack. */
   teeth?: number;
+  /** How deep the teeth cut, as a multiple of the usual depth. 0 to 2.5; 0 is a straight edge. Default 1. */
+  teethDepth?: number;
 }
 
 /** Every setting of a pack. All are optional: a pack with no options is a plain foil pack that can be torn open. */

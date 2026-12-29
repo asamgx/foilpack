@@ -52,6 +52,7 @@ export const FINISH: Record<PackFinish, [number, number, number, number]> = {
 };
 
 const IDLE_FPS = 30;
+const TOOTH = 0.012;
 const AUTO_SECONDS = 0.95;
 const FLY_SECONDS = 0.55;
 const DROP_SECONDS = 0.85;
@@ -506,7 +507,10 @@ export function createPack(els: PackElements, initial: PackOptions = {}): PackHa
       rs.back = orbit() && st.value === 0 && hint === 0 ? 1 : 0;
       const sh = opts.shape;
       rs.film = film ? 1 : 0;
-      renderer.setModel(within("shape.puff", sh?.puff, 0, 0.3, film ? 0.02 : 0.095), within("shape.waist", sh?.waist, 0, 0.15, film ? 0 : 0.045), Math.round(within("shape.teeth", sh?.teeth, 4, 60, film ? 17 : 26)));
+      const usual = film ? 17 : 26;
+      const teeth = Math.round(within("shape.teeth", sh?.teeth, 4, 60, usual));
+      const tooth = Math.min(0.035, TOOTH * clamp(usual / teeth, 0.55, 2) * within("shape.teethDepth", sh?.teethDepth, 0, 2.5, 1));
+      renderer.setModel(within("shape.puff", sh?.puff, 0, 0.3, film ? 0.02 : 0.095), within("shape.waist", sh?.waist, 0, 0.15, film ? 0 : 0.045), teeth, tooth);
       if (renderer.setFoil(foilSettings(opts))) needBake = true;
       rs.bob = bob;
       rs.dir = dir();

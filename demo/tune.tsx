@@ -7,7 +7,7 @@ import "./demo.css";
 const CONTROLS = [
   ["Creases", "creases.amount", 0, 2, 1], ["", "creases.size", 0.5, 2, 1], ["", "creases.pleats", 0, 2, 1], ["", "creases.ribs", 0, 2, 1],
   ["Tear", "tear.at", 0.09, 0.3, 0.12], ["", "tear.ragged", 0, 2, 1], ["", "tear.curl", 0.5, 2, 1], ["", "tear.seconds", 0.4, 3, 0.95],
-  ["Shape", "shape.puff", 0, 0.3, 0.095], ["", "shape.waist", 0, 0.15, 0.045], ["", "shape.teeth", 4, 60, 26],
+  ["Shape", "shape.puff", 0, 0.3, 0.095], ["", "shape.waist", 0, 0.15, 0.045], ["", "shape.teeth", 4, 60, 26], ["", "shape.teethDepth", 0, 2.5, 1],
   ["Motion", "motion.tilt", 0, 2, 1], ["", "motion.sway", 0, 2, 1], ["", "motion.float", 0, 2, 1], ["", "motion.spring", 0.5, 2, 1],
   ["Light", "light.angle", -180, 180, 0], ["", "light.exposure", 0.5, 1.6, 1], ["", "light.lip", 0, 2, 1],
   ["Finish", "finish.metal", 0, 1, 1], ["", "finish.holo", 0, 1, 0], ["", "finish.coat", 0, 1, 0.6], ["", "finish.rough", 0, 1, 0.34],

@@ -49,7 +49,7 @@ The customization demo (`npm run playground`), grown into the way people design 
 
 - [x] The `holo` finish over a picture is too loud and hides the picture.
 - [x] On ordinary-density screens the crimped ends of the pack look noisy.
-- [ ] Pleats and teeth change so little at phone size that their settings seem to do nothing.
+- [x] Pleats and teeth change so little at phone size that their settings seem to do nothing. Pleats were nearly invisible at any size: their strength was a fraction of the creases', and the calm band that keeps the small words readable sat on top of them. Teeth were always cut to one depth, so few teeth made a shallow wave. Still true: teeth are the pack's outline, so a dark pack on a dark page hides them.
 - [x] A card at rest uses more of the main thread than it needs to. It now costs about half, and nothing at all with `idle` off. What is left is the cost of drawing thirty frames a second.
 - [ ] HTML placed on a card shows through a card lying over it, so visible HTML is best kept to the top card.
 - [ ] `design.note` is only printed by the ticket theme.

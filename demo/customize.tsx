@@ -743,6 +743,8 @@ function App() {
           <Num k="shape.puff" label="shape.puff" min={0} max={0.3} def={0.095} />
           <Num k="shape.waist" label="shape.waist" min={0} max={0.15} def={0.045} />
           <Num k="shape.teeth" label="shape.teeth" min={4} max={60} step={1} def={26} />
+          <Num k="shape.teethDepth" label="shape.teethDepth" min={0} max={2.5} def={1} />
+          <p className="note">Teeth are the pack's outline, so on a dark page a dark pack hides them: try the light page under Style.</p>
           <Num k="aspect" label="aspect" min={1} max={2.4} def={1.62} />
           <Num k="fit" label="fit" min={0.2} max={1} def={0.46} />
         </Section>

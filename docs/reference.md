@@ -235,7 +235,7 @@ Every number has a safe range. A value outside it is pulled back in and reported
 - Both are optional. The defaults are unchanged: dragging tears the pack, and a card tilts with the pointer.
 - In orbit mode the pack keeps spinning after a throw and slows down. Opening from any angle swings it to the front first, then tears. Arrow keys turn it.
 - The pack's back has its own artwork (seam, small print, bars) and its own creases. It is only drawn and only uses memory in orbit mode.
-- `shape`: `puff` is how far the middle bulges (default 0.095), `waist` how much the sides draw in (default 0.045), `teeth` the count along each sealed end (default 26).
+- `shape`: `puff` is how far the middle bulges (default 0.095), `waist` how much the sides draw in (default 0.045), `teeth` the count along each sealed end (default 26; fewer are cut deeper), `teethDepth` how deep they cut as a multiple of the usual (default 1, 0 for a straight edge).
 
 ## The film finish
 
