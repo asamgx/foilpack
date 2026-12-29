@@ -13,13 +13,23 @@ const copySiteLook = {
   },
 };
 
-export default defineConfig({
-  plugins: [react(), copySiteLook],
-  build: { rollupOptions: { input: Object.fromEntries(["index", "customize", "card", "styles", "stage", "film", "tune"].map((n) => [n, fileURLToPath(new URL(`./${n}.html`, import.meta.url))])) } },
-  resolve: {
-    alias: [
-      { find: /^@asamgx\/foilpack\/core$/, replacement: fileURLToPath(new URL("../src/core/index.ts", import.meta.url)) },
-      { find: /^@asamgx\/foilpack$/, replacement: fileURLToPath(new URL("../src/index.ts", import.meta.url)) },
-    ],
-  },
+const page = (n: string) => fileURLToPath(new URL(`./${n}.html`, import.meta.url));
+const PAGES = ["index", "customize", "card", "styles", "stage", "film", "tune"];
+
+export default defineConfig(({ mode }) => {
+  const packaged = mode === "package";
+  return {
+    base: "./",
+    plugins: packaged ? [react()] : [react(), copySiteLook],
+    build: packaged
+      ? { outDir: fileURLToPath(new URL("../playground/", import.meta.url)), emptyOutDir: true, rollupOptions: { input: { customize: page("customize") } } }
+      : { rollupOptions: { input: Object.fromEntries(PAGES.map((n) => [n, page(n)])) } },
+    resolve: {
+      alias: [
+        ...(packaged ? [{ find: /^\.\/extra-looks$/, replacement: fileURLToPath(new URL("./no-extra-looks.ts", import.meta.url)) }] : []),
+        { find: /^@asamgx\/foilpack\/core$/, replacement: fileURLToPath(new URL("../src/core/index.ts", import.meta.url)) },
+        { find: /^@asamgx\/foilpack$/, replacement: fileURLToPath(new URL("../src/index.ts", import.meta.url)) },
+      ],
+    },
+  };
 });

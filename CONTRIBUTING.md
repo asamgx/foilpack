@@ -12,9 +12,9 @@ npx playwright install chromium webkit   # once, for the browser tests
 | Command | What it does |
 |---|---|
 | `npm run dev` | Serves the demo pages at http://localhost:5199 |
-| `npm run playground` | Opens the customization demo |
+| `npm run playground` | Opens the customization demo from source, with two other projects' looks |
 | `npm run typecheck` | Checks types |
-| `npm run build` | Builds `dist/` |
+| `npm run build` | Builds `dist/`, and `playground/`: the playground as it ships in the package |
 | `npm test` | Runs every test: Node, Chromium, WebKit, an iPhone profile |
 | `npm run test:unit` | Runs only the tests that need no browser |
 | `npm run bench:size` | Reports what a pack built here and with three.js ships |
@@ -34,6 +34,7 @@ If you work with a coding agent, `AGENTS.md` gives it these rules and the traps 
 - `src/core/` is the library with no React in it. `renderer.ts` draws the pack, `card.ts` draws cards, `stage.ts` puts both in one canvas, `pack.ts` handles input and animation, `glsl.ts` holds the lighting both share, `theme*.ts` are the built-in themes, `limits.ts` keeps settings in range.
 - `src/react/` wraps the core in components.
 - `demo/` holds the demo pages. `demo/customize.tsx` is the playground. `demo/examples/` are the worked examples it shows.
+- `bin/foilpack.mjs` is what `npx @asamgx/foilpack` runs. It serves `playground/`.
 - `tests/unit/` runs in Node. `tests/browser/` loads `demo/test.html` and drives the library like a visitor.
 - `reference/` holds another project's pack artwork, used by two demo pages. It is not part of the library.
 

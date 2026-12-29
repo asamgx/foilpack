@@ -1,6 +1,6 @@
 export { createPack, mountPack, packStyles, finishOf, DEFAULT_ASPECT, DEFAULT_FIT } from "./pack";
 /** The version of this build. */
-export const VERSION = "0.8.0";
+export const VERSION = "0.9.0";
 export type { PackElements } from "./pack";
 export { drawPackArt, CRIMP, DEFAULT_COLORS, DEFAULT_INK, DEFAULT_FOIL, DEFAULT_LAYOUT, cover, tracked, drawLogo } from "./art";
 export { wrap, roundRect, pips, surfaceFor } from "./theme";

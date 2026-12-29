@@ -4,12 +4,19 @@ What changed in each version of foilpack, newest first. The format follows [Keep
 
 On npm as `@asamgx/foilpack` from 0.7.8. Versions before that were local builds and were never published.
 
-## Unreleased
+## 0.9.0 - 2026-12-29
+
+### Added
+
+- `npx @asamgx/foilpack` opens the playground in your browser, with nothing to clone or install. A built copy of it now ships in the package and is served to your own computer only. `--port` picks the port (default 5177, or a free one if that is taken) and `--no-open` leaves the browser alone. It shows the built-in styles; the two other projects' looks stay in the repository.
+
+  This makes the package a larger download: 258 kB packed where 0.8.0 was 133 kB, because the playground carries React. What your bundler puts in your app is unchanged, and the size budgets in the tests still hold.
 
 ### Changed
 
 - The playground greys out a setting the chosen style does not use, and says why: the style prints the whole pack itself, the piece is removed, there is no picture yet. It finds out by redrawing the pack's printing with the setting changed, so it is right for a printing of your own as well.
 - The playground keeps the design in the page address. Copy the address, or press Copy link, and it opens the same design: style, page, example and every changed setting. A picture chosen from your device is left out.
+- `npm run build` also builds the packaged playground into `playground/`.
 
 ## 0.8.0 - 2026-12-29
 

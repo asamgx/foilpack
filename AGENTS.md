@@ -12,24 +12,26 @@ foilpack is a browser library: a foil card pack people tear open, and the cards 
 npm install                               # also builds dist/
 npx playwright install chromium webkit    # once, for the browser tests
 npm run typecheck
-npm run build                             # dist/
+npm run build                             # dist/ and playground/
 npm test                                  # everything
 npm run test:unit                         # no browser, a few seconds
 npm run dev                               # demo pages on http://localhost:5199
-npm run playground                        # the customization demo
+npm run playground                        # the customization demo, from source
+node bin/foilpack.mjs                     # the playground as it ships: what npx @asamgx/foilpack runs
 ```
 
 Before you say something is done: `npm run typecheck && npm run build && npm test`.
 
 ## Things that will trip you
 
-- **Build before testing sizes.** The browser tests load the source, but `tests/unit/size.spec.ts` reads `dist/`. A stale `dist/` gives wrong results.
+- **Build before testing sizes.** The browser tests load the source, but `tests/unit/size.spec.ts` reads `dist/` and `tests/unit/playground.spec.ts` reads `playground/`. A stale build gives wrong results.
 - **The browser tests need the demo server on port 5199.** Playwright starts it, or reuses one that is already running.
 - **Tests do not judge looks.** After a change to anything drawn, open the page and look. `demo/test.html` puts the library on `window.F` for quick experiments.
-- **The version is in two places:** `package.json` and `VERSION` in `src/core/index.ts`.
+- **The version is in three places:** `package.json`, `package-lock.json` and `VERSION` in `src/core/index.ts`. `npm install --package-lock-only` brings the lock file into line.
 - **Shader text** is written as ``const NAME = () => /* glsl */ `...`;``. The build shrinks what it finds in that exact form, and the function keeps unused shaders out of other people's bundles.
 - **No function call or object spread at the top of a module to build an export.** Bundlers cannot drop it. `tests/unit/size.spec.ts` catches this.
 - **`reference/site-look/` is private and ignored by git.** Never commit it. The demo works without it.
+- **Nothing under `reference/` may reach the npm package.** The playground ships in the package, so anything that imports from `reference/` belongs in `demo/extra-looks.ts`, which the packaged build swaps for an empty file. `tests/unit/playground.spec.ts` checks the result.
 
 ## Rules
 
@@ -58,7 +60,7 @@ Commit messages: a subject in the imperative, under 72 characters, then a body t
 
 Maintainers only. In one commit:
 
-1. Set the version in `package.json` and in `src/core/index.ts`.
+1. Set the version in `package.json` and in `src/core/index.ts`, then run `npm install --package-lock-only`.
 2. Move the changelog entries under a heading for that version, with the date.
 3. Tick what is done in `ROADMAP.md` and add what was learned.
 4. `npm run typecheck && npm run build && npm test` on a Mac. GitHub checks every push in Chromium on Linux only; the WebKit and iPhone-profile tests are yours to run before a release.
@@ -82,6 +84,8 @@ After it is merged: tag it `vX.Y.Z` and push the tag. Publishing to npm is done 
 | `src/react/` | `Pack`, `Card`, `Stage`, `StageCard` |
 | `demo/customize.tsx` | The playground |
 | `demo/examples/` | Worked examples shown in the playground |
+| `demo/extra-looks.ts` | Other projects' looks, left out of the packaged playground |
+| `bin/foilpack.mjs` | Serves `playground/`; what `npx @asamgx/foilpack` runs |
 | `tests/unit/` | Run in Node |
 | `tests/browser/` | Drive the library in Chromium and WebKit |
 | `docs/` | Guides and the reference |

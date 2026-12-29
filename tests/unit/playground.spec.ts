@@ -1,0 +1,105 @@
+import { expect, test } from "@playwright/test";
+import { spawn } from "node:child_process";
+import { cpSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync } from "node:fs";
+import { tmpdir } from "node:os";
+
+function files(dir: string, out: string[] = []) {
+  for (const name of readdirSync(dir)) {
+    const path = `${dir}/${name}`;
+    if (statSync(path).isDirectory()) files(path, out);
+    else out.push(path);
+  }
+  return out;
+}
+
+function serve(...args: string[]) {
+  return serveFrom(".", ...args);
+}
+
+function serveFrom(folder: string, ...args: string[]) {
+  const child = spawn(process.execPath, [`${folder}/bin/foilpack.mjs`, "--no-open", ...args]);
+  const url = new Promise<string>((resolve, reject) => {
+    let said = "";
+    child.stdout.on("data", (d) => {
+      said += d;
+      const found = /http:\/\/\S+/.exec(said);
+      if (found) resolve(found[0]);
+    });
+    child.on("exit", (code) => reject(new Error(`stopped with code ${code}`)));
+  });
+  return { child, url };
+}
+
+test("the packaged playground holds nothing from other projects", () => {
+  const all = files("playground");
+  expect(all).toContain("playground/customize.html");
+  const theirs = /wtfsiw|site-look|rethink|archivo|grotesk|manrope/i;
+  expect(all.filter((f) => theirs.test(f) || /\.(woff2?|webp|png|jpe?g)$/.test(f))).toEqual([]);
+  expect(all.filter((f) => theirs.test(readFileSync(f, "utf8")))).toEqual([]);
+});
+
+test("the package ships the command and the playground, and no folder that holds other projects' work", () => {
+  const pkg = JSON.parse(readFileSync("package.json", "utf8"));
+  expect(pkg.files).toEqual(["dist", "bin", "playground", "docs", "CHANGELOG.md"]);
+  expect(pkg.bin).toEqual({ foilpack: "bin/foilpack.mjs" });
+  expect(statSync("bin/foilpack.mjs").mode & 0o111).not.toBe(0);
+  expect(readFileSync("bin/foilpack.mjs", "utf8").startsWith("#!/usr/bin/env node\n")).toBe(true);
+});
+
+test("the command serves the playground to this computer only and nothing outside its folder", async () => {
+  const { child, url } = serve("--port", "0");
+  try {
+    const base = await url;
+    expect(base).toContain("127.0.0.1");
+    const page = await fetch(base);
+    expect(page.status).toBe(200);
+    expect(page.headers.get("content-type")).toContain("text/html");
+    const html = await page.text();
+    const script = /src="\.\/(assets\/[^"]+\.js)"/.exec(html)?.[1];
+    expect(script).toBeTruthy();
+    const code = await fetch(base + script);
+    expect(code.status).toBe(200);
+    expect(code.headers.get("content-type")).toContain("javascript");
+    expect((await fetch(`${base}..%2fpackage.json`)).status).toBe(403);
+    expect((await fetch(`${base}..%2f..%2fpackage.json`)).status).toBe(403);
+    expect((await fetch(`${base}%E0%A4%A`)).status).toBe(400);
+    expect((await fetch(`${base}missing.js`)).status).toBe(404);
+  } finally {
+    child.kill();
+  }
+});
+
+test("the command takes another port when its usual one is taken, and refuses a port that is not a number", async () => {
+  const first = serve();
+  const second = serve();
+  try {
+    const [a, b] = await Promise.all([first.url, second.url]);
+    expect(a).not.toBe(b);
+    expect((await fetch(b)).status).toBe(200);
+  } finally {
+    first.child.kill();
+    second.child.kill();
+  }
+  const bad = spawn(process.execPath, ["bin/foilpack.mjs", "--no-open", "--port", "eighty"]);
+  let said = "";
+  bad.stderr.on("data", (d) => (said += d));
+  const code = await new Promise((resolve) => bad.on("exit", resolve));
+  expect(code).toBe(1);
+  expect(said).toContain("--port needs a whole number");
+});
+
+test("the command works from a folder whose path has a hidden part, as npx installs it", async () => {
+  const home = mkdtempSync(`${tmpdir()}/foilpack-`);
+  const folder = `${home}/.npm/_npx/node_modules/@asamgx/foilpack`;
+  cpSync("bin", `${folder}/bin`, { recursive: true });
+  cpSync("playground", `${folder}/playground`, { recursive: true });
+  const { child, url } = serveFrom(folder, "--port", "0");
+  try {
+    const base = await url;
+    expect((await fetch(base)).status).toBe(200);
+    expect((await fetch(`${base}.hidden`)).status).toBe(403);
+  } finally {
+    child.kill();
+    rmSync(home, { recursive: true, force: true });
+  }
+});
