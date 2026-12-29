@@ -230,7 +230,8 @@ void main(){
     N = normalize(N*flip-tilt);
     vec3 m = texture(u_mask, uv).rgb;
     float holo = clamp(u_holo*(1.-.5*m.r)+m.g, 0., 1.)*bk.a;
-    float metal = clamp(u_metal+m.r+m.g*.8, 0., 1.);
+    // Rainbow is a kind of foil, so asking for it shows some metal even where none was asked for.
+    float metal = clamp(u_metal+u_holo*.5+m.r+m.g*.8, 0., 1.);
     col = foilShade(texture(u_art, uv).rgb, m.r, metal, holo, bk.b+uv.y*.7+uv.x*.25, u_coat, u_rough, N, NG, V);
     // The cut edge of the card catches a little light. It is part of the lacquer: it uses
     // the same bowed normal, so a lamp runs round the outline instead of lighting all of it

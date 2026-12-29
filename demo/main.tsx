@@ -7,7 +7,7 @@ import "./demo.css";
 const MARK = "M50 6 5 75 50 94 95 75ZM41 20 50 26 59 20M50 26V94M5 75 50 54 95 75";
 
 const PALETTES: Record<string, { colors: string[]; ink: string; foil: string; page: string }> = {
-  Obsidian: { colors: ["#111015", "#1f1d28", "#c9a45c", "#efe4c8"], ink: "#ece6d8", foil: "#e9c877", page: "#0e0e13" },
+  Obsidian: { colors: ["#111015", "#39364a", "#c9a45c", "#efe4c8"], ink: "#ece6d8", foil: "#e9c877", page: "#0e0e13" },
   Royal: { colors: ["#071447", "#1c46c9", "#7dd3fc", "#e0f2fe"], ink: "#eaf2ff", foil: "#e6ebf5", page: "#080d24" },
   Crimson: { colors: ["#4a0611", "#c2122d", "#ff9aa5", "#ffd9c2"], ink: "#ffeedd", foil: "#f0cf85", page: "#16070a" },
   Emerald: { colors: ["#04281e", "#0f8a5f", "#7ff0c0", "#d8ffe9"], ink: "#e8fff4", foil: "#e6ebf5", page: "#06120e" },

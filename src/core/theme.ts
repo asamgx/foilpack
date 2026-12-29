@@ -279,7 +279,7 @@ const flagshipBack: FrameDraw = (ctx, f) => {
 /** One ink colour, the picture, quiet type and a single piece of stamped metal. */
 export const flagship: Theme = {
   name: "flagship",
-  colors: ["#111015", "#1f1d28", "#c9a45c", "#efe4c8"],
+  colors: ["#111015", "#39364a", "#c9a45c", "#efe4c8"],
   ink: "#ece6d8",
   foil: "#e9c877",
   fontFamily: DEFAULT_FONT,

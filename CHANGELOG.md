@@ -4,6 +4,25 @@ What changed in each version of foilpack, newest first. The format follows [Keep
 
 Nothing has been published to npm yet. Versions so far are local builds.
 
+## 0.7.5 - 2026-12-29
+
+Every control in the customization demo was flipped by a script, in three states (sealed, half torn, opened), and the picture compared before and after. These are what that found.
+
+### Fixed
+
+- The ground patterns `band`, `split` and `stripe` could not be told apart from `plain` on the default design and the Flagship style, because their second colour was almost the same as the first. The second colour is now `#39364a` (was `#1f1d28`), so the patterns show as dark graphite on black.
+- `holo` given as a number did nothing visible unless `metal` was raised too. Rainbow is a kind of foil, so it now brings some metal with it.
+- Changing `cardResolution` or `cardAspect` on a stage did not paint the cards again, so they stayed at the old resolution or were stretched.
+
+### Changed
+
+- When a whole deck is painted again (a new theme, a light or dark switch, a new resolution), each card keeps its old face on show until the new one is ready.
+
+### Added
+
+- `npm run playground` opens the customization demo.
+- In the demo, touching a setting brings the stage to where it can be seen: tear, glow and lip-light settings hold the pack half torn, card settings open it, pack settings seal it again. Notes say where a setting cannot show, such as shadows on a dark page.
+
 ## 0.7.4 - 2026-12-29
 
 ### Added

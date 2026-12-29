@@ -1,6 +1,6 @@
 {
   "name": "foilpack",
-  "version": "0.7.4",
+  "version": "0.7.5",
   "description": "Config-driven foil card packs for the web: a tearable pack, card shells and foils. No 3D engine.",
   "license": "MIT",
   "type": "module",
@@ -26,7 +26,8 @@
     "typecheck": "tsc --noEmit",
     "bench:size": "node bench/size.mjs",
     "test": "playwright test",
-    "test:unit": "playwright test --project=unit"
+    "test:unit": "playwright test --project=unit",
+    "playground": "vite demo --port 5199 --open /customize.html"
   },
   "peerDependencies": {
     "react": ">=18",

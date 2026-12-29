@@ -280,7 +280,7 @@ Card demo: http://localhost:5199/card.html
 
 ## Customization demo
 
-`npm run dev`, then open http://localhost:5199/customize.html. It has a control for every setting in this file, on one page made for a phone, and writes your current settings out as code you can copy. Five examples with their source show the parts that need code of your own: a ground, whole-pack printing, a card theme, card faces, and a move.
+`npm run playground` opens it. It has a control for every setting in this file, on one page made for a phone, and writes your current settings out as code you can copy. Five examples with their source show the parts that need code of your own: a ground, whole-pack printing, a card theme, card faces, and a move.
 
 ## Tests
 
@@ -295,13 +295,22 @@ The browser tests load `demo/test.html`, which puts the library's source on a pa
 
 foilpack is meant to be open source (MIT) on npm, for developers shipping a reveal: a year in review, a launch, a reward, a drop. A great default in ten lines, everything adjustable, and fast on a phone.
 
-Done so far: the pack, cards, the shared stage and its movement helpers, eight styles, artwork from pictures, layout pieces, fine control with safe limits, free rotation, the design guide.
+Done so far: the pack, cards, the shared stage and its movement helpers, ten styles, artwork from pictures, layout pieces, fine control with safe limits, light and dark looks that follow the page, free rotation, the design guide, automated tests, the changelog, the licence, and a first customization demo.
+
+It is not on GitHub or npm yet. Everything so far is local.
 
 Next, in this order:
 
-1. **Release readiness.** Done: automated tests and the changelog. Still to do: real iPhone, Android and Safari testing, the licence, contribution notes, and a docs and demo site. First public release follows this step.
-2. **Visual designer.** A page where a pack and its cards are designed with sliders, colour pickers and uploads, and the result is copied out as a config. It is also the front page of the docs site.
+1. **Release readiness.** Still to do: a pass on a real iPhone, a real Android phone and real Safari; the other projects' files under `reference/` taken out of the repository and its history; contribution notes; a first push to GitHub and a first release on npm.
+2. **Playground.** The customization demo grown into the way people design a pack. Done: every control checked by a script to change the picture, and each section brings the stage to where its settings show. Still to do: settings the current style ignores greyed out; pleats and teeth made easier to see; ready-made starting points. Settings kept in the page address, so a design can be sent as a link. The result written out for React, for plain JavaScript and as JSON, and read back in. Started with one command (`npx foilpack`), and hosted as the front page of the docs site.
 3. **More reveal moments.** Drag and flick cards on the stage. Rarity reveals. Hooks for sound and haptics. PNG export for a card on a stage, and a recording of a whole opening.
 4. **More formats and frameworks.** Svelte and Vue components and a plain script build. New objects: a box of packs, an envelope, a blister pack.
+
+Known weak spots, to fix along the way:
+
+- The `holo` finish over a picture is too loud and hides the picture.
+- On ordinary-density screens the crimped ends of the pack look noisy.
+- A card at rest costs more of the main thread than it needs to, because it sways.
+- HTML placed on a card shows through a card lying over it, so visible HTML is best kept to the top card.
 
 Smaller items kept for later: a two-image blend on a card face that follows tilt, and a second art layer with parallax.

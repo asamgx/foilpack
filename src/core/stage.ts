@@ -179,7 +179,9 @@ export function createStage(els: StageElements, initial: StageOptions = {}): Sta
     for (const it of items)
       if (all || !it.opts.theme) {
         it.backKey = "";
-        forget(it);
+        // The old face stays on show until the new one is ready, unless the card waits to be asked.
+        if (it.opts.lazy) forget(it);
+        else repaintOne(it);
       }
     wake();
   }
@@ -743,11 +745,13 @@ export function createStage(els: StageElements, initial: StageOptions = {}): Sta
     update(next) {
       const themeChanged = next.theme !== undefined && next.theme !== opts.theme;
       const was = light();
+      const drawnAs = `${resolution()}x${cardA()}`;
       opts = { ...opts, ...next };
       pack.update(next);
       // Cards that take the stage's theme are repainted; cards with a theme of their own
       // are left alone, unless the whole look switched between light and dark.
-      if (was !== light()) repaint(true);
+      // A new card shape or resolution means every face is the wrong size.
+      if (was !== light() || drawnAs !== `${resolution()}x${cardA()}`) repaint(true);
       else if (themeChanged) repaint(false);
       sizeOverlays();
     },

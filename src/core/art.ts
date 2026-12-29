@@ -3,7 +3,7 @@ import type { PackArtInfo, PackDesign, PackLogo, PackPattern, PackSlot } from ".
 /** Share of the pack's height taken by each crimped end. Must match the shader. */
 export const CRIMP = 0.07;
 
-export const DEFAULT_COLORS = ["#111015", "#1f1d28", "#c9a45c", "#efe4c8"];
+export const DEFAULT_COLORS = ["#111015", "#39364a", "#c9a45c", "#efe4c8"];
 export const DEFAULT_INK = "#ece6d8";
 export const DEFAULT_FOIL = "#e9c877";
 export const DEFAULT_FONT = '"Helvetica Neue", Helvetica, "Segoe UI", Arial, sans-serif';

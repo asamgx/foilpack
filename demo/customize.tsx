@@ -172,11 +172,18 @@ function Pick({ k, label, options, note }: { k: string; label: string; options: 
     </fieldset>
   );
 }
-function Section({ title, hint, open, children }: { title: string; hint?: string; open?: boolean; children: ReactNode }) {
+/** What the stage has to be showing for a section's settings to be seen. */
+type Scene = "sealed" | "torn" | "cards";
+const Show = createContext<(scene: Scene) => void>(() => {});
+
+function Section({ title, hint, open, scene, children }: { title: string; hint?: string; open?: boolean; scene?: Scene; children: ReactNode }) {
+  const show = useContext(Show);
+  // Touching anything in a section brings the stage to where that section's settings show.
+  const bring = () => scene && show(scene);
   return (
     <details open={open}>
       <summary><span>{title}{hint ? <small>{hint}</small> : null}</span></summary>
-      <div className="body">{children}</div>
+      <div className="body" onInputCapture={bring} onClickCapture={bring}>{children}</div>
     </details>
   );
 }
@@ -264,6 +271,9 @@ function App() {
   const [fonts, setFonts] = useState(false);
   const [upload, setUpload] = useState<{ pack?: string; card?: string }>({});
   const [copied, setCopied] = useState(false);
+  // Held half torn while tear settings are being tried, unless the tear is being driven by hand.
+  const [held, setHeld] = useState(false);
+  const opened = useRef(false);
 
   useEffect(() => {
     siteLooks().then(setExtra, (err) => console.warn("The site's look could not be loaded", err));
@@ -354,7 +364,7 @@ function App() {
     dropOnOpen: str("dropOnOpen") === "Wrapper stays" ? false : undefined,
     label: str("label"),
     seed: num("seed"),
-    open: num("open"),
+    open: num("open") ?? (held ? 0.55 : undefined),
     openThreshold: num("openThreshold"),
     aspect: num("aspect"),
     fit: num("fit") ?? 0.46,
@@ -427,8 +437,25 @@ function App() {
     const spring = L.turn ?? (move.stiffness || move.damping ? move : undefined);
     return spring ? c.to({ rotY: (Math.round(c.pose.rotY / Math.PI) + 1) * Math.PI }, spring) : flip(c);
   };
+  // Brings the stage to where a section's settings can be seen.
+  const show = (scene: Scene) => {
+    if (scene === "torn") {
+      if (opened.current) sealAgain();
+      setHeld(true);
+      setSaid("Held half torn so tear settings show. Press Seal again to let go.");
+    } else if (held) {
+      setHeld(false);
+    }
+    if (scene === "cards" && !opened.current) {
+      setHeld(false);
+      stage.current?.open();
+    }
+    if (scene === "sealed" && opened.current) sealAgain();
+  };
   const sealAgain = () => {
     setShown(-1);
+    setHeld(false);
+    opened.current = false;
     stage.current?.reset();
     stack(cards());
     setSaid("Sealed again.");
@@ -468,6 +495,7 @@ function App() {
 
   return (
     <Settings.Provider value={{ set, put }}>
+      <Show.Provider value={show}>
       <div className="top">
         <Stage
           ref={stage}
@@ -477,6 +505,7 @@ function App() {
           onTearStart={() => setSaid("onTearStart")}
           onTearEnd={(will) => setSaid(will ? "onTearEnd(true): let go far enough, it opens." : "onTearEnd(false): let go early, it springs shut.")}
           onOpen={async () => {
+            opened.current = true;
             setSaid("onOpen. The cards rise and fan out. Tap a card to bring it forward, tap again to turn it.");
             await rise(cards(), L.rise);
             await layOut("fan");
@@ -539,7 +568,7 @@ function App() {
           <Pick k="scheme" label="scheme" options={["auto", "dark", "light"]} note="auto: styles with a light look (Default, Flagship) use it on a light page." />
         </Section>
 
-        <Section title="Words on the pack" hint="design.title, kicker…">
+        <Section title="Words on the pack" hint="design.title, kicker…" scene="sealed">
           <Text k="words.title" label="title" def="Unwrapped" />
           <Text k="words.kicker" label="kicker" def="Series 01" />
           <Text k="words.edition" label="edition" def="2026" />
@@ -552,18 +581,18 @@ function App() {
           <Text k="label" label="label (for screen readers)" def="Open the pack" />
         </Section>
 
-        <Section title="Colours" hint="design.colors, ink, foil, glow">
+        <Section title="Colours" hint="design.colors, ink, foil, glow" scene="sealed">
           {SWATCHES.map((name, i) => (
             <Colour key={i} k={`colors.${i}`} label={`colors[${i}] ${name}`} def={/^#[0-9a-f]{6}$/i.test(baseColours[i] ?? "") ? baseColours[i] : "#888888"} />
           ))}
           <Colour k="ink" label="ink" def={L.theme?.ink ?? DEFAULT_INK} />
           <Colour k="foil" label="foil" def={L.theme?.foil ?? DEFAULT_FOIL} />
-          <Colour k="glow.color" label="glow" def="#fff1c9" />
+          <div onInputCapture={() => show("torn")}><Colour k="glow.color" label="glow" def="#fff1c9" /></div>
           <Pick k="glow" label="Light behind the pack as it opens" options={["On", "Off"]} />
-          <p className="note">Colours you set are never swapped for the page's light or dark look.</p>
+          <p className="note">colors[0] is the ground. colors[1] is the band, split or stripes of the ground pattern, so it shows once a pattern other than plain is chosen. colors[2] and colors[3] are used by the colour strip and by card frames. The glow shows while the pack is being torn. Colours you set are never swapped for the page's light or dark look.</p>
         </Section>
 
-        <Section title="Mark, ground and picture" hint="logo, stamp, pattern, art">
+        <Section title="Mark, ground and picture" hint="logo, stamp, pattern, art" scene="sealed">
           <Pick k="logo" label="logo" options={["Sample mark", "None"]} />
           <Pick k="logo.mode" label="logo.mode" options={["stroke", "fill"]} />
           <Num k="logo.strokeWidth" label="logo.strokeWidth" min={2} max={14} step={1} def={6} />
@@ -577,7 +606,7 @@ function App() {
           <Pick k="artMask" label="artMask: foil on the picture" options={["None", "Sample foil"]} note="A mask says what the picture is made of: red is bare metal, green rainbow foil, blue raised." />
         </Section>
 
-        <Section title="Layout" hint="design.layout">
+        <Section title="Layout" hint="design.layout" scene="sealed">
           <Pick k="layout" label="The built-in pieces" options={["As set below", "None of it"]} />
           <fieldset>
             <legend>Piece</legend>
@@ -597,7 +626,7 @@ function App() {
           <p className="note">Positions are shares of the pack's width and height. Styles that print the whole pack themselves ignore the layout.</p>
         </Section>
 
-        <Section title="Finish" hint="design.finish">
+        <Section title="Finish" hint="design.finish" scene="sealed">
           <Pick k="finishName" label="By name" options={["Style's own", "metal", "holo", "gloss", "satin", "film"]} />
           <p className="note">Or by numbers. Moving any of these takes over from the name.</p>
           <Num k="finish.metal" label="metal" min={0} max={1} def={1} />
@@ -606,16 +635,17 @@ function App() {
           <Num k="finish.rough" label="rough" min={0} max={1} def={0.34} />
         </Section>
 
-        <Section title="Foil" hint="creases, seed">
+        <Section title="Foil" hint="creases, seed" scene="sealed">
           <Num k="creases.amount" label="creases.amount" min={0} max={2} def={1} />
           <Num k="creases.size" label="creases.size" min={0.5} max={2} def={1} />
           <Num k="creases.pleats" label="creases.pleats" min={0} max={2} def={1} />
           <Num k="creases.ribs" label="creases.ribs" min={0} max={2} def={1} />
+          <p className="note">Pleats and ribs are fine detail at the two sealed ends. They are easier to see with fit turned up under Shape and size.</p>
           <Num k="seed" label="seed" min={1} max={60} step={1} def={1} />
           <p className="note">Each seed is a different set of creases and a different tear line.</p>
         </Section>
 
-        <Section title="Tear" hint="tear, control, open">
+        <Section title="Tear" hint="tear, control, open" scene="torn">
           <Pick k="control" label="control" options={["tear", "orbit"]} note="orbit: dragging turns the pack right round, a tap opens it." />
           <Pick k="tearDirection" label="tearDirection" options={["ltr", "rtl"]} />
           <Num k="tear.at" label="tear.at" min={0.09} max={0.3} def={0.12} />
@@ -627,7 +657,7 @@ function App() {
           <Pick k="dropOnOpen" label="dropOnOpen" options={["Wrapper drops", "Wrapper stays"]} />
         </Section>
 
-        <Section title="Shape and size" hint="shape, aspect, fit">
+        <Section title="Shape and size" hint="shape, aspect, fit" scene="sealed">
           <Num k="shape.puff" label="shape.puff" min={0} max={0.3} def={0.095} />
           <Num k="shape.waist" label="shape.waist" min={0} max={0.15} def={0.045} />
           <Num k="shape.teeth" label="shape.teeth" min={4} max={60} step={1} def={26} />
@@ -651,11 +681,11 @@ function App() {
         <Section title="Light" hint="light">
           <Num k="light.angle" label="light.angle" min={-180} max={180} step={1} def={0} />
           <Num k="light.exposure" label="light.exposure" min={0.5} max={1.6} def={1} />
-          <Num k="light.lip" label="light.lip" min={0} max={2} def={1} />
+          <div onInputCapture={() => show("torn")}><Num k="light.lip" label="light.lip" min={0} max={2} def={1} /></div>
           <p className="note">One light for the pack and every card on the stage.</p>
         </Section>
 
-        <Section title="Cards" hint="StageCard, cardWidth…">
+        <Section title="Cards" hint="StageCard, cardWidth…" scene="cards">
           {L.deck ? <p className="note">This style brings its own five cards and words.</p> : (
             <>
               <Num k="count" label="How many" min={1} max={12} step={1} def={5} />
@@ -685,6 +715,7 @@ function App() {
           <Num k="card.bend" label="bend" min={0} max={3} def={L.card?.bend ?? 1} />
           <Num k="card.shadow" label="shadow" min={0} max={1} def={0.5} />
           <Pick k="card.shadowOff" label="shadow at all" options={["On", "Off"]} />
+          <p className="note">Shadows are dark, so they only show on a light page: switch the page under Style.</p>
           <Num k="card.seed" label="seed" min={1} max={60} step={1} def={1} />
           <Pick k="card.interactive" label="interactive: lean towards a mouse" options={["On", "Off"]} />
           <Pick k="card.lazy" label="lazy: not painted until load()" options={["Off", "On"]} />
@@ -693,7 +724,7 @@ function App() {
           <Num k="cardResolution" label="cardResolution" min={256} max={1024} step={128} def={512} />
         </Section>
 
-        <Section title="Moves" hint="fan, pile, deal, to()">
+        <Section title="Moves" hint="fan, pile, deal, to()" scene="cards">
           <p className="note">The buttons under the pack run fan(), pile(), deal() and flip(). These change how they feel.</p>
           <Num k="move.stagger" label="stagger (ms)" min={0} max={200} step={5} def={45} />
           <Num k="move.stiffness" label="stiffness (turning)" min={30} max={400} step={5} def={110} />
@@ -739,6 +770,7 @@ function App() {
         </p>
         <p className="note">foilpack {VERSION} · screen {window.innerWidth}×{window.innerHeight} at {window.devicePixelRatio}x</p>
       </div>
+      </Show.Provider>
     </Settings.Provider>
   );
 }

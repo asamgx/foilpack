@@ -280,7 +280,8 @@ void main(){
   } else {
     vec3 m = texture(u_mask, auv).rgb;
     float holo = clamp(u_holo*(1.-.5*m.r)+m.g, 0., 1.);
-    float metal = clamp(u_metal+m.r+m.g*.8, 0., 1.);
+    // Rainbow is a kind of foil, so asking for it shows some metal even where none was asked for.
+    float metal = clamp(u_metal+u_holo*.5+m.r+m.g*.8, 0., 1.);
     col = foilShade(texture(u_art, auv).rgb, m.r, metal, holo, uv.y*.7+uv.x*.25+bk.b*.5, u_coat, u_rough, N, N, V);
     // Light spilling over the lip of the open pack.
     vec3 lip = vec3(1.,.92,.7)*torn*exp(min(s, 0.)/.07)*.55*u_glow*(1.-u_pass);
