@@ -30,7 +30,7 @@ The customization demo (`npm run playground`), grown into the way people design 
 - [x] Touching a setting brings the stage to where it shows: half torn for tear settings, opened for card settings.
 - [x] The current settings written out as code.
 - [x] Settings the current style ignores are greyed out, with the reason. For everything printed on the pack this is tested, not listed: the playground redraws the printing with the setting changed and greys it out if nothing differs, so it holds for your own printing too. Motion settings that cancel each other are greyed out by rule. Not covered: words on a card that a card frame does not print.
-- [ ] Settings kept in the page address, so a design can be sent as a link.
+- [x] Settings kept in the page address, so a design can be sent as a link. The link holds the style, the page, the example and every changed setting. A picture chosen from the device is not in it.
 - [ ] The result written out for React, for plain JavaScript and as JSON, and read back in.
 - [ ] Ready-made starting points.
 - [ ] Controls for motion checked the way the others were. They only show while the pack is touched, so the script that compared pictures could not cover them.

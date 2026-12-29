@@ -92,3 +92,31 @@ test("the customization demo greys out what the chosen style does not print, and
   await expect(page.locator('[id="words.title-why"]')).toContainText("turned off under Layout");
   await expect(ground).toBeEnabled();
 });
+
+test("the customization demo opens a design from its address and keeps the address up to date", async ({ page }) => {
+  await page.goto("/customize.html#look=Ticket&page=light&words.title=Hello+there&words.edition='2031&finish.metal=0.25");
+  await page.waitForSelector("canvas");
+  await page.evaluate(() => document.querySelectorAll("details").forEach((d) => (d.open = true)));
+  await expect(page.getByRole("button", { name: "Ticket", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("button", { name: "Light page", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator('[id="words.title"]')).toHaveValue("Hello there");
+  await expect(page.locator('[id="words.edition"]')).toHaveValue("2031");
+  await expect(page.locator('[id="finish.metal"]')).toHaveValue("0.25");
+  await expect(page.locator("pre").last()).toContainText('title: "Hello there"');
+
+  await page.locator('[id="tear.ragged"]').fill("1.5");
+  await page.getByRole("button", { name: "Classic", exact: true }).click();
+  await expect.poll(() => page.evaluate(() => location.hash)).toContain("tear.ragged=1.5");
+  await expect.poll(() => page.evaluate(() => location.hash)).toContain("look=Classic");
+
+  await page.reload();
+  await page.waitForSelector("canvas");
+  await expect(page.getByRole("button", { name: "Classic", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await page.evaluate(() => document.querySelectorAll("details").forEach((d) => (d.open = true)));
+  await expect(page.locator('[id="tear.ragged"]')).toHaveValue("1.5");
+
+  await page.getByRole("button", { name: "Reset all" }).click();
+  await page.getByRole("button", { name: "Flagship", exact: true }).click();
+  await page.getByRole("button", { name: "Dark page", exact: true }).click();
+  await expect.poll(() => page.evaluate(() => location.hash)).toBe("");
+});

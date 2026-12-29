@@ -9,6 +9,7 @@ On npm as `@asamgx/foilpack` from 0.7.8. Versions before that were local builds 
 ### Changed
 
 - The playground greys out a setting the chosen style does not use, and says why: the style prints the whole pack itself, the piece is removed, there is no picture yet. It finds out by redrawing the pack's printing with the setting changed, so it is right for a printing of your own as well.
+- The playground keeps the design in the page address. Copy the address, or press Copy link, and it opens the same design: style, page, example and every changed setting. A picture chosen from your device is left out.
 
 ## 0.8.0 - 2026-12-29
 
