@@ -4,6 +4,27 @@ What changed in each version of foilpack, newest first. The format follows [Keep
 
 Nothing has been published to npm yet. Versions so far are local builds.
 
+## 0.7.2 - 2026-12-29
+
+All of these come from the personal site being tried on a real phone.
+
+### Fixed
+
+- The outline of a card flashed bright for a frame or two as the card began to turn. The light on a card's cut edge is now part of the lacquer: it uses the same bowed normal, so a lamp runs round the outline instead of lighting all of it at once, it is added as light with the same roll-off, and it scales with `coat`. With `coat: 0` there is none.
+- A card that was on screen before its picture was ready showed the shared back and then popped to its face. The face now fades in over 220 ms.
+- A finger moving over a card on a stage made it lean, as a mouse does, so cards tilted and caught the light during a swipe. Touch no longer makes cards lean.
+- After `reset()`, the HTML of cards that had been laid out stayed where it was, over the sealed pack, and took the touches meant for tearing it. A card that is not drawn now has its HTML hidden and lets pointers through.
+
+### Changed
+
+- Cards on a stage are painted one at a time with a pause between them, and each card's work is split over two frames. Before, two were painted at once, back to back. Cards that are on screen go first.
+- Cards are painted ahead of time in quiet moments while the pack is still sealed, so opening it finds them ready. Before, a card was painted when it was first seen. `lazy` cards still wait for `load()`.
+- Pictures given as addresses start downloading as soon as a card is queued, side by side.
+
+### Documented
+
+- `to()` applies `order` when the move starts, which is after `delay`.
+
 ## 0.7.1 - 2026-12-29
 
 ### Fixed

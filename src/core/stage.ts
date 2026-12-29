@@ -32,7 +32,11 @@ export interface MoveOptions {
   damping?: number;
   /** Milliseconds to wait before starting. */
   delay?: number;
-  /** Stacking order to switch to when the move starts. Higher is in front; below 0 is behind the pack's front. */
+  /**
+   * Stacking order to switch to when the move starts, which is after `delay`. Higher is in
+   * front; below 0 is behind the pack's front. To change the order at once and move later,
+   * call `set({}, order)` first.
+   */
   order?: number;
 }
 
@@ -90,6 +94,8 @@ export interface StageElements extends PackElements {
   overlays: HTMLElement;
 }
 
+/** How long a face takes to fade in over its stand-in. */
+const FADE_MS = 220;
 const N = 8;
 const KEYS = ["x", "y", "z", "rotX", "rotY", "rotZ", "scale", "inPack"] as const;
 
@@ -107,6 +113,16 @@ interface Item {
   backKey: string;
   state: "none" | "loading" | "ready" | "failed";
   loaded: Promise<void> | null;
+  /** Resolves `loaded`. */
+  done: (() => void) | null;
+  /** Wanted now, not just painted ahead of time. */
+  urgent: boolean;
+  /** Already painted ahead once; not done again after `unload()`. */
+  ahead: boolean;
+  /** Its stand-in has been drawn where the face should be. */
+  stoodIn: boolean;
+  /** When the face arrived and began to fade in over the stand-in, or 0. */
+  fadeAt: number;
   /** Resolves the move that is under way. */
   settle: ((arrived: boolean) => void) | null;
   /** Resolves a move that is still waiting out its delay. */
@@ -181,8 +197,23 @@ export function createStage(els: StageElements, initial: StageOptions = {}): Sta
 
   // ---------------------------------------------------------------- art, loaded when first seen
 
-  const waiting: Item[] = [];
-  let running = 0;
+  // Cards are painted one at a time with a breath between them, and each card's work is
+  // split over two frames, so a deck arriving never stalls the animation. Cards that can
+  // be seen go first. The rest are painted ahead in quiet moments while the pack is still
+  // sealed, so that opening it finds them ready.
+  const queue: Item[] = [];
+  let working = false;
+  const breath = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+  const nextFrame = () => new Promise<void>((r) => requestAnimationFrame(() => r()));
+  const warmed = new Set<string>();
+  /** Starts fetching a picture now, so pictures arrive side by side while painting takes turns. */
+  function warm(src: unknown) {
+    if (typeof src !== "string" || src.trimStart().startsWith("<") || warmed.has(src)) return;
+    warmed.add(src);
+    const el = new Image();
+    el.crossOrigin = "anonymous";
+    el.src = src;
+  }
   function resolution() {
     return opts.cardResolution ?? (Math.min(window.innerWidth, window.innerHeight) < 500 ? 384 : 512);
   }
@@ -192,60 +223,105 @@ export function createStage(els: StageElements, initial: StageOptions = {}): Sta
     if (!o.theme || o.back) return `own:${it.id}`;
     return JSON.stringify([o.theme.name, o.theme.colors, o.theme.ink, o.theme.foil, o.content?.logo]);
   }
-  function ensure(it: Item): Promise<void> {
-    if (it.loaded) return it.loaded;
-    it.state = "loading";
-    it.loaded = new Promise<void>((done) => {
-      const run = async () => {
-        running++;
-        try {
-          const o = merged(it);
-          const L = cardLook(o);
-          const w = resolution();
-          const h = Math.round(w * cardA());
-          it.backKey = backKeyOf(it);
-          const faces = await paintCardFaces(o, css, w, h, { front: true, back: !backs.has(it.backKey) });
-          while (!destroyed && layer && !layer.ready()) await new Promise((r) => requestAnimationFrame(r));
-          if (destroyed || !layer || it.state !== "loading") return;
-          const set = { aspect: cardA(), seed: o.seed ?? 1, pattern: Math.max(0, HOLO_PATTERNS.indexOf(L.holoPattern)), texture: Math.max(0, CARD_TEXTURES.indexOf(L.texture)) };
-          it.front ??= layer.createFace();
-          layer.setFace(it.front, faces.front![0], faces.front![1], set);
-          if (faces.back && !backs.has(it.backKey)) {
-            const face = layer.createFace();
-            // A shared back takes the theme's own look, not this card's rarity.
-            const base = o.back ? L : cardLook({ ...o, content: undefined });
-            layer.setFace(face, faces.back[0], faces.back[1], { ...set, pattern: Math.max(0, HOLO_PATTERNS.indexOf(base.holoPattern)), texture: Math.max(0, CARD_TEXTURES.indexOf(base.texture)) });
-            backs.set(it.backKey, face);
-          }
-          it.state = "ready";
-          wake();
-        } catch (err) {
-          // Remembered as failed, so the next frame does not try again. `load()` and `update()` do.
-          it.state = "failed";
-          it.loaded = null;
-          if (typeof console !== "undefined") console.warn("foilpack: card art failed to load", err);
-        } finally {
-          running--;
-          done();
-          const next = waiting.shift();
-          if (next) void ensureRun(next);
-        }
-      };
-      // Two at a time, so a stack of cards does not stall the page as it appears.
-      if (running < 2) void run();
-      else {
-        (it as Item & { run?: () => Promise<void> }).run = run;
-        waiting.push(it);
+  /** Has a card painted. `urgent` is for a card that is on screen or was asked for by name. */
+  function ensure(it: Item, urgent = true): Promise<void> {
+    if (it.loaded) {
+      // Wanted sooner than planned: move it up, behind the others that are wanted now.
+      if (urgent && !it.urgent) {
+        const at = queue.indexOf(it);
+        if (at >= 0) queue.splice(at, 1), enqueue(it, true);
+        else it.urgent = true;
       }
-    });
+      return it.loaded;
+    }
+    it.state = "loading";
+    it.loaded = new Promise<void>((done) => (it.done = done));
+    warm(it.opts.art);
+    warm(it.opts.artMask);
+    enqueue(it, urgent);
+    void work();
     return it.loaded;
   }
-  const ensureRun = (it: Item) => (it as Item & { run?: () => Promise<void> }).run?.();
+  function enqueue(it: Item, urgent: boolean) {
+    it.urgent = urgent;
+    if (!urgent) return void queue.push(it);
+    let i = 0;
+    while (i < queue.length && queue[i].urgent) i++;
+    queue.splice(i, 0, it);
+  }
+  async function work() {
+    if (working) return;
+    working = true;
+    while (queue.length && !destroyed) {
+      const it = queue.shift()!;
+      await paint(it);
+      it.done?.();
+      it.done = null;
+      // Cards waiting to be seen follow quickly; cards painted ahead of time take it easy.
+      if (queue.length) await breath(queue[0].urgent ? 30 : 90);
+    }
+    working = false;
+  }
+  async function paint(it: Item) {
+    try {
+      const o = merged(it);
+      const L = cardLook(o);
+      const w = resolution();
+      const h = Math.round(w * cardA());
+      it.backKey = backKeyOf(it);
+      const faces = await paintCardFaces(o, css, w, h, { front: true, back: !backs.has(it.backKey) });
+      // Drawing the faces and sending them to the graphics card go in separate frames.
+      await nextFrame();
+      while (!destroyed && layer && !layer.ready()) await nextFrame();
+      if (destroyed || !layer || it.state !== "loading") return;
+      const set = { aspect: cardA(), seed: o.seed ?? 1, pattern: Math.max(0, HOLO_PATTERNS.indexOf(L.holoPattern)), texture: Math.max(0, CARD_TEXTURES.indexOf(L.texture)) };
+      it.front ??= layer.createFace();
+      layer.setFace(it.front, faces.front![0], faces.front![1], set);
+      if (faces.back && !backs.has(it.backKey)) {
+        const face = layer.createFace();
+        // A shared back takes the theme's own look, not this card's rarity.
+        const base = o.back ? L : cardLook({ ...o, content: undefined });
+        layer.setFace(face, faces.back[0], faces.back[1], { ...set, pattern: Math.max(0, HOLO_PATTERNS.indexOf(base.holoPattern)), texture: Math.max(0, CARD_TEXTURES.indexOf(base.texture)) });
+        backs.set(it.backKey, face);
+      }
+      it.state = "ready";
+      // If its stand-in has been on screen, the face fades in over it instead of popping.
+      it.fadeAt = it.stoodIn ? performance.now() : 0;
+      it.stoodIn = false;
+      wake();
+    } catch (err) {
+      // Remembered as failed, so the next frame does not try again. `load()` and `update()` do.
+      if (it.state === "loading") {
+        it.state = "failed";
+        it.loaded = null;
+      }
+      if (typeof console !== "undefined") console.warn("foilpack: card art failed to load", err);
+    }
+  }
+  /** Paints the cards that were not asked to wait, once the page has had a moment to settle. */
+  let ahead = 0;
+  function paintAhead() {
+    if (ahead || destroyed) return;
+    const go = () => {
+      ahead = 0;
+      if (destroyed || !layer) return;
+      for (const it of items) if (it.state === "none" && !it.opts.lazy && !it.ahead) (it.ahead = true), void ensure(it, false);
+    };
+    const idle = (window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number }).requestIdleCallback;
+    ahead = idle ? idle(go, { timeout: 1500 }) : window.setTimeout(go, 400);
+  }
   function forget(it: Item) {
     if (it.front && layer) layer.deleteFace(it.front);
     it.front = null;
     it.state = "none";
     it.loaded = null;
+    it.fadeAt = 0;
+    it.stoodIn = false;
+    // Anyone waiting on a load that will no longer happen is let go.
+    const at = queue.indexOf(it);
+    if (at >= 0) queue.splice(at, 1);
+    it.done?.();
+    it.done = null;
   }
 
   // ---------------------------------------------------------------- movement
@@ -298,7 +374,7 @@ export function createStage(els: StageElements, initial: StageOptions = {}): Sta
     return busy;
   }
 
-  const d: CardDraw = { rotX: 0, rotY: 0, rotZ: 0, width: 1, x: 0, y: 0, z: 0, aspect: 1.4, corner: 0.045, bend: 0.012, viewH: 1, canvasAR: 1, metal: 0, holo: 0, coat: 1, rough: 0.15, edge: [0.8, 0.6, 0.2], shadow: 0, thick: 1, lightAngle: 0, exposure: 1 };
+  const d: CardDraw = { rotX: 0, rotY: 0, rotZ: 0, width: 1, x: 0, y: 0, z: 0, aspect: 1.4, corner: 0.045, bend: 0.012, viewH: 1, canvasAR: 1, metal: 0, holo: 0, coat: 1, rough: 0.15, edge: [0.8, 0.6, 0.2], shadow: 0, thick: 1, lightAngle: 0, exposure: 1, alpha: 1 };
 
   function drawCards(behindPack: boolean) {
     if (!layer || !layer.ready()) return;
@@ -310,18 +386,36 @@ export function createStage(els: StageElements, initial: StageOptions = {}): Sta
       sorted.forEach((it, i) => it.overlay.toggleAttribute("data-pk-top", i === sorted.length - 1 && it.order >= 0));
     }
     const sealed = frame.open === 0 && !frame.opened;
+    let fading = false;
     const cx = Math.cos(frame.tiltX), sx = Math.sin(frame.tiltX), cy = Math.cos(frame.tiltY), sy = Math.sin(frame.tiltY);
     for (const it of sorted) {
       if (it.order < 0 !== behindPack) continue;
       const k = it.cur[7];
-      // Inside a sealed pack nothing can be seen, so nothing is loaded or drawn.
-      if (k > 0.999 && sealed) continue;
+      // Inside a sealed pack nothing can be seen, so nothing is loaded or drawn, and the
+      // card's HTML is put out of the way: left where it last was, it would cover the pack
+      // and take the touches meant for tearing it.
+      if (k > 0.999 && sealed) {
+        tuck(it);
+        continue;
+      }
       let face = it.front;
+      let under: Face | null = null;
+      let fade = 1;
       if (it.state !== "ready" || !face) {
-        if (it.state === "none" && !it.opts.lazy) void ensure(it);
-        // Not loaded yet: stand in with the shared card back, if one exists by now.
+        // On screen and not painted yet: it goes to the front of the queue.
+        if ((it.state === "none" || (it.state === "loading" && !it.urgent)) && !it.opts.lazy) void ensure(it);
+        // Until then the shared card back stands in, if one exists by now.
         face = backs.get((it.backKey ||= backKeyOf(it))) ?? null;
         if (!face) continue;
+        it.stoodIn = true;
+      } else if (it.fadeAt) {
+        // The face has just arrived where its stand-in was showing: it fades in over it.
+        fade = (performance.now() - it.fadeAt) / FADE_MS;
+        under = fade < 1 ? (backs.get(it.backKey) ?? null) : null;
+        if (!under) {
+          it.fadeAt = 0;
+          fade = 1;
+        } else fading = true;
       }
       // While inside, the card is carried by the pack: turned about the pack's middle and bobbing with it.
       let x = it.cur[0], y = it.cur[1], z = it.cur[2];
@@ -361,9 +455,17 @@ export function createStage(els: StageElements, initial: StageOptions = {}): Sta
       // Cards on a stage are lit by the stage's room, the same one as the pack.
       d.lightAngle = (within("light.angle", opts.light?.angle, -180, 180, 0) * Math.PI) / 180;
       d.exposure = within("light.exposure", opts.light?.exposure, 0.5, 1.6, 1);
+      d.alpha = 1;
+      if (under) {
+        layer.draw(under, under, d);
+        d.shadow = 0;
+        d.alpha = fade * fade * (3 - 2 * fade);
+      }
       layer.draw(face, backs.get(it.backKey) ?? face, d);
       place(it, d, k);
     }
+    // A fade needs frames until it is done.
+    if (fading) wake();
   }
 
   /**
@@ -389,6 +491,14 @@ export function createStage(els: StageElements, initial: StageOptions = {}): Sta
   }
 
   /** Puts a card's HTML where the card was just drawn. Writes only when something moved. */
+  /** Hides a card's HTML and lets pointers through it, for a card that is not being drawn. */
+  function tuck(it: Item) {
+    if (it.css === "away") return;
+    it.css = "away";
+    it.overlay.style.opacity = "0";
+    it.overlay.style.pointerEvents = "none";
+  }
+
   function place(it: Item, p: CardDraw, k: number) {
     const s = it.cur[6];
     const next =
@@ -427,11 +537,13 @@ export function createStage(els: StageElements, initial: StageOptions = {}): Sta
     gl = canvas.getContext("webgl2");
     layer = gl ? new CardLayer(gl) : null;
     backs.clear();
+    // Everything painted went with the old context. Start again, ahead of time as before.
     for (const it of items) {
       it.front = null;
-      it.state = "none";
-      it.loaded = null;
+      it.ahead = false;
+      forget(it);
     }
+    paintAhead();
     opts.onContext?.(!!layer);
     wake();
   };
@@ -458,6 +570,11 @@ export function createStage(els: StageElements, initial: StageOptions = {}): Sta
       backKey: "",
       state: "none",
       loaded: null,
+      done: null,
+      urgent: false,
+      ahead: false,
+      stoodIn: false,
+      fadeAt: 0,
       settle: null,
       queued: null,
       moving: false,
@@ -491,7 +608,8 @@ export function createStage(els: StageElements, initial: StageOptions = {}): Sta
       resort = true;
     };
     const onMove = (e: PointerEvent) => {
-      if (!it.opts.interactive) return;
+      // A finger passing over a card is a swipe or a scroll, not a look at the card.
+      if (!it.opts.interactive || e.pointerType === "touch") return;
       it.hover = true;
       it.hx = (e.offsetX / (el.offsetWidth || 1)) * 2 - 1;
       it.hy = (e.offsetY / (el.offsetHeight || 1)) * 2 - 1;
@@ -573,6 +691,7 @@ export function createStage(els: StageElements, initial: StageOptions = {}): Sta
       },
     };
     items.push(it);
+    paintAhead();
     resort = true;
     sizeOverlays();
     return it.api;

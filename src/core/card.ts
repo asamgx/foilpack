@@ -195,7 +195,7 @@ const float CAM = ${CAMERA};
 uniform sampler2D u_art, u_mask, u_bake;
 uniform vec2 u_size;
 uniform vec3 u_edge;
-uniform float u_corner, u_metal, u_holo, u_coat, u_rough, u_edgePass, u_back, u_shadow;
+uniform float u_corner, u_metal, u_holo, u_coat, u_rough, u_edgePass, u_back, u_shadow, u_alpha;
 in vec2 v_uv; in vec3 v_p; in vec3 v_n; in vec3 v_t; in vec3 v_b; in vec3 v_ng;
 out vec4 o;
 ${STUDIO}
@@ -230,12 +230,16 @@ void main(){
     float holo = clamp(u_holo*(1.-.5*m.r)+m.g, 0., 1.)*bk.a;
     float metal = clamp(u_metal+m.r+m.g*.8, 0., 1.);
     col = foilShade(texture(u_art, uv).rgb, m.r, metal, holo, bk.b+uv.y*.7+uv.x*.25, u_coat, u_rough, N, NG, V);
-    // The cut edge of the card catches a little light.
-    vec3 rim = toScreen(env(reflect(-V, N), .3)*smoothstep(-.01, 0., sd)*.1);
-    o = vec4((1.-(1.-col)*(1.-rim))*a, a);
+    // The cut edge of the card catches a little light. It is part of the lacquer: it uses
+    // the same bowed normal, so a lamp runs round the outline instead of lighting all of it
+    // in one frame, it is added as light with the same roll-off, and with no coat there is none.
+    vec3 rim = env(reflect(-V, NG), min(u_rough+.3, 1.))*smoothstep(-.01, 0., sd)*.07*u_coat;
+    rim /= 1.+rim;
+    col = pow(1.-(1.-pow(col, vec3(2.2)))*(1.-rim), vec3(1./2.2));
+    o = vec4(col*a, a)*u_alpha;
     return;
   }
-  o = vec4(toScreen(col)*a, a);
+  o = vec4(toScreen(col)*a, a)*u_alpha;
 }`;
 
 export interface Face {
@@ -272,6 +276,8 @@ export interface CardDraw {
   /** The studio lights turned round the card, in radians. */
   lightAngle: number;
   exposure: number;
+  /** 1 is solid. Less lets what is underneath show through, for fading a face in. */
+  alpha: number;
 }
 
 /** Draws cards on a WebGL context it is given, so several cards (and a pack) can share one. */
@@ -379,6 +385,7 @@ export class CardLayer {
     gl.uniform1f(u.u_rough, d.rough);
     gl.uniform1f(u.u_lightAngle, d.lightAngle);
     gl.uniform1f(u.u_exposure, d.exposure);
+    gl.uniform1f(u.u_alpha, d.alpha);
     gl.uniform1i(u.u_art, 0);
     gl.uniform1i(u.u_mask, 1);
     gl.uniform1i(u.u_bake, 2);
@@ -721,7 +728,7 @@ export function createCard(els: CardElements, initial: CardOptions = {}): CardHa
 
   let edgeKey = "";
   let edgeRgb: [number, number, number] = [0.8, 0.6, 0.2];
-  const drawArgs: CardDraw = { rotX: 0, rotY: 0, rotZ: 0, width: 1, x: 0, y: 0, z: 0, aspect: 1.4, corner: 0.045, bend: 0.012, viewH: 1, canvasAR: 1, metal: 0, holo: 0, coat: 1, rough: 0.15, edge: edgeRgb, shadow: 0.34, thick: 1, lightAngle: 0, exposure: 1 };
+  const drawArgs: CardDraw = { rotX: 0, rotY: 0, rotZ: 0, width: 1, x: 0, y: 0, z: 0, aspect: 1.4, corner: 0.045, bend: 0.012, viewH: 1, canvasAR: 1, metal: 0, holo: 0, coat: 1, rough: 0.15, edge: edgeRgb, shadow: 0.34, thick: 1, lightAngle: 0, exposure: 1, alpha: 1 };
 
   function draw(rotX: number, rotY: number) {
     if (!gl || !layer || !front || !back || !ready) return;

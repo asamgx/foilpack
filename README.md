@@ -156,7 +156,7 @@ const stage = useRef<StageHandle>(null);
 - A `StageCard` takes the stage's `theme` unless it has its own. Changing the stage's `theme` or `design` repaints without a remount.
 - `StageCard`'s ref is the card. Its children are real HTML over the card, turned with it, hidden while the card is in the pack, and they take pointer events in stacking order. `interactive` makes the card lean to the pointer over it.
 - HTML on a card that is underneath shows through the card over it, because every overlay sits above the canvas. The card on top is marked `data-pk-top`, so keep visible HTML to that one, for example `[data-pk-top] .label { opacity: 1 }`.
-- Art is loaded the first time a card can be seen: nothing while the pack is sealed. Cards of one theme share one back. `lazy` holds a card's art until `card.load()`; until then it is drawn as a back. `card.unload()` gives the textures back.
+- Cards are painted ahead of time in quiet moments while the pack is sealed, one at a time with a pause between them, so opening it finds them ready. A card that is on screen goes first, and a face that arrives late fades in. Cards of one theme share one back. `lazy` holds a card's art until `card.load()`; until then it is drawn as a back. `card.unload()` gives the textures back.
 - Memory, calculated: a loaded card front is about 5 MB of textures at the default 512 px (3.3 MB at 384 px, the default on small screens; set `cardResolution` to choose).
 - Without React: `mountStage(host, options)` then `stage.addCard(options)`, from `foilpack/core`.
 
