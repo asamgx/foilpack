@@ -92,7 +92,7 @@ export function checkProgram(gl: WebGL2RenderingContext, prog: WebGLProgram) {
   if (gl.getProgramParameter(prog, gl.LINK_STATUS)) return;
   const log = gl.getProgramInfoLog(prog) ?? "";
   const detail = (gl.getAttachedShaders(prog) ?? []).map((s) => gl.getShaderInfoLog(s)).join("\n");
-  throw new Error(`packui: shader failed to build\n${log}\n${detail}`);
+  throw new Error(`foilpack: shader failed to build\n${log}\n${detail}`);
 }
 
 export function uniformsOf(gl: WebGL2RenderingContext, prog: WebGLProgram) {

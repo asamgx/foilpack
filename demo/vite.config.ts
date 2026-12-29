@@ -5,6 +5,6 @@ import { fileURLToPath } from "node:url";
 export default defineConfig({
   plugins: [react()],
   resolve: {
-    alias: { packui: fileURLToPath(new URL("../src/index.ts", import.meta.url)) },
+    alias: { foilpack: fileURLToPath(new URL("../src/index.ts", import.meta.url)) },
   },
 });

@@ -1,4 +1,4 @@
-// The pack by itself, idle, in a fixed 560 x 700 box. Used to measure packui's cost.
+// The pack by itself, idle, in a fixed 560 x 700 box. Used to measure foilpack's cost.
 const t0 = performance.now();
 const { mountPack } = await import("../../src/core/index");
 const host = document.getElementById("host")!;

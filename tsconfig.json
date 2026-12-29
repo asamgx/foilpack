@@ -10,7 +10,7 @@
     "skipLibCheck": true,
     "noEmit": true,
     "isolatedModules": true,
-    "paths": { "packui": ["./src/index.ts"] }
+    "paths": { "foilpack": ["./src/index.ts"] }
   },
   "include": ["src", "demo"],
   "exclude": ["demo/vite.config.ts"]

@@ -306,7 +306,8 @@ export function createPack(els: PackElements, initial: PackOptions = {}): PackHa
   }
 
   function emit() {
-    if (Math.abs(st.value - st.emitted) < 0.0005) return;
+    const resting = st.value === 0 || st.value === 1;
+    if (st.value === st.emitted || (!resting && Math.abs(st.value - st.emitted) < 0.0005)) return;
     st.emitted = st.value;
     opts.onTear?.(st.value);
   }

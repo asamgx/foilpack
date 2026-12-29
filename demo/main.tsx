@@ -1,6 +1,6 @@
 import { StrictMode, useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { Pack, type PackFinish, type PackHandle, type PackPattern, type TearDirection } from "packui";
+import { Pack, type PackFinish, type PackHandle, type PackPattern, type TearDirection } from "foilpack";
 import "./demo.css";
 
 // The mark from the personal site, as path data in a 100 by 100 box.
@@ -104,7 +104,7 @@ function App() {
       </section>
 
       <aside className="panel">
-        <h1>packui</h1>
+        <h1>foilpack</h1>
         <p className="lead">A foil pack you tear open by hand. No 3D engine.</p>
         <Chips label="Colors" value={palette} options={Object.keys(PALETTES)} onChange={setPalette} />
         <Chips label="Artwork" value={pattern} options={PATTERNS} onChange={setPattern} />

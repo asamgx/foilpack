@@ -599,7 +599,7 @@ export function createCard(els: CardElements, initial: CardOptions = {}): CardHa
       kick();
       if (first) requestAnimationFrame(() => opts.onReady?.());
     } catch (err) {
-      if (typeof console !== "undefined") console.warn("packui: card art failed to load", err);
+      if (typeof console !== "undefined") console.warn("foilpack: card art failed to load", err);
     }
   }
 

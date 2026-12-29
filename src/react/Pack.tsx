@@ -98,10 +98,10 @@ export const Pack = forwardRef<PackHandle, PackProps>(function Pack({ children, 
 
   const css = packStyles(options.aspect, options.fit);
   return (
-    <div ref={host} className={className} style={{ ...css.host, ...style }} data-packui="">
+    <div ref={host} className={className} style={{ ...css.host, ...style }} data-foilpack="">
       <div ref={shadow} style={css.shadow} aria-hidden="true" />
       <div ref={glow} style={css.glow} aria-hidden="true" />
-      <div ref={slot} style={css.slot} data-packui-slot="">
+      <div ref={slot} style={css.slot} data-foilpack-slot="">
         {children}
       </div>
       <canvas ref={canvas} style={css.canvas} aria-hidden="true" />

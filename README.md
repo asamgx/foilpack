@@ -1,4 +1,4 @@
-# packui
+# foilpack
 
 A sealed foil pack for the web that the visitor tears open by hand. One small WebGL 2 program, no 3D engine, no dependencies.
 
@@ -25,7 +25,7 @@ cd /path/to/your/project && npm install /Users/andrewsam/code/packui
 ## React
 
 ```tsx
-import { Pack } from "packui";
+import { Pack } from "foilpack";
 
 <Pack
   design={{
@@ -62,14 +62,14 @@ Other options: `aspect`, `fit`, `seed`, `paused`, `interactive`, `openThreshold`
 ## Without React (Svelte, plain JS)
 
 ```ts
-import { mountPack } from "packui/core";
+import { mountPack } from "foilpack/core";
 
 const pack = mountPack(element, { design: { title: "Tonight" }, onOpen: () => {} });
 pack.slot.append(cardsElement);   // goes behind the pack front
 pack.destroy();
 ```
 
-`packui/core` has no React in it.
+`foilpack/core` has no React in it.
 
 ## Styles (themes)
 
@@ -79,7 +79,7 @@ A theme is one plain object that gives a pack and its cards a matching style. Tw
 - `classic`: the feel of classic collectible cards: bright border, framed picture, name bar, facts, rarity marks. Its own layout, not any existing game's.
 
 ```tsx
-import { Pack, Card, flagship, classic, defineTheme } from "packui";
+import { Pack, Card, flagship, classic, defineTheme } from "foilpack";
 
 <Pack theme={flagship} design={{ title: "Unwrapped", logo }} />
 
@@ -116,7 +116,7 @@ Styles demo: http://localhost:5199/styles.html
 `finish: "film"` is thin plastic film instead of stiff foil: the print keeps its colour everywhere, creases only darken it, and a soft sheen with a tight glint along the creases is added on top. Flat sachet shape with straight sides.
 
 ```ts
-import { mountPack } from "packui/core";
+import { mountPack } from "foilpack/core";
 
 mountPack(host, {
   seed: 3,
@@ -151,7 +151,7 @@ mountPack(host, {
 ## Card
 
 ```tsx
-import { Card } from "packui";
+import { Card } from "foilpack";
 
 <Card
   front={{ color: frontArt, mask: frontMask }}
@@ -172,7 +172,7 @@ import { Card } from "packui";
 - The card uses the same lighting code as the pack (`src/core/glsl.ts`), so they match.
 - `--pk-tilt-x` and `--pk-tilt-y` are set on the children's wrapper.
 - A ref gives `flip()`, `update(options)` and `toBlob({ tilt, width })`, which returns a PNG of the art at a fixed angle. HTML children are not in the image.
-- Without React: `mountCard(element, options)` from `packui/core`.
+- Without React: `mountCard(element, options)` from `foilpack/core`.
 - Today each `Card` has its own WebGL context. The shared stage will put a pack and all its cards in one.
 
 Card demo: http://localhost:5199/card.html
@@ -202,7 +202,7 @@ Card demo: http://localhost:5199/card.html
 
 ## Benchmark
 
-`demo/bench/three.ts` builds the same idle pack the usual way (three.js, physically based material, environment map) so there is something to compare against. `npm run bench:size` reports what each ships; the pages are at `/bench/packui.html` and `/bench/three.html` on the demo server, and each exposes `window.throughput(n)`.
+`demo/bench/three.ts` builds the same idle pack the usual way (three.js, physically based material, environment map) so there is something to compare against. `npm run bench:size` reports what each ships; the pages are at `/bench/foilpack.html` and `/bench/three.html` on the demo server, and each exposes `window.throughput(n)`.
 
 ## Roadmap
 

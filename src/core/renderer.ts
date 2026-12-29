@@ -321,7 +321,7 @@ export class PackRenderer {
       stencil: false,
       powerPreference: "default",
     });
-    if (!gl) throw new Error("packui: WebGL 2 is not available");
+    if (!gl) throw new Error("foilpack: WebGL 2 is not available");
     this.gl = gl;
     this.prog = startProgram(gl, VS, FS);
     this.bakeProg = startProgram(gl, BAKE_VS, BAKE_FS);

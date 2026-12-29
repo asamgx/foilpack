@@ -1,6 +1,6 @@
 import { StrictMode, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { Card, Pack, classic, defineTheme, flagship, type CardContent, type Theme } from "packui";
+import { Card, Pack, classic, defineTheme, flagship, type CardContent, type Theme } from "foilpack";
 import "./demo.css";
 
 const MARK = { path: "M50 6 5 75 50 94 95 75ZM41 20 50 26 59 20M50 26V94M5 75 50 54 95 75" };

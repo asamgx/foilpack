@@ -87,7 +87,7 @@ export const Card = forwardRef<CardHandle, CardProps>(function Card({ children, 
 
   const css = cardStyles(options.aspect, options.fit);
   return (
-    <div ref={host} className={className} style={{ ...css.host, ...style }} data-packui-card="">
+    <div ref={host} className={className} style={{ ...css.host, ...style }} data-foilpack-card="">
       <canvas ref={canvas} style={css.canvas} aria-hidden="true" />
       <div ref={overlay} style={css.overlay}>
         {children}
