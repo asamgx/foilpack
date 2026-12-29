@@ -5,7 +5,7 @@ const SOFTWARE_GL = process.env.CI && process.platform === "linux" ? ["--use-ang
 
 export default defineConfig({
   testDir: "tests",
-  timeout: 30_000,
+  timeout: process.env.CI ? 90_000 : 30_000,
   fullyParallel: true,
   reporter: [["list"]],
   use: { baseURL: "http://localhost:5199" },
