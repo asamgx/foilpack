@@ -1,6 +1,5 @@
 import { expect, test } from "./setup";
 
-// A pack that reports the ink colour it was drawn with: light ink on dark foil, or dark ink on pearl.
 const inkOn = async (page: import("@playwright/test").Page, background: string, extra: Record<string, unknown> = {}) =>
   page.evaluate(
     async ([background, extra]) => {
@@ -56,7 +55,6 @@ test("when the page switches theme, the pack follows", async ({ page }) => {
     let ink = "";
     window.pack.update({ design: { draw: (ctx, info) => ((ink = info.ink), ctx.fillRect(0, 0, 1, 1)) } });
     document.body.style.background = "#f6f2e9";
-    // Pages switch theme by changing a class or attribute on the root element.
     document.documentElement.classList.add("light");
     await T.wait(500);
     return ink;

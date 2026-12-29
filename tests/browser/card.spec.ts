@@ -32,7 +32,6 @@ test("toBlob gives a PNG of the card at the asked width", async ({ page }) => {
 });
 
 test("printed colour comes out as it went in", async ({ page }) => {
-  // A plain yellow face with no foil, no lacquer and no picture, seen straight on.
   const rgb = await page.evaluate(async () => {
     const fill = (color: string) => (ctx: CanvasRenderingContext2D, info: { width: number; height: number }) => {
       ctx.fillStyle = color;

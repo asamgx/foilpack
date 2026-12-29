@@ -5,15 +5,15 @@ export type Scheme = "auto" | "dark" | "light";
 
 /** The default pack on a light page: pearl paper, dark ink, the same gold. */
 export const LIGHT_COLORS = ["#f2efe8", "#cfc9bb", "#b8a26a", "#8a7a4a"];
+/** The ink of the default pack on a light page. */
 export const LIGHT_INK = "#22212a";
+/** The stamped metal of the default pack on a light page. */
 export const LIGHT_FOIL = "#d9b869";
 
 let reader: CanvasRenderingContext2D | null = null;
 
-/** Any CSS colour as red, green, blue and alpha from 0 to 1, or null if it cannot be read. */
 function rgba(color: string): [number, number, number, number] | null {
   if (!color || color === "transparent" || color === "rgba(0, 0, 0, 0)") return null;
-  // Computed colours are usually plain rgb(), which needs no canvas.
   const m = /^rgba?\(([\d.]+),\s*([\d.]+),\s*([\d.]+)(?:,\s*([\d.]+))?\)$/.exec(color);
   if (m) return [+m[1] / 255, +m[2] / 255, +m[3] / 255, m[4] === undefined ? 1 : +m[4]];
   try {

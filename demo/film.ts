@@ -1,13 +1,14 @@
-// The "film" finish with another project's own artwork, to compare against their reference pictures.
 import { mountPack } from "../src/core/index";
 // @ts-ignore: plain JavaScript reference file
 import { LOOKS, draw } from "../reference/wtfsiw-film/art.js";
+import cutFont from "../reference/wtfsiw-film/wtfsiw-cut.woff?url";
+import groteskFont from "../reference/wtfsiw-film/space-grotesk-latin.woff2?url";
+import manropeFont from "../reference/wtfsiw-film/manrope-latin.woff2?url";
 
-const ref = "/@fs/Users/andrewsam/code/packui/reference/wtfsiw-film/";
 const faces = [
-  new FontFace("WTFSIW Cut", `url(${ref}wtfsiw-cut.woff)`),
-  new FontFace("Space Grotesk", `url(${ref}space-grotesk-latin.woff2)`, { weight: "300 700" }),
-  new FontFace("Manrope", `url(${ref}manrope-latin.woff2)`, { weight: "200 800" }),
+  new FontFace("WTFSIW Cut", `url(${cutFont})`),
+  new FontFace("Space Grotesk", `url(${groteskFont})`, { weight: "300 700" }),
+  new FontFace("Manrope", `url(${manropeFont})`, { weight: "200 800" }),
 ];
 await Promise.all(faces.map((f) => f.load().then((l) => document.fonts.add(l))));
 
@@ -25,7 +26,6 @@ const packs = Object.keys(LOOKS).map((look) => {
     design: {
       finish: "film",
       glow: LOOKS[look].glow,
-      // Fewer creases over the small line at the top and over the stub.
       calm: [
         [0.14, 0.2, 0.85],
         [0.67, 0.8, 0.6],

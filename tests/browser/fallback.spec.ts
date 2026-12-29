@@ -1,6 +1,5 @@
 import { expect, test as base } from "@playwright/test";
 
-// A browser with no WebGL 2 at all. The pack must still be a button that opens.
 const test = base.extend({
   page: async ({ page }, use) => {
     await page.addInitScript(() => {

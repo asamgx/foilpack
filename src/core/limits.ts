@@ -1,8 +1,3 @@
-/**
- * Every number a caller can set passes through here. A setting outside its safe range
- * is pulled back in and reported once, so no option can break the pack: it always
- * stays readable, tearable and smooth. Limits are part of the documented behaviour.
- */
 const told = new Set<string>();
 
 export function within(name: string, value: number | undefined, lo: number, hi: number, fallback: number): number {

@@ -4,7 +4,6 @@ import { Stage, StageCard, classic, fan, flagship, flip, pile, present, reveal, 
 import { CARDS, MARK, PICTURES, sceneMask } from "./sample";
 import "./demo.css";
 
-// Five cards from three pieces of sample content.
 const DECK: (CardContent & { picture: string })[] = [0, 1, 2, 0, 1].map((k, i) => ({
   ...CARDS[k],
   number: `0${i + 1} / 05`,

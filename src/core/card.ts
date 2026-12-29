@@ -12,6 +12,7 @@ export type ArtSource =
   | string
   | ((ctx: CanvasRenderingContext2D, info: { width: number; height: number; layer: "color" | "mask" }) => void);
 
+/** One face of a card: the printed picture and, if you want foil, what it is made of. */
 export interface CardFace {
   /** The printed picture. */
   color?: ArtSource;
@@ -19,15 +20,23 @@ export interface CardFace {
   mask?: ArtSource;
 }
 
+/** The shape of the rainbow patches on a card. */
 export type HoloPattern = "plain" | "ice" | "lines" | "dots";
+/** A fine texture pressed into the card's surface. */
 export type CardTexture = "none" | "linen" | "brushed" | "etched";
+/** The four numbers behind a card's finish, each 0 to 1. */
 export interface CardFinish {
+  /** How much the foil shows through the print. */
   metal?: number;
+  /** How much rainbow there is. It brings some metal with it. */
   holo?: number;
+  /** How much clear lacquer lies over the print. */
   coat?: number;
+  /** How blurred the reflections are. */
   rough?: number;
 }
 
+/** Every setting of a card. All are optional. */
 export interface CardOptions {
   /**
    * Dresses the card: frame, back, finish, edge. With a theme, give `content` and `art`
@@ -56,11 +65,15 @@ export interface CardOptions {
   tiltRange?: number;
   /** The room the card is lit by: turn the lights, change the exposure. */
   light?: StageLight;
+  /** The front, drawn by you. With this the theme's frame is not used. */
   front?: CardFace;
+  /** The back, drawn by you. Default: the theme's back. */
   back?: CardFace;
   /** A preset name, or the four numbers (0 to 1 each). */
   finish?: PackFinish | CardFinish;
+  /** The shape of the rainbow patches. Default: the theme's. */
   holoPattern?: HoloPattern;
+  /** A fine texture on the surface. Default: the theme's. */
   texture?: CardTexture;
   /** Color of the card's edge. Any CSS color. */
   edge?: string;
@@ -70,32 +83,45 @@ export interface CardOptions {
   aspect?: number;
   /** Share of the element's height the card takes up. Default 0.8. */
   fit?: number;
+  /** Same seed, same rainbow patches and texture. Default 1. */
   seed?: number;
   /** Width in pixels the art is drawn at. Default: sized to how large the card is shown. */
   resolution?: number;
+  /** Show the back. Changing it turns the card over. */
   flipped?: boolean;
   /** Tilt set from outside, each from -1 to 1. Leave out to follow the pointer. */
   tilt?: { x: number; y: number };
+  /** Set false to ignore the pointer. Default true. */
   interactive?: boolean;
+  /** Sway gently when nobody is touching it. Default true. */
   idle?: boolean;
+  /** Stops moving and drawing. */
   paused?: boolean;
+  /** "auto" follows the visitor's system setting. Default "auto". */
   reducedMotion?: boolean | "auto";
   /** Called whenever the tilt changes, each value from -1 to 1. */
   onTilt?: (x: number, y: number) => void;
+  /** Called when the card turns over. `flipped` is true when the back is showing. */
   onFlip?: (flipped: boolean) => void;
   /** Called once the art has loaded and the first frame is drawn. */
   onReady?: () => void;
 }
 
+/** What `mountCard`, `createCard` and a `<Card>` ref give back: the card, to drive from code. */
 export interface CardHandle {
+  /** Turn the card over, or to the face given: true for the back. */
   flip(to?: boolean): void;
+  /** Change any options. What you leave out stays as it is. */
   update(options: CardOptions): void;
   /** A PNG of the card at a fixed angle. HTML children are not part of it. */
   toBlob(options?: { tilt?: { x: number; y: number }; width?: number }): Promise<Blob | null>;
+  /** Stop everything and give the graphics memory back. */
   destroy(): void;
+  /** False when WebGL 2 is missing, in which case nothing is drawn. */
   readonly webgl: boolean;
 }
 
+/** The elements a card is built on, for when you create them yourself and call `createCard`. */
 export interface CardElements {
   host: HTMLElement;
   canvas: HTMLCanvasElement;
@@ -107,8 +133,6 @@ const SLOPE = "1.4";
 const THICK = 0.012;
 const IDLE_FPS = 30;
 
-// Shader text is made when a renderer is built, not when the file loads, so a bundler can
-// drop it from pages that never use this renderer.
 const BAKE_VS = () => /* glsl */ `#version 300 es
 in vec2 a_uv; out vec2 v_uv;
 void main(){ v_uv = a_uv; gl_Position = vec4(a_uv*2.-1., 0., 1.); }`;
@@ -134,7 +158,6 @@ void main(){
   float hv = (surf(v_uv+vec2(0.,e))-surf(v_uv-vec2(0.,e)))/(2.*e);
   vec2 q = vec2(v_uv.x, v_uv.y*u_aspect);
   vec2 c = q-vec2(.5, .5*u_aspect);
-  // Each holo pattern is a set of patches. A patch gets its own colour offset and strength.
   float phase = 0., amt = 1.;
   if (u_pattern > 3.5) {
     vec2 g = q*24.;
@@ -148,7 +171,6 @@ void main(){
     vec2 g = q*6.5; vec2 id = floor(g); float best = 9.; vec2 cell = id;
     for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
       vec2 n = id+vec2(float(i), float(j));
-      // Each patch's centre is looked up from the cells around it, so cells must agree.
       highp ivec2 ni = ivec2(n);
       vec2 d = g-(n+vec2(cellValue(ni, u_seed), cellValue(ni, u_seed+31.)));
       float dist = abs(d.x)+abs(d.y)*.8+.35*length(d);
@@ -182,9 +204,7 @@ void main(){
   float cz = cos(u_rot.z), sz = sin(u_rot.z);
   mat3 r = mat3(cy,0.,-sy, 0.,1.,0., sy,0.,cy)*mat3(1.,0.,0., 0.,cx,sx, 0.,-sx,cx)*mat3(cz,sz,0., -sz,cz,0., 0.,0.,1.);
   vec3 wp = r*p+u_pos;
-  // The lacquer reflects as if the card were bowed a little more than it is drawn. A lamp
-  // then crosses the face as a soft band, as on a real card, instead of lighting all of
-  // it at once when the card turns. The foil underneath keeps the true shape.
+// why: the lacquer reflects with a stronger bow than the card is drawn with, so a lamp crosses the face as a band. With the true shape a turning card flashes white all over.
   vec3 bow = vec3(u_size.x, 0., -u_bend*8.*c.x*${SHEEN_BOW});
   v_uv = a_uv; v_p = wp; v_t = r*t; v_b = r*b; v_n = r*normalize(cross(t, b)); v_ng = r*normalize(cross(bow, b));
   float w = CAM-wp.z;
@@ -202,11 +222,9 @@ in vec2 v_uv; in vec3 v_p; in vec3 v_n; in vec3 v_t; in vec3 v_b; in vec3 v_ng;
 out vec4 o;
 ${STUDIO}
 void main(){
-  // Rounded rectangle.
   vec2 q = abs(v_uv-.5)*u_size-(u_size*.5-u_corner);
   float sd = length(max(q, 0.))+min(max(q.x, q.y), 0.)-u_corner;
   if (u_edgePass > 1.5) {
-    // Shadow: the card's own outline, soft, laid down first.
     o = vec4(0., 0., 0., (1.-smoothstep(-.1*u_size.x, .01*u_size.x, sd))*u_shadow);
     return;
   }
@@ -230,12 +248,8 @@ void main(){
     N = normalize(N*flip-tilt);
     vec3 m = texture(u_mask, uv).rgb;
     float holo = clamp(u_holo*(1.-.5*m.r)+m.g, 0., 1.)*bk.a;
-    // Rainbow is a kind of foil, so asking for it shows some metal even where none was asked for.
     float metal = clamp(u_metal+u_holo*.5+m.r+m.g*.8, 0., 1.);
     col = foilShade(texture(u_art, uv).rgb, m.r, metal, holo, bk.b+uv.y*.7+uv.x*.25, u_coat, u_rough, N, NG, V);
-    // The cut edge of the card catches a little light. It is part of the lacquer: it uses
-    // the same bowed normal, so a lamp runs round the outline instead of lighting all of it
-    // in one frame, it is added as light with the same roll-off, and with no coat there is none.
     vec3 rim = env(reflect(-V, NG), min(u_rough+.3, 1.))*smoothstep(-.01, 0., sd)*.07*u_coat;
     rim /= 1.+rim;
     col = pow(1.-(1.-pow(col, vec3(2.2)))*(1.-rim), vec3(1./2.2));
@@ -245,12 +259,14 @@ void main(){
   o = vec4(toScreen(col)*a, a)*u_alpha;
 }`;
 
+/** A card face as held on the graphics card. */
 export interface Face {
   art: WebGLTexture;
   mask: WebGLTexture;
   bake: WebGLTexture;
 }
 
+/** Everything `CardLayer.draw` needs to draw one card for one frame. */
 export interface CardDraw {
   rotX: number;
   rotY: number;
@@ -393,8 +409,7 @@ export class CardLayer {
     gl.uniform1i(u.u_mask, 1);
     gl.uniform1i(u.u_bake, 2);
 
-    // There is no depth buffer, so everything goes down back to front: the slices that make
-    // up the edge, starting with the one furthest from the camera, then the face on top.
+// why: there is no depth buffer, so everything is drawn back to front: shadow, edge slices, then the face.
     const showsBack = Math.cos(d.rotX) * Math.cos(d.rotY) < 0;
     gl.disable(gl.CULL_FACE);
     if (d.shadow > 0) {
@@ -442,7 +457,6 @@ export class CardLayer {
 
 const clamp = (v: number, lo: number, hi: number) => (v < lo ? lo : v > hi ? hi : v);
 
-/** Turns any art source into a canvas of the given size. */
 async function rasterise(src: ArtSource | undefined, w: number, h: number, layer: "color" | "mask"): Promise<HTMLCanvasElement> {
   const cv = document.createElement("canvas");
   cv.width = w;
@@ -466,7 +480,6 @@ async function rasterise(src: ArtSource | undefined, w: number, h: number, layer
     try {
       await el.decode();
     } catch (err) {
-      // Left as the plain fill above: a dark face, or a mask with nothing special on it.
       failed(src, err);
       if (layer === "color") {
         ctx.fillStyle = "#15141c";
@@ -480,8 +493,6 @@ async function rasterise(src: ArtSource | undefined, w: number, h: number, layer
   return cv;
 }
 
-// A picture that would not load is reported once and then left out, never fetched again
-// behind the caller's back. `load()` or `update()` on the card tries again.
 const warned = new Set<string>();
 function failed(src: ArtSource, err: unknown) {
   const key = typeof src === "string" ? src.slice(0, 200) : "art";
@@ -490,7 +501,6 @@ function failed(src: ArtSource, err: unknown) {
   if (typeof console !== "undefined") console.warn(`foilpack: could not load ${key}; drawing the card without it`, err);
 }
 
-/** Like `load`, but a picture that cannot be loaded gives null instead of an error. */
 async function tryLoad(src: ArtSource, w: number, h: number, layer: "color" | "mask"): Promise<CanvasImageSource | null> {
   try {
     return await load(src, w, h, layer);
@@ -500,7 +510,6 @@ async function tryLoad(src: ArtSource, w: number, h: number, layer: "color" | "m
   }
 }
 
-/** Loads an art source without stretching it, so a frame can crop it to its window. */
 async function load(src: ArtSource, w: number, h: number, layer: "color" | "mask"): Promise<CanvasImageSource> {
   if (typeof src === "function") {
     const cv = document.createElement("canvas");
@@ -518,6 +527,7 @@ async function load(src: ArtSource, w: number, h: number, layer: "color" | "mask
   return el;
 }
 
+/** Any CSS colour, including a variable, as linear red, green and blue from 0 to 1. */
 export function parseColor(probe: HTMLElement, value: string): [number, number, number] {
   probe.style.color = "";
   probe.style.color = value;
@@ -577,9 +587,12 @@ export function shadowOf(v: boolean | number | undefined, on = 0.34): number {
   return on;
 }
 
+/** The holo patterns in the order the shader numbers them. */
 export const HOLO_PATTERNS: (HoloPattern | "")[] = ["plain", "", "ice", "lines", "dots"];
+/** The surface textures in the order the shader numbers them. */
 export const CARD_TEXTURES: CardTexture[] = ["none", "linen", "brushed", "etched"];
 
+/** The canvases `paintCardFaces` draws: colours and mask for each face asked for. */
 export interface PaintedFaces {
   /** Colour layer and mask layer. */
   front?: [HTMLCanvasElement, HTMLCanvasElement];
@@ -593,7 +606,6 @@ export interface PaintedFaces {
 export async function paintCardFaces(opts: CardOptions, css: (v: string) => string, w: number, h: number, want = { front: true, back: true }): Promise<PaintedFaces> {
   const s = opts.theme;
   const framed = !!s && opts.frame !== false && !opts.front;
-  // Content and art are laid out by a theme's frame. With no theme there is nothing to draw them.
   if (!s && !opts.front && (opts.content || opts.art)) warn("card.theme", "a card was given content or art but no theme, so they are not drawn. Pass a theme, such as flagship, or draw the face yourself with front.");
   const palette = s ? { colors: [0, 1, 2, 3].map((i) => css(s.colors[i] ?? s.colors[0])) as FrameInfo["colors"], ink: css(s.ink), foil: css(s.foil) } : null;
   const paint = (draw: FrameDraw, which: "color" | "mask", art: CanvasImageSource | null) => {
@@ -620,9 +632,9 @@ export async function paintCardFaces(opts: CardOptions, css: (v: string) => stri
   return out;
 }
 
+/** Builds a card on elements you provide. `mountCard` creates the elements for you. */
 export function createCard(els: CardElements, initial: CardOptions = {}): CardHandle {
   const { host, canvas, overlay } = els;
-  // The theme as given, and the same theme as it looks on this page.
   let given = initial.theme;
   let pageLight = pageIsLight(host);
   let opts: CardOptions = { ...initial, theme: themeFor(given, wantsLight(initial.scheme, pageLight)) };
@@ -655,7 +667,6 @@ export function createCard(els: CardElements, initial: CardOptions = {}): CardHa
   const motion = typeof matchMedia === "function" ? matchMedia("(prefers-reduced-motion: reduce)") : null;
   const still = () => (opts.reducedMotion === "auto" || opts.reducedMotion === undefined ? !!motion?.matches : opts.reducedMotion);
 
-  // The card rests on whole half-turns: even shows the front, odd the back.
   const st = { tx: 0, ty: 0, hx: 0, hy: 0, hover: false, turns: opts.flipped ? 1 : 0, flip: opts.flipped ? Math.PI : 0, flipVel: 0, pitch: 0, t: 0, lastX: 9, lastY: 9, lastFlip: 9 };
   let grab: { id: number; x0: number; y0: number; flip0: number; pitch0: number; moved: boolean; vel: number; at: number; was: number } | null = null;
   let destroyed = false;
@@ -675,7 +686,6 @@ export function createCard(els: CardElements, initial: CardOptions = {}): CardHa
   const look = () => cardLook(opts);
   const finish = () => cardFinish(opts);
 
-  /** Art is drawn at the size the card is shown, not bigger. */
   function artWidth() {
     if (opts.resolution) return opts.resolution;
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -699,7 +709,6 @@ export function createCard(els: CardElements, initial: CardOptions = {}): CardHa
     const mine = ++loading;
     try {
       const { front: [fc, fm], back: [bc, bm] } = (await paintCardFaces(opts, css, w, h)) as Required<PaintedFaces>;
-      // The shaders build in the background; the art usually takes longer, but wait if not.
       while (!destroyed && !layer.ready()) await new Promise((r) => requestAnimationFrame(r));
       if (destroyed || mine !== loading) return;
       const o = { aspect: aspect(), seed: opts.seed ?? 1, pattern: Math.max(0, HOLO_PATTERNS.indexOf(L.holoPattern)), texture: Math.max(0, CARD_TEXTURES.indexOf(L.texture)) };
@@ -789,8 +798,6 @@ export function createCard(els: CardElements, initial: CardOptions = {}): CardHa
     st.tx += (gx - st.tx) * ease;
     st.ty += (gy - st.ty) * ease;
 
-    // Turning runs on a spring, so a flip overshoots a touch and settles. While the
-    // visitor holds the card it follows the hand instead.
     const target = st.turns * Math.PI;
     if (!grab) {
       const steps = Math.ceil(dt / 0.006);
@@ -833,7 +840,6 @@ export function createCard(els: CardElements, initial: CardOptions = {}): CardHa
   let idling = false;
   function schedule() {
     if (raf || nap || destroyed || !visible || opts.paused) return;
-    // While only the idle sway is moving the card, sleep between frames.
     if (idling) nap = window.setTimeout(wake, 1000 / IDLE_FPS - 4);
     else raf = requestAnimationFrame(frame);
   }
@@ -871,7 +877,6 @@ export function createCard(els: CardElements, initial: CardOptions = {}): CardHa
       const dy = e.clientY - grab.y0;
       if (!grab.moved && Math.hypot(dx, dy) > 6) grab.moved = true;
       if (grab.moved) {
-        // Dragging across the card's width turns it half way round.
         const cardW = (cssH * fit()) / aspect();
         st.flip = grab.flip0 + (dx / cardW) * Math.PI;
         st.pitch = clamp(grab.pitch0 + (dy / (cardW * aspect())) * 1.1, -0.7, 0.7);
@@ -897,7 +902,6 @@ export function createCard(els: CardElements, initial: CardOptions = {}): CardHa
     const g = grab;
     grab = null;
     if (g.moved) {
-      // Let go while spinning and it carries on to the face it was heading for.
       const carry = e.timeStamp - g.at < 90 ? g.vel : 0;
       st.flipVel = carry;
       setTurns(Math.round((st.flip + carry * 0.16) / Math.PI));
@@ -912,7 +916,6 @@ export function createCard(els: CardElements, initial: CardOptions = {}): CardHa
   const forget = () => {
     box = null;
   };
-  // Phones take the graphics context away from background tabs. Build everything again when it returns.
   const onLost = (e: Event) => {
     e.preventDefault();
     lost = true;
@@ -951,7 +954,6 @@ export function createCard(els: CardElements, initial: CardOptions = {}): CardHa
         })
       : null;
   io?.observe(host);
-  // Theme colours may be CSS variables, so look again when the page's theme changes.
   const mo = typeof MutationObserver === "function" ? new MutationObserver(onTheme) : null;
   mo?.observe(document.documentElement, { attributes: true, attributeFilter: ["class", "style", "data-theme"] });
 
@@ -983,7 +985,7 @@ export function createCard(els: CardElements, initial: CardOptions = {}): CardHa
         canvas.height = Math.round((o.width * keep[1]) / keep[0]);
       }
       draw((o.tilt?.y ?? 0) * 0.3, (o.tilt?.x ?? 0) * 0.42);
-      // Read the picture in the same task as the draw, before the browser clears it.
+// why: read in the same task as the draw. The browser clears the drawing buffer after it.
       const blob = await new Promise<Blob | null>((res) => canvas.toBlob(res, "image/png"));
       canvas.width = keep[0];
       canvas.height = keep[1];

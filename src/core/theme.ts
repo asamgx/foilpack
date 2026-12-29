@@ -12,6 +12,7 @@ import type { PackDesign, PackFinish, PackLogo } from "./types";
 
 /** The words and picture that go on a card. The theme decides where they sit. */
 export interface CardContent {
+  /** The card's name. */
   title?: string;
   /** Small line above the title, such as a category. */
   kicker?: string;
@@ -23,21 +24,29 @@ export interface CardContent {
   facts?: { label: string; value: string }[];
   /** A sentence or two. */
   text?: string;
+  /** A small mark, as SVG path data. */
   logo?: PackLogo;
 }
 
 /** What a frame is handed when it draws one layer of a card face. */
 export interface FrameInfo {
+  /** Width of the canvas being drawn on, in pixels. */
   width: number;
+  /** Height of the canvas being drawn on, in pixels. */
   height: number;
   /** "color" is the print. "mask" says what the surface is made of (see `surface`). */
   layer: "color" | "mask";
+  /** The theme's four colours, with CSS variables resolved. */
   colors: [string, string, string, string];
+  /** The colour of small printed text, resolved. */
   ink: string;
+  /** The colour of stamped metal, resolved. */
   foil: string;
+  /** The theme's font family for titles. */
   font: string;
   /** The font for small technical text: numbers, codes. */
   mono: string;
+  /** The card's words. */
   content: CardContent;
   /** The picture for this layer, already loaded: the art on "color", the art's mask on "mask". */
   art: CanvasImageSource | null;
@@ -52,21 +61,34 @@ export interface FrameInfo {
   surface(color: string, kind?: "print" | "metal" | "foil" | "holo" | "raised"): string;
 }
 
+/** Draws one layer of a card face. It is called once for the colours and once for the mask. */
 export type FrameDraw = (ctx: CanvasRenderingContext2D, f: FrameInfo) => void;
 
+/** How a theme finishes its cards. */
 export interface CardLook {
+  /** A named finish, or the four numbers behind one. */
   finish?: PackFinish | { metal?: number; holo?: number; coat?: number; rough?: number };
+  /** The shape of the rainbow patches. */
   holoPattern?: "plain" | "ice" | "lines" | "dots";
+  /** A fine texture on the surface. */
   texture?: "none" | "linen" | "brushed" | "etched";
+  /** Colour of the card's cut edge. Default: the theme's foil colour. */
   edge?: string;
+  /** Corner radius, as a share of the card's width. */
   corner?: number;
 }
 
+/** A matching look for a pack and its cards. Make your own from an existing one with `defineTheme`. */
 export interface Theme {
+  /** A short name. Themes are told apart by it, so keep it unique. */
   name: string;
+  /** Four colours. The first is the ground; what the others are used for is up to the theme's frame. */
   colors: string[];
+  /** Colour of small printed text. */
   ink: string;
+  /** Colour of stamped metal. */
   foil: string;
+  /** CSS font-family for titles. */
   fontFamily?: string;
   /** Font for numbers and codes. */
   monoFamily?: string;
@@ -90,26 +112,30 @@ export type ThemeLight = Partial<Pick<Theme, "colors" | "ink" | "foil">> & { pac
 
 /** A copy of a theme with some parts replaced. `pack` and `card` are merged, not replaced whole. */
 export function defineTheme(base: Theme, changes: Partial<Omit<Theme, "pack" | "card">> & { pack?: Partial<PackDesign>; card?: Theme["card"] }): Theme {
-  // New colours replace the base's light-page colours too, unless the change brings its own.
   const recoloured = changes.colors || changes.ink || changes.foil;
   const light = "light" in changes ? changes.light : recoloured ? undefined : base.light;
   return { ...base, ...changes, pack: { ...base.pack, ...changes.pack }, card: { ...base.card, ...changes.card }, light };
 }
 
+/** The rarity names a card's content may use, from most to least common. */
 export const RARITIES = ["common", "uncommon", "rare", "epic", "legendary"];
+/** A rarity name as a number from 0 (common) to 4 (legendary). A name it does not know is 0. */
 export const rarityLevel = (r?: string) => Math.max(0, RARITIES.indexOf((r ?? "common").toLowerCase()));
 
 const MASK = { print: "#000000", metal: "#ff0000", foil: "#ff00ff", holo: "#00ff00", raised: "#0000ff" } as const;
+/** For a frame's own helpers: gives the function that returns a colour on the colour layer and the matching mask colour on the mask layer. */
 export const surfaceFor =
   (layer: "color" | "mask"): FrameInfo["surface"] =>
   (color, kind = "print") =>
     layer === "color" ? color : MASK[kind];
 
+/** Adds a rounded rectangle to the current path. */
 export function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
   ctx.beginPath();
   ctx.roundRect(x, y, w, h, r);
 }
 
+/** Draws text wrapped to a width, on at most `maxLines` lines. The last line ends with an ellipsis if text is left over. */
 export function wrap(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, maxWidth: number, lineHeight: number, maxLines: number) {
   const words = text.split(/\s+/);
   let line = "";
@@ -143,11 +169,6 @@ export function pips(ctx: CanvasRenderingContext2D, x: number, y: number, size: 
   }
 }
 
-// ---------------------------------------------------------------- Flagship
-// Print-shop restraint: one ink colour, the picture, quiet type, and a single piece of
-// stamped metal (the title). The printer's colour strip is the signature detail, shared
-// with the pack.
-
 function ground(ctx: CanvasRenderingContext2D, f: FrameInfo) {
   const { width: w, height: h } = f;
   ctx.fillStyle = f.surface(f.colors[0]);
@@ -160,7 +181,6 @@ function ground(ctx: CanvasRenderingContext2D, f: FrameInfo) {
   ctx.fillRect(0, 0, w, h);
 }
 
-/** Every colour of the job in a row, as on a press sheet. The last patch is the metal. */
 function strip(ctx: CanvasRenderingContext2D, f: FrameInfo, cx: number, cy: number, s: number) {
   const patches: [string, "print" | "metal"][] = [...f.colors.map((c): [string, "print"] => [c, "print"]), [f.foil, "metal"]];
   const x0 = cx - (patches.length * s) / 2;
@@ -193,7 +213,6 @@ const flagshipFrame: FrameDraw = (ctx, f) => {
   const S = f.surface;
   ground(ctx, f);
 
-  // The picture, edge to edge. With no mask of its own, a rare card gets holo across it.
   if (f.art) cover(ctx, f.art, 0, 0, w, h);
   else if (!color && f.rarity >= 2) {
     ctx.globalAlpha = 0.42;
@@ -202,8 +221,6 @@ const flagshipFrame: FrameDraw = (ctx, f) => {
     ctx.globalAlpha = 1;
   }
 
-  // The foot is calm, plain ground for the words, fading up into the picture. On the mask
-  // the same shape fades the holo out, so nothing shimmers behind the text.
   const shade = color ? f.colors[0] : "#000000";
   const foot = ctx.createLinearGradient(0, h * 0.56, 0, h * 0.74);
   foot.addColorStop(0, "rgba(0,0,0,0)");
@@ -219,7 +236,6 @@ const flagshipFrame: FrameDraw = (ctx, f) => {
   ctx.globalAlpha = 1;
   hairline(ctx, f);
 
-  // Head: number, colour strip, rarity.
   const x0 = w * 0.09;
   const x1 = w * 0.91;
   const headY = w * 0.105;
@@ -230,7 +246,6 @@ const flagshipFrame: FrameDraw = (ctx, f) => {
   ctx.globalAlpha = 1;
   strip(ctx, f, w / 2, headY, w * 0.022);
 
-  // Foot: kicker, the stamped title, facts, one or two lines of text.
   const facts = (c.facts ?? []).slice(0, 3);
   let y = h * (facts.length && c.text ? 0.775 : facts.length || c.text ? 0.815 : 0.87);
   if (c.kicker) {
@@ -240,7 +255,6 @@ const flagshipFrame: FrameDraw = (ctx, f) => {
     ctx.globalAlpha = 1;
   }
   if (c.title) {
-    // The one piece of metal on the card.
     ctx.fillStyle = S(f.foil, "foil");
     tracked(ctx, c.title, x0, y, w * 0.092, 600, f.font, 0.005, "left", w * 0.82, false);
   }
@@ -271,7 +285,6 @@ const flagshipBack: FrameDraw = (ctx, f) => {
   const { width: w, height: h, content: c } = f;
   ground(ctx, f);
   hairline(ctx, f);
-  // One large stamped mark, and the colour strip under it.
   if (c.logo) drawLogo(ctx, c.logo, w / 2, h * 0.46, w * 0.44, f.surface(f.foil, "foil"));
   strip(ctx, f, w / 2, h - w * 0.16, w * 0.03);
 };
@@ -283,7 +296,6 @@ export const flagship: Theme = {
   ink: "#ece6d8",
   foil: "#e9c877",
   fontFamily: DEFAULT_FONT,
-  // On a light page: pearl paper, dark ink, the same gold.
   light: { colors: LIGHT_COLORS, ink: LIGHT_INK, foil: LIGHT_FOIL, pack: { finish: "satin" } },
   pack: { pattern: "plain", finish: "metal" },
   card: {
@@ -297,8 +309,6 @@ export const flagship: Theme = {
   back: flagshipBack,
 };
 
-// ---------------------------------------------------------------- Classic trading card
-
 const CLASSIC_FONT = '"Avenir Next", "Trebuchet MS", "Segoe UI", system-ui, sans-serif';
 
 const classicFrame: FrameDraw = (ctx, f) => {
@@ -308,7 +318,6 @@ const classicFrame: FrameDraw = (ctx, f) => {
   const [border, panel, accent, paper] = f.colors;
   const m = w * 0.055;
 
-  // Coloured border. Epic and legendary cards get holo across the whole border.
   if (color) {
     const g = ctx.createLinearGradient(0, 0, w, h);
     g.addColorStop(0, border);
@@ -318,7 +327,6 @@ const classicFrame: FrameDraw = (ctx, f) => {
   } else ctx.fillStyle = f.rarity >= 3 ? "#006600" : "#000";
   ctx.fillRect(0, 0, w, h);
 
-  // Inner panel, raised a little from the border.
   ctx.fillStyle = S(panel);
   roundRect(ctx, m, m, w - m * 2, h - m * 2, w * 0.03);
   ctx.fill();
@@ -326,7 +334,6 @@ const classicFrame: FrameDraw = (ctx, f) => {
   ctx.lineWidth = w * 0.008;
   ctx.stroke();
 
-  // Name bar.
   const barY = m + w * 0.02;
   const barH = h * 0.075;
   ctx.fillStyle = S(paper);
@@ -352,7 +359,6 @@ const classicFrame: FrameDraw = (ctx, f) => {
     ctx.globalAlpha = 1;
   }
 
-  // Picture window.
   const px = m + w * 0.035;
   const py = barY + barH + w * 0.025;
   const pw = w - px * 2;
@@ -374,7 +380,6 @@ const classicFrame: FrameDraw = (ctx, f) => {
   roundRect(ctx, px, py, pw, ph, w * 0.012);
   ctx.stroke();
 
-  // Type line: kicker on the left, rarity marks on the right.
   const ty = py + ph + w * 0.02;
   const th = h * 0.05;
   ctx.fillStyle = S(accent);
@@ -387,7 +392,6 @@ const classicFrame: FrameDraw = (ctx, f) => {
   ctx.fillStyle = S(paper, f.rarity >= 2 ? "metal" : "print");
   pips(ctx, px + pw - w * 0.04, ty + th / 2, w * 0.022, f.rarity + 1, "right");
 
-  // Text box: facts as rows with a dotted leader, then the sentence.
   const by = ty + th + w * 0.02;
   const bh = h - m - w * 0.075 - by;
   ctx.fillStyle = S(paper);
@@ -421,7 +425,6 @@ const classicFrame: FrameDraw = (ctx, f) => {
     ctx.globalAlpha = 1;
   }
 
-  // Footer on the border: rarity in words, small logo.
   ctx.fillStyle = S(f.ink);
   ctx.globalAlpha = 0.75;
   ctx.font = `700 ${w * 0.026}px ${f.font}`;
@@ -444,7 +447,6 @@ const classicBack: FrameDraw = (ctx, f) => {
   ctx.clip();
   ctx.fillStyle = S(accent);
   ctx.fillRect(0, 0, w, h);
-  // Lattice of fine lines, holo.
   ctx.strokeStyle = S(panel, "holo");
   ctx.globalAlpha = color ? 0.45 : 0.8;
   ctx.lineWidth = w * 0.006;
@@ -462,7 +464,6 @@ const classicBack: FrameDraw = (ctx, f) => {
   ctx.lineWidth = w * 0.008;
   roundRect(ctx, m, m, w - m * 2, h - m * 2, w * 0.03);
   ctx.stroke();
-  // Medallion.
   ctx.fillStyle = S(paper);
   ctx.beginPath();
   ctx.ellipse(w / 2, h / 2, w * 0.27, w * 0.27, 0, 0, Math.PI * 2);

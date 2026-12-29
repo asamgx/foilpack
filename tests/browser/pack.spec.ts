@@ -184,7 +184,6 @@ test("destroying a pack and mounting another in the same place works", async ({ 
 });
 
 test("every built-in style draws a pack and a card, switched in place", async ({ page, seen }) => {
-  // One pack and one card take each style in turn, the way a style picker would.
   const names = await page.evaluate(async () => {
     const themes = [F.flagship, F.classic, F.chrome, F.arcade, F.paper, F.playful, F.ticket, F.ticketLime, F.ticketViolet];
     const a = T.host(200, 250), b = T.host(200, 250);
@@ -204,9 +203,6 @@ test("every built-in style draws a pack and a card, switched in place", async ({
 });
 
 test("packs that come and go leave nothing behind", async ({ page, seen }) => {
-  // Browsers allow about sixteen graphics contexts, and Safari only frees one when the
-  // canvas itself is collected. So a destroyed pack must let go of everything. Forty packs
-  // come and go here, with the collector run every ten; a leak would use up the sixteen.
   await page.evaluate(() => void F.mountPack((window.keep = T.host(200, 250)), { idle: false }));
   for (let round = 0; round < 4; round++) {
     await page.evaluate(async () => {

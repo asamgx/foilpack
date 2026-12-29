@@ -1,4 +1,3 @@
-// The pack by itself, idle, in a fixed 560 x 700 box. Used to measure foilpack's cost.
 const t0 = performance.now();
 const { mountPack } = await import("../../src/core/index");
 const host = document.getElementById("host")!;
@@ -15,7 +14,6 @@ requestAnimationFrame(() =>
 );
 export {};
 
-// Raw cost of one frame: draw n frames back to back at 1120 x 1400, then wait for the graphics card.
 (window as any).throughput = async (n: number) => {
   const { PackRenderer, drawPackArt, DEFAULT_COLORS, DEFAULT_INK, DEFAULT_FOIL } = await import("../../src/core/index");
   const cv = document.createElement("canvas");

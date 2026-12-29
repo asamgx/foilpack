@@ -1,7 +1,3 @@
-// The customization demo: every setting the library exposes, as a control, on one page
-// made for a phone. One canvas at the top, sections of controls underneath, and your
-// current settings written out as code at the end. The few things that need code of your
-// own (grounds, printing, card faces, moves) are shown as worked examples with their source.
 import { StrictMode, createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { DEFAULT_COLORS, DEFAULT_FOIL, DEFAULT_INK, DEFAULT_LAYOUT, Stage, StageCard, VERSION, arcade, chrome, classic, deal, defineTheme, fan, flagship, flip, paper, pile, playful, present, reveal, rise, stack, ticket, ticketLime, ticketViolet } from "foilpack";
@@ -24,8 +20,6 @@ import movesSource from "./examples/moves.ts?raw";
 import { CARDS, MARK, PICTURES, sceneMask } from "./sample";
 import "./customize.css";
 
-// ---------------------------------------------------------------- styles to start from
-
 type Card = Pick<StageCardOptions, "content" | "art" | "artMask">;
 type Look = {
   label: string;
@@ -33,7 +27,6 @@ type Look = {
   cards: Theme;
   design?: Partial<PackDesign>;
   from: string;
-  /** For a look that brings its own cards, page colour and settings. */
   deck?: Card[];
   page?: string;
   stage?: Partial<StageOptions>;
@@ -65,8 +58,6 @@ const BUILT_IN: Look[] = [
   { label: "WTFSIW curtain", cards: ticketViolet, design: film("curtain"), from: WTFSIW },
 ];
 
-// The personal site's look, if its handed-over folder is on this machine. It holds real
-// pictures that are not public yet, so the folder is kept out of git and may be missing.
 interface SiteLook {
   loadFonts(): Promise<void>;
   makeThemes(with_: { flagship: Theme; defineTheme: typeof defineTheme }): Record<string, Theme>;
@@ -98,8 +89,6 @@ async function siteLooks(): Promise<Look[]> {
   }));
 }
 
-// ---------------------------------------------------------------- the things that need code
-
 const EXAMPLES: Record<string, { what: string; source: string }> = {
   None: { what: "", source: "" },
   "Own ground": { what: "design.pattern as a function: your own ground under the built-in words and mark.", source: groundSource },
@@ -109,13 +98,9 @@ const EXAMPLES: Record<string, { what: string; source: string }> = {
   "Own move": { what: "card.to() and card.room: your own lay-out. Open the pack, then press Run the move.", source: movesSource },
 };
 
-// ---------------------------------------------------------------- settings as one flat list
-
-/** Every setting changed from its default, by name. What is not here is left to the library. */
 type Changes = Record<string, string | number | boolean>;
 const Settings = createContext<{ set: Changes; put: (k: string, v: string | number | boolean | undefined) => void }>({ set: {}, put: () => {} });
 
-/** The settings whose names start with `prefix.`, as an object, or undefined if there are none. */
 function group<T>(set: Changes, prefix: string): T | undefined {
   const out: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(set)) if (k.startsWith(prefix + ".") && !k.slice(prefix.length + 1).includes(".")) out[k.slice(prefix.length + 1)] = v;
@@ -158,7 +143,6 @@ function Colour({ k, label, def }: { k: string; label: string; def: string }) {
     </div>
   );
 }
-/** A choice. The first option is "as it comes" and clears the setting. */
 function Pick({ k, label, options, note }: { k: string; label: string; options: readonly string[]; note?: ReactNode }) {
   const { set, put } = useContext(Settings);
   const now = k in set ? String(set[k]) : options[0];
@@ -172,13 +156,11 @@ function Pick({ k, label, options, note }: { k: string; label: string; options: 
     </fieldset>
   );
 }
-/** What the stage has to be showing for a section's settings to be seen. */
 type Scene = "sealed" | "torn" | "cards";
 const Show = createContext<(scene: Scene) => void>(() => {});
 
 function Section({ title, hint, open, scene, children }: { title: string; hint?: string; open?: boolean; scene?: Scene; children: ReactNode }) {
   const show = useContext(Show);
-  // Touching anything in a section brings the stage to where that section's settings show.
   const bring = () => scene && show(scene);
   return (
     <details open={open}>
@@ -188,7 +170,6 @@ function Section({ title, hint, open, scene, children }: { title: string; hint?:
   );
 }
 
-/** Frames per second as the page sees them, and the slowest frame of the last two seconds. */
 function Meter() {
   const out = useRef<HTMLSpanElement>(null);
   useEffect(() => {
@@ -212,7 +193,6 @@ function Meter() {
   return <span className="meter" ref={out}>measuring…</span>;
 }
 
-/** Where cards go when they are laid out as a grid that fits the count and the room. */
 function grid(count: number, room: { width: number; height: number; card: number }, tall: number): Partial<CardPose>[] {
   const cols = count > 6 ? 4 : count > 4 ? 3 : count;
   const rows = Math.ceil(count / cols);
@@ -221,7 +201,6 @@ function grid(count: number, room: { width: number; height: number; card: number
   return Array.from({ length: count }, (_, i) => ({ x: ((i % cols) - (cols - 1) / 2) * dx, y: ((rows - 1) / 2 - Math.floor(i / cols)) * dy, z: 0, rotZ: 0, scale }));
 }
 
-/** Settings written the way you would type them. Functions and themes are named, not printed. */
 function asCode(value: unknown, depth = 1): string {
   const pad = "  ".repeat(depth);
   if (typeof value === "function") return "/* your function: see the examples */";
@@ -244,8 +223,6 @@ const SLOTS = Object.keys(DEFAULT_LAYOUT) as (keyof typeof DEFAULT_LAYOUT)[];
 const RARITIES = ["common", "uncommon", "rare", "epic", "legendary"];
 const TITLES = ["First Light", "Night Shift", "Summit", "Low Tide", "Encore", "Long Road", "Home", "Detour", "Overtime", "Reset", "Second Wind", "Afterglow"];
 const SWATCHES = ["Ground", "Ground 2", "Accent", "Accent 2"];
-
-// ---------------------------------------------------------------- the page
 
 function App() {
   const stage = useRef<StageHandle>(null);
@@ -271,13 +248,11 @@ function App() {
   const [fonts, setFonts] = useState(false);
   const [upload, setUpload] = useState<{ pack?: string; card?: string }>({});
   const [copied, setCopied] = useState(false);
-  // Held half torn while tear settings are being tried, unless the tear is being driven by hand.
   const [held, setHeld] = useState(false);
   const opened = useRef(false);
 
   useEffect(() => {
     siteLooks().then(setExtra, (err) => console.warn("The site's look could not be loaded", err));
-    // The film looks print with their own typefaces.
     const faces = [new FontFace("WTFSIW Cut", `url(${cutFont})`), new FontFace("Space Grotesk", `url(${groteskFont})`, { weight: "300 700" }), new FontFace("Manrope", `url(${manropeFont})`, { weight: "200 800" })];
     Promise.all(faces.map((f) => f.load().then((l) => document.fonts.add(l)))).then(() => setFonts(true), () => setFonts(true));
   }, []);
@@ -287,7 +262,6 @@ function App() {
   const n = L.deck ? L.deck.length : (num("count") ?? 5);
   const cards = () => stage.current?.cards ?? [];
 
-  // The page's own colour. The stage reads the background behind it and follows.
   useEffect(() => {
     const root = document.documentElement;
     let light = page === "Light page";
@@ -298,8 +272,6 @@ function App() {
     } else root.style.removeProperty("--bg");
     root.dataset.theme = light ? "light" : "dark";
   }, [page, L]);
-
-  // ------------------------------------------------ the pack's design, from the settings
 
   const baseColours = L.theme?.colors ?? DEFAULT_COLORS;
   const design = useMemo<PackDesign>(() => {
@@ -315,22 +287,18 @@ function App() {
     if (has("stamp")) d.stamp = str("stamp") as PackDesign["stamp"];
     if (has("fontFamily")) d.fontFamily = str("fontFamily");
     if (has("monoFamily")) d.monoFamily = str("monoFamily");
-    // Colours: giving one means giving all four, so the others are filled from the style.
     if ([0, 1, 2, 3].some((i) => has(`colors.${i}`))) d.colors = [0, 1, 2, 3].map((i) => str(`colors.${i}`) ?? baseColours[i] ?? baseColours[0]);
     if (has("ink")) d.ink = str("ink");
     if (has("foil")) d.foil = str("foil");
     if (str("glow") === "Off") d.glow = false;
     else if (has("glow.color")) d.glow = str("glow.color");
     if (has("pattern")) d.pattern = str("pattern") as PackDesign["pattern"];
-    // Finish: a name, or the four numbers behind one.
     const numbers = group<NonNullable<Exclude<PackDesign["finish"], string>>>(set, "finish");
     if (numbers) d.finish = numbers;
     else if (has("finishName")) d.finish = str("finishName") as PackDesign["finish"];
-    // A picture across the pack, and what it is made of.
     if (str("art") === "Sample picture") d.art = PICTURES[0];
     if (str("art") === "Your picture" && upload.pack) d.art = upload.pack;
     if (d.art && str("artMask") === "Sample foil") d.artMask = sceneMask;
-    // Layout: each piece can be moved, resized or removed.
     if (str("layout") === "None of it") d.layout = false;
     else {
       const layout: Record<string, object | false> = {};
@@ -346,7 +314,6 @@ function App() {
     if (example === "Own ground") d.pattern = dotGround;
     if (example === "Own printing") d.draw = posterPrinting;
     return d;
-    // `fonts` is here so printing that uses loaded typefaces is drawn again once they arrive.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [set, L, n, upload.pack, example, fonts]);
 
@@ -380,8 +347,6 @@ function App() {
   };
   if (has("fit")) stageProps.fit = num("fit");
   if (has("aspect")) stageProps.aspect = num("aspect");
-
-  // ------------------------------------------------ the cards
 
   const cardTheme = example === "Own card theme" ? postcard : L.cards;
   const cardProps: Partial<StageCardOptions> = {
@@ -419,14 +384,11 @@ function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [n, L, set, upload.card]);
 
-  // ------------------------------------------------ moves
-
   const tall = num("cardAspect") ?? 1.4;
   const move: MoveOptions = { stiffness: num("move.stiffness"), damping: num("move.damping") };
   const layOut = async (how: "fan" | "wide" | "pile" | "grid" | "own") => {
     setShown(-1);
     const room = cards()[0]?.room ?? { width: 2.6, height: 3.5, card: 0.86 };
-    // The plain fan fits the screen by itself. The others are sized here from the room there is.
     if (how === "fan") await fan(cards(), { stagger: num("move.stagger") });
     if (how === "wide") await fan(cards(), { spread: 1.5 / Math.max(1, n - 1), radius: room.width * 0.42, scale: Math.min(0.5, room.width * 0.17), y: 0.1, stagger: num("move.stagger") });
     if (how === "pile") await pile(cards(), { scale: 0.5, stagger: num("move.stagger") });
@@ -437,7 +399,6 @@ function App() {
     const spring = L.turn ?? (move.stiffness || move.damping ? move : undefined);
     return spring ? c.to({ rotY: (Math.round(c.pose.rotY / Math.PI) + 1) * Math.PI }, spring) : flip(c);
   };
-  // Brings the stage to where a section's settings can be seen.
   const show = (scene: Scene) => {
     if (scene === "torn") {
       if (opened.current) sealAgain();
@@ -460,7 +421,6 @@ function App() {
     stack(cards());
     setSaid("Sealed again.");
   };
-  // A different number of cards is a different deck: start from a sealed pack.
   useEffect(() => {
     const t = setTimeout(sealAgain, 0);
     return () => clearTimeout(t);
@@ -473,8 +433,6 @@ function App() {
     setUpload((u) => ({ ...u, [which]: URL.createObjectURL(file) }));
     put(which === "pack" ? "art" : "card.art", "Your picture");
   };
-
-  // ------------------------------------------------ the settings as code
 
   const code = useMemo(() => {
     const { fit: _f, ...rest } = stageProps;

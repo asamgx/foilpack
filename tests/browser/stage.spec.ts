@@ -113,7 +113,6 @@ test("a stage reports a lost graphics context and its return", async ({ page, se
 });
 
 test("cards and stages that come and go leave nothing behind", async ({ page, seen }) => {
-  // See the same test for packs: a leak would use up the browser's graphics contexts.
   for (let round = 0; round < 4; round++) {
     await page.evaluate(async () => {
       for (let i = 0; i < 5; i++) {
@@ -134,7 +133,6 @@ test("cards and stages that come and go leave nothing behind", async ({ page, se
   expect(seen.errors()).toEqual([]);
 });
 
-// A theme whose frame notes when each card was painted, so loading can be watched from outside.
 const watchPainting = () => {
   const painted: { title: string; at: number }[] = [];
   const theme = F.defineTheme(F.flagship, { name: "watched", frame: (ctx, f) => (f.layer === "color" && painted.push({ title: f.content.title ?? "", at: performance.now() }), ctx.fillRect(0, 0, f.width, f.height)) });
@@ -150,7 +148,6 @@ test("cards are painted ahead while the pack is still sealed, except lazy ones",
     await T.until(() => painted.length >= 4, 8000);
     await T.wait(600);
     const early = painted.map((p: { title: string }) => p.title);
-    // A lazy card is painted when asked, and not before.
     await cards[5].load();
     return { early, after: painted.map((p: { title: string }) => p.title) };
   }, watchPainting.toString());
@@ -165,7 +162,6 @@ test("cards are painted one after another with a pause, not all in one go", asyn
     const { painted, theme } = new Function(`return (${watch})()`)();
     const stage = F.mountStage(T.host(420, 560), { theme, hidden: true, idle: false });
     const cards = Array.from({ length: 8 }, (_, i) => stage.addCard({ content: { title: `Card ${i}` } }));
-    // All eight are on screen at once, the worst case.
     cards.forEach((c, i) => c.set({ x: (i - 3.5) * 0.12, inPack: 0, scale: 0.5 }, i));
     await T.until(() => painted.length >= 8, 8000);
     return painted.slice(1).map((p: { at: number }, i: number) => p.at - painted[i].at);
@@ -180,7 +176,6 @@ test("a card that is on screen jumps the queue", async ({ page }) => {
     const stage = F.mountStage(T.host(420, 560), { theme, idle: false });
     const cards = Array.from({ length: 8 }, (_, i) => stage.addCard({ content: { title: `Card ${i}` } }));
     F.stack(cards);
-    // The last card is pulled out into view before anything has been painted.
     cards[7].set({ x: 0, y: 0, inPack: 0 }, 5);
     await T.until(() => painted.length >= 3, 8000);
     return painted.map((p: { title: string }) => p.title);
@@ -222,7 +217,6 @@ test("after reset the cards' HTML is out of the way and the pack can be torn aga
     await T.wait(300);
     stage.open();
     await T.until(() => T.events.includes("open"));
-    // Laid out in a grid right over where the pack sits.
     cards.forEach((c, i) => c.set({ x: ((i % 3) - 1) * 0.5, y: i < 3 ? 0.3 : -0.3, z: 0, scale: 0.5, inPack: 0 }, i));
     await T.wait(400);
     stage.reset();

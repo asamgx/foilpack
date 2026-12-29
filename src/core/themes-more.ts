@@ -1,12 +1,6 @@
 import { drawLogo, tracked } from "./art";
 import { cover, pips, roundRect, wrap, type FrameDraw, type FrameInfo, type Theme } from "./theme";
 
-/**
- * More styles. Each is a plain `Theme`, so importing one costs only that one.
- * They show how far a theme can go: different shapes, type, materials and even how
- * the picture itself is treated.
- */
-
 const fill = (ctx: CanvasRenderingContext2D, f: FrameInfo, color: string, kind?: Parameters<FrameInfo["surface"]>[1]) => {
   ctx.fillStyle = f.surface(color, kind);
 };
@@ -21,11 +15,8 @@ function fitText(ctx: CanvasRenderingContext2D, text: string, font: (size: numbe
   return fs;
 }
 
-// ---------------------------------------------------------------- Chrome
-
 const CHROME_FONT = '"Arial Narrow", "Helvetica Neue", "Roboto Condensed", Arial, sans-serif';
 
-/** A picture window with its corners cut off at an angle. */
 function cutBox(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, c: number) {
   ctx.beginPath();
   ctx.moveTo(x + c, y);
@@ -41,7 +32,6 @@ const chromeFrame: FrameDraw = (ctx, f) => {
   const { width: w, height: h, content: c } = f;
   const color = f.layer === "color";
   const [navy, accent, silver, white] = f.colors;
-  // The whole card is bare brushed metal, tinted silver.
   if (color) {
     const g = ctx.createLinearGradient(0, 0, w, h);
     g.addColorStop(0, white);
@@ -51,7 +41,6 @@ const chromeFrame: FrameDraw = (ctx, f) => {
   } else ctx.fillStyle = "#8a0000";
   ctx.fillRect(0, 0, w, h);
 
-  // Picture, with cut corners. Rare cards are refractors: holo lines across the picture.
   const px = w * 0.06, py = w * 0.06, pw = w * 0.88, ph = h * 0.66;
   ctx.save();
   cutBox(ctx, px, py, pw, ph, w * 0.09);
@@ -70,7 +59,6 @@ const chromeFrame: FrameDraw = (ctx, f) => {
   cutBox(ctx, px, py, pw, ph, w * 0.09);
   ctx.stroke();
 
-  // Number tab, top left.
   if (c.number) {
     fill(ctx, f, navy);
     ctx.beginPath();
@@ -87,7 +75,6 @@ const chromeFrame: FrameDraw = (ctx, f) => {
     ctx.fillText(c.number, w * 0.05, w * 0.06);
   }
 
-  // Name plate: a slanted band across the foot of the picture.
   const by = py + ph - w * 0.11;
   fill(ctx, f, accent);
   ctx.beginPath();
@@ -110,7 +97,6 @@ const chromeFrame: FrameDraw = (ctx, f) => {
     ctx.restore();
   }
 
-  // Foot: kicker and rarity, then the facts as a stat line.
   let y = py + ph + w * 0.085;
   fill(ctx, f, navy);
   if (c.kicker) tracked(ctx, c.kicker, w * 0.07, y, w * 0.034, 700, f.font, 0.16, "left", w * 0.5);
@@ -186,11 +172,8 @@ export const chrome: Theme = {
   back: chromeBack,
 };
 
-// ---------------------------------------------------------------- Arcade
-
 const ARCADE_FONT = '"Courier New", "Menlo", monospace';
 
-/** Draws something small and blows it up without smoothing, so it comes out as chunky pixels. */
 function pixelated(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, cells: number, draw: (c: CanvasRenderingContext2D, cw: number, ch: number) => void) {
   const cw = Math.max(2, Math.round(cells));
   const ch = Math.max(2, Math.round((cells * h) / w));
@@ -207,7 +190,6 @@ function pixelated(ctx: CanvasRenderingContext2D, x: number, y: number, w: numbe
 }
 
 function pixelText(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, height: number, color: string, align: "left" | "center" | "right", font: string, maxWidth: number) {
-  // Set at 9 px and scaled up with hard edges.
   const probe = document.createElement("canvas").getContext("2d")!;
   probe.font = `700 9px ${font}`;
   const tw = Math.ceil(probe.measureText(text).width) + 2;
@@ -219,7 +201,6 @@ function pixelText(ctx: CanvasRenderingContext2D, text: string, x: number, y: nu
     c.textBaseline = "middle";
     c.fillStyle = color;
     c.fillText(text, 1, 6);
-    // Force every pixel fully on or fully off.
     const img = c.getImageData(0, 0, tw, 11);
     for (let i = 3; i < img.data.length; i += 4) img.data[i] = img.data[i] > 110 ? 255 : 0;
     c.putImageData(img, 0, 0);
@@ -230,16 +211,14 @@ const arcadeFrame: FrameDraw = (ctx, f) => {
   const { width: w, height: h, content: c } = f;
   const color = f.layer === "color";
   const [dark, mid, hot, gold] = f.colors;
-  const u = w / 40; // one big pixel
+  const u = w / 40;
   fill(ctx, f, dark);
   ctx.fillRect(0, 0, w, h);
-  // Checker ground.
   fill(ctx, f, mid);
   ctx.globalAlpha = color ? 0.35 : 0;
   for (let y = 0; y < h / u; y += 2) for (let x = y % 4 === 0 ? 0 : 2; x < 40; x += 4) ctx.fillRect(x * u, y * u, u * 2, u * 2);
   ctx.globalAlpha = 1;
 
-  // Stepped border, as drawn with square pixels.
   fill(ctx, f, gold, "foil");
   for (const [x, y, bw, bh] of [
     [2, 1, 36, 1],
@@ -249,7 +228,6 @@ const arcadeFrame: FrameDraw = (ctx, f) => {
   ])
     ctx.fillRect(x * u, y * u, bw * u, bh * u);
 
-  // Picture, turned into pixel art, with scan lines.
   const px = 4 * u, py = 9 * u, pw = 32 * u, ph = 26 * u;
   if (f.art) pixelated(ctx, px, py, pw, ph, 64, (sc, cw, ch) => cover(sc, f.art!, 0, 0, cw, ch));
   else {
@@ -266,17 +244,14 @@ const arcadeFrame: FrameDraw = (ctx, f) => {
   ctx.fillRect(px - u, py, u, ph);
   ctx.fillRect(px + pw, py, u, ph);
 
-  // Title bar.
   if (c.title) pixelText(ctx, c.title.toUpperCase(), 4 * u, 5 * u, 3.6 * u, f.surface(gold, "metal"), "left", f.font, 24 * u);
   if (c.number) pixelText(ctx, c.number, 36 * u, 5 * u, 2.2 * u, f.surface(f.ink), "right", f.font, 10 * u);
 
-  // Kicker and rarity as square pips.
   let y = py + ph + 3.5 * u;
   if (c.kicker) pixelText(ctx, c.kicker.toUpperCase(), 4 * u, y, 2.2 * u, f.surface(hot), "left", f.font, 18 * u);
   fill(ctx, f, gold, f.rarity >= 2 ? "holo" : "print");
   for (let i = 0; i <= f.rarity; i++) ctx.fillRect((35 - i * 2) * u, y - u * 0.75, u * 1.5, u * 1.5);
 
-  // Facts as meters: the bar fills by a number taken from the value.
   y += 3.6 * u;
   (c.facts ?? []).slice(0, 3).forEach((fact) => {
     pixelText(ctx, fact.label.toUpperCase(), 4 * u, y, 2 * u, f.surface(f.ink), "left", f.font, 11 * u);
@@ -332,8 +307,6 @@ export const arcade: Theme = {
   back: arcadeBack,
 };
 
-// ---------------------------------------------------------------- Paper
-
 const PAPER_FONT = '"Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif';
 
 const paperFrame: FrameDraw = (ctx, f) => {
@@ -341,7 +314,6 @@ const paperFrame: FrameDraw = (ctx, f) => {
   const [paper, shade, dark, muted] = f.colors;
   fill(ctx, f, paper);
   ctx.fillRect(0, 0, w, h);
-  // A square picture with plenty of paper round it.
   const pw = w * 0.68, px = (w - pw) / 2, py = w * 0.15;
   ctx.save();
   ctx.beginPath();
@@ -389,7 +361,6 @@ const paperFrame: FrameDraw = (ctx, f) => {
     fill(ctx, f, muted);
     tracked(ctx, line, w / 2, h - w * 0.215, w * 0.024, 500, f.font, 0.16, "center", pw);
   }
-  // The one piece of metal on the card: a small stamped seal. Holo on rare cards.
   const stamp = f.surface(f.foil, f.rarity >= 2 ? "holo" : "foil");
   ctx.strokeStyle = stamp;
   ctx.lineWidth = w * 0.006;
@@ -443,8 +414,6 @@ export const paper: Theme = {
   back: paperBack,
 };
 
-// ---------------------------------------------------------------- Playful
-
 const PLAYFUL_FONT = 'ui-rounded, "SF Pro Rounded", "Nunito", "Trebuchet MS", system-ui, sans-serif';
 
 const playfulFrame: FrameDraw = (ctx, f) => {
@@ -453,7 +422,6 @@ const playfulFrame: FrameDraw = (ctx, f) => {
   const [yellow, coral, pink, green] = f.colors;
   fill(ctx, f, yellow);
   ctx.fillRect(0, 0, w, h);
-  // Big soft shapes behind everything.
   fill(ctx, f, pink);
   ctx.beginPath();
   ctx.arc(w * 0.95, h * 0.08, w * 0.42, 0, Math.PI * 2);
@@ -463,7 +431,6 @@ const playfulFrame: FrameDraw = (ctx, f) => {
   ctx.arc(w * 0.02, h * 0.97, w * 0.36, 0, Math.PI * 2);
   ctx.fill();
 
-  // Picture in a rounded window with a thick outline.
   const px = w * 0.08, py = w * 0.2, pw = w * 0.84, ph = h * 0.44;
   ctx.save();
   roundRect(ctx, px, py, pw, ph, w * 0.07);
@@ -477,7 +444,6 @@ const playfulFrame: FrameDraw = (ctx, f) => {
   roundRect(ctx, px, py, pw, ph, w * 0.07);
   ctx.stroke();
 
-  // Number in a round badge.
   if (c.number) {
     fill(ctx, f, coral);
     roundRect(ctx, w * 0.08, w * 0.065, w * 0.3, w * 0.095, w * 0.05);
@@ -491,7 +457,6 @@ const playfulFrame: FrameDraw = (ctx, f) => {
   fill(ctx, f, f.ink, f.rarity >= 2 ? "holo" : "print");
   pips(ctx, w * 0.9, w * 0.112, w * 0.034, f.rarity + 1, "right");
 
-  // Title on a tilted label.
   let y = py + ph + w * 0.1;
   if (c.title) {
     ctx.save();
@@ -518,7 +483,6 @@ const playfulFrame: FrameDraw = (ctx, f) => {
     ctx.fillText(c.kicker, w / 2, y);
     ctx.globalAlpha = 1;
   }
-  // Facts as rounded chips.
   const facts = (c.facts ?? []).slice(0, 3);
   if (facts.length) {
     y += w * 0.085;

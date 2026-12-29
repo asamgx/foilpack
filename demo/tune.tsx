@@ -4,7 +4,6 @@ import { Card, Pack, flagship, ticket, classic, type PackHandle, type Theme } fr
 import { CARDS, MARK, PICTURES } from "./sample";
 import "./demo.css";
 
-// Every fine control, with its limits. Slide past a limit in code and the library pulls the value back.
 const CONTROLS = [
   ["Creases", "creases.amount", 0, 2, 1], ["", "creases.size", 0.5, 2, 1], ["", "creases.pleats", 0, 2, 1], ["", "creases.ribs", 0, 2, 1],
   ["Tear", "tear.at", 0.09, 0.3, 0.12], ["", "tear.ragged", 0, 2, 1], ["", "tear.curl", 0.5, 2, 1], ["", "tear.seconds", 0.4, 3, 0.95],

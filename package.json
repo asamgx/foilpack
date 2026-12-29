@@ -1,8 +1,26 @@
 {
   "name": "foilpack",
-  "version": "0.7.5",
-  "description": "Config-driven foil card packs for the web: a tearable pack, card shells and foils. No 3D engine.",
+  "version": "0.7.6",
+  "description": "A foil card pack for the web that people tear open by hand, and the cards that come out of it. WebGL 2, no 3D engine, no dependencies.",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/asamgx/foilpack.git"
+  },
+  "homepage": "https://github.com/asamgx/foilpack#readme",
+  "bugs": "https://github.com/asamgx/foilpack/issues",
+  "keywords": [
+    "webgl",
+    "card",
+    "cards",
+    "pack",
+    "booster",
+    "foil",
+    "holographic",
+    "reveal",
+    "react",
+    "animation"
+  ],
   "type": "module",
   "sideEffects": false,
   "exports": {
@@ -27,7 +45,8 @@
     "bench:size": "node bench/size.mjs",
     "test": "playwright test",
     "test:unit": "playwright test --project=unit",
-    "playground": "vite demo --port 5199 --open /customize.html"
+    "playground": "vite demo --port 5199 --open /customize.html",
+    "prepare": "tsup"
   },
   "peerDependencies": {
     "react": ">=18",

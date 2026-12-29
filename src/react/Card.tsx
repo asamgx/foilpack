@@ -1,10 +1,13 @@
 import { forwardRef, useEffect, useImperativeHandle, useLayoutEffect, useRef, type CSSProperties, type ReactNode } from "react";
 import { cardStyles, createCard, type CardHandle, type CardOptions } from "../core/card";
 
+/** Props of `<Card>`: every card option, plus children, `className` and `style`. */
 export interface CardProps extends CardOptions {
   /** Real HTML drawn over the card front. It turns with the card. */
   children?: ReactNode;
+  /** Class for the outer element. */
   className?: string;
+  /** Style for the outer element. Size the card here. */
   style?: CSSProperties;
 }
 

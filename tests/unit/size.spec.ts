@@ -2,7 +2,6 @@ import { expect, test } from "@playwright/test";
 import { existsSync, readFileSync } from "node:fs";
 import { gzipSync } from "node:zlib";
 
-// Small is part of fast. These are budgets, not measurements: raise one only on purpose.
 const BUDGET_KB = { "dist/index.js": 40, "dist/core.js": 38 };
 
 for (const [file, budget] of Object.entries(BUDGET_KB)) {
@@ -19,8 +18,6 @@ test("the built core has no runtime dependencies", () => {
   expect(code.match(/^import .* from/gm) ?? []).toEqual([]);
 });
 
-// A page that uses one part should not pay for the others. Each case bundles a one-line
-// page against the built file, as an app's bundler would, and checks what came along.
 const PARTS = {
   "the card's shaders": /u_edgePass/,
   "the pack's shaders": /u_creaseAmt/,

@@ -5,8 +5,6 @@ import "./demo.css";
 
 const MARK = "M50 6 5 75 50 94 95 75ZM41 20 50 26 59 20M50 26V94M5 75 50 54 95 75";
 
-// Test art as SVG markup: one string for the printed picture, one for the mask.
-// Mask: red = bare metal, green = holo, blue = raised.
 const svg = (body: string) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 700" width="500" height="700">${body}</svg>`;
 const frame = (stroke: string) =>
   `<rect x="22" y="22" width="456" height="656" rx="16" fill="none" stroke="${stroke}" stroke-width="5"/>
@@ -31,7 +29,6 @@ function art(set: { a: string; b: string; foil: string }): { front: { color: Art
     front: {
       color: svg(`${bg}${frame(set.foil)}${mark(set.foil, 3.2)}${words(set.foil)}<rect x="46" y="596" width="408" height="1.5" fill="${set.foil}"/>
         <text x="250" y="632" text-anchor="middle" font-family="Helvetica Neue, Arial, sans-serif" font-weight="500" font-size="15" letter-spacing="3" fill="${set.foil}" opacity=".8">THE YEAR IT ALL STARTED</text>`),
-      // Holo across the picture area, stamped metal for frame, mark and title.
       mask: svg(`<rect width="500" height="700" fill="#000"/><rect x="34" y="92" width="432" height="400" fill="#0f0"/>
         ${frame("#f0f")}${mark("#f0f", 3.2)}${words("#f0f")}<rect x="46" y="596" width="408" height="1.5" fill="#f00"/>`),
     },

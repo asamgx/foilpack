@@ -15,16 +15,25 @@ import type { PackHandle, PackOptions } from "./types";
 
 /** Where a card is. `inPack` is 1 while the card sits inside the pack and moves with it, 0 once free. */
 export interface CardPose {
+  /** Across, in pack widths. 0 is the middle and right is positive. */
   x: number;
+  /** Up, in pack widths. 0 is the middle. */
   y: number;
+  /** Towards the viewer, in pack widths. */
   z: number;
+  /** Tilt about the horizontal axis, in radians. */
   rotX: number;
+  /** Turn about the vertical axis, in radians. Half a turn shows the back. */
   rotY: number;
+  /** Spin in the plane of the screen, in radians. */
   rotZ: number;
+  /** Size. At 1 the card is `cardWidth` wide. */
   scale: number;
+  /** 1 while the card sits in the pack and moves with it, 0 when it is free. */
   inPack: number;
 }
 
+/** How a card gets to where `to()` sends it. */
 export interface MoveOptions {
   /** How hard the spring pulls. Default 170. */
   stiffness?: number;
@@ -40,6 +49,7 @@ export interface MoveOptions {
   order?: number;
 }
 
+/** The settings of one card on a stage. */
 export type StageCardOptions = Pick<CardOptions, "theme" | "content" | "art" | "artMask" | "frame" | "front" | "back" | "finish" | "holoPattern" | "texture" | "edge" | "corner" | "seed" | "shadow" | "thickness" | "bend"> & {
   /** Lean towards the pointer while it is over this card. Default false. */
   interactive?: boolean;
@@ -50,11 +60,13 @@ export type StageCardOptions = Pick<CardOptions, "theme" | "content" | "art" | "
   lazy?: boolean;
 };
 
+/** A card on a stage: where it is and how to move it. */
 export interface StageCard {
   /** Real HTML over the card. It turns with the card and takes pointer events in stacking order. */
   readonly overlay: HTMLElement;
   /** Where the card is right now. */
   readonly pose: Readonly<CardPose>;
+  /** Stacking order. Higher is in front; below 0 is behind the pack's front. */
   readonly order: number;
   /**
    * How much the stage shows, in the units poses use (the pack is 1 wide): the width and
@@ -69,14 +81,17 @@ export interface StageCard {
    * With reduced motion it jumps and resolves true.
    */
   to(pose: Partial<CardPose>, options?: MoveOptions): Promise<boolean>;
+  /** Change the card's options. It is painted again only if what is printed on it changed. */
   update(options: StageCardOptions): void;
   /** Draw and upload this card's art now. Otherwise it happens the first time the card is seen. */
   load(): Promise<void>;
   /** Give this card's textures back. They are rebuilt the next time it is seen. */
   unload(): void;
+  /** Take the card off the stage and give its memory back. */
   remove(): void;
 }
 
+/** Every setting of a stage: all of a pack's, plus the size and resolution of its cards. */
 export interface StageOptions extends PackOptions {
   /** Width of a card. The pack is 1 wide. Default 0.86. */
   cardWidth?: number;
@@ -88,20 +103,23 @@ export interface StageOptions extends PackOptions {
   onContext?: (ok: boolean) => void;
 }
 
+/** What `mountStage`, `createStage` and a `<Stage>` ref give back: the pack's handle, plus the cards. */
 export interface StageHandle extends Omit<PackHandle, "update"> {
+  /** Add a card. It starts stacked inside the pack. `overlay` is an element of yours to hold the card's HTML. */
   addCard(options?: StageCardOptions, overlay?: HTMLElement): StageCard;
+  /** The cards, in the order they were added. */
   readonly cards: readonly StageCard[];
+  /** Change any options of the stage or its pack. What you leave out stays as it is. */
   update(options: StageOptions): void;
 }
 
+/** The elements a stage is built on, for when you create them yourself and call `createStage`. */
 export interface StageElements extends PackElements {
   /** Holds the cards' overlays. Fills the host. */
   overlays: HTMLElement;
 }
 
-/** The options that change what is printed on a card, so it must be painted again. */
 const PRINTED = ["theme", "content", "art", "artMask", "frame", "front", "back", "holoPattern", "texture", "seed"] as const;
-/** How long a face takes to fade in over its stand-in. */
 const FADE_MS = 220;
 const N = 8;
 const KEYS = ["x", "y", "z", "rotX", "rotY", "rotZ", "scale", "inPack"] as const;
@@ -120,19 +138,12 @@ interface Item {
   backKey: string;
   state: "none" | "loading" | "ready" | "failed";
   loaded: Promise<void> | null;
-  /** Resolves `loaded`. */
   done: (() => void) | null;
-  /** Wanted now, not just painted ahead of time. */
   urgent: boolean;
-  /** Already painted ahead once; not done again after `unload()`. */
   ahead: boolean;
-  /** Its stand-in has been drawn where the face should be. */
   stoodIn: boolean;
-  /** When the face arrived and began to fade in over the stand-in, or 0. */
   fadeAt: number;
-  /** Resolves the move that is under way. */
   settle: ((arrived: boolean) => void) | null;
-  /** Resolves a move that is still waiting out its delay. */
   queued: ((arrived: boolean) => void) | null;
   moving: boolean;
   id: number;
@@ -148,6 +159,7 @@ interface Item {
   api: StageCard;
 }
 
+/** Builds a stage on elements you provide. `mountStage` creates the elements for you. */
 export function createStage(els: StageElements, initial: StageOptions = {}): StageHandle {
   const { host, canvas, overlays } = els;
   let opts: StageOptions = { ...initial };
@@ -167,19 +179,16 @@ export function createStage(els: StageElements, initial: StageOptions = {}): Sta
   const cardA = () => opts.cardAspect ?? 1.4;
   const motion = typeof matchMedia === "function" ? matchMedia("(prefers-reduced-motion: reduce)") : null;
   const still = () => (opts.reducedMotion === "auto" || opts.reducedMotion === undefined ? !!motion?.matches : opts.reducedMotion);
-  // Cards take the look that suits the page, like the pack.
   let pageLight = pageIsLight(host);
   const light = () => wantsLight(opts.scheme, pageLight);
   const merged = (it: Item): CardOptions => ({ ...it.opts, theme: themeFor(it.opts.theme ?? opts.theme, light()), aspect: cardA() });
 
-  /** Has cards painted again: those following the stage's theme, or all of them. */
   function repaint(all: boolean) {
     for (const face of backs.values()) layer?.deleteFace(face);
     backs.clear();
     for (const it of items)
       if (all || !it.opts.theme) {
         it.backKey = "";
-        // The old face stays on show until the new one is ready, unless the card waits to be asked.
         if (it.opts.lazy) forget(it);
         else repaintOne(it);
       }
@@ -188,7 +197,6 @@ export function createStage(els: StageElements, initial: StageOptions = {}): Sta
   const themed = () => {
     const was = light();
     pageLight = pageIsLight(host);
-    // Colours may be CSS variables, so cards are painted again whenever the page's theme changes.
     repaint(was !== light());
   };
   const scene: PackScene = { step, behind: () => drawCards(true), front: () => drawCards(false), themed };
@@ -204,18 +212,11 @@ export function createStage(els: StageElements, initial: StageOptions = {}): Sta
     return (probe.style.color && getComputedStyle(probe).color) || v;
   };
 
-  // ---------------------------------------------------------------- art, loaded when first seen
-
-  // Cards are painted one at a time with a breath between them, and each card's work is
-  // split over two frames, so a deck arriving never stalls the animation. Cards that can
-  // be seen go first. The rest are painted ahead in quiet moments while the pack is still
-  // sealed, so that opening it finds them ready.
   const queue: Item[] = [];
   let working = false;
   const breath = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
   const nextFrame = () => new Promise<void>((r) => requestAnimationFrame(() => r()));
   const warmed = new Set<string>();
-  /** Starts fetching a picture now, so pictures arrive side by side while painting takes turns. */
   function warm(src: unknown) {
     if (typeof src !== "string" || src.trimStart().startsWith("<") || warmed.has(src)) return;
     warmed.add(src);
@@ -228,14 +229,11 @@ export function createStage(els: StageElements, initial: StageOptions = {}): Sta
   }
   function backKeyOf(it: Item) {
     const o = merged(it);
-    // Cards of one theme share a single back, so twelve cards cost one back, not twelve.
     if (!o.theme || o.back) return `own:${it.id}`;
     return JSON.stringify([o.theme.name, o.theme.colors, o.theme.ink, o.theme.foil, o.content?.logo]);
   }
-  /** Has a card painted. `urgent` is for a card that is on screen or was asked for by name. */
   function ensure(it: Item, urgent = true): Promise<void> {
     if (it.loaded) {
-      // Wanted sooner than planned: move it up, behind the others that are wanted now.
       if (urgent && !it.urgent) {
         const at = queue.indexOf(it);
         if (at >= 0) queue.splice(at, 1), enqueue(it, true);
@@ -266,7 +264,6 @@ export function createStage(els: StageElements, initial: StageOptions = {}): Sta
       await paint(it);
       it.done?.();
       it.done = null;
-      // Cards waiting to be seen follow quickly; cards painted ahead of time take it easy.
       if (queue.length) await breath(queue[0].urgent ? 30 : 90);
     }
     working = false;
@@ -279,7 +276,6 @@ export function createStage(els: StageElements, initial: StageOptions = {}): Sta
       const h = Math.round(w * cardA());
       it.backKey = backKeyOf(it);
       const faces = await paintCardFaces(o, css, w, h, { front: true, back: !backs.has(it.backKey) });
-      // Drawing the faces and sending them to the graphics card go in separate frames.
       await nextFrame();
       while (!destroyed && layer && !layer.ready()) await nextFrame();
       if (destroyed || !layer || it.state !== "loading") return;
@@ -288,18 +284,15 @@ export function createStage(els: StageElements, initial: StageOptions = {}): Sta
       layer.setFace(it.front, faces.front![0], faces.front![1], set);
       if (faces.back && !backs.has(it.backKey)) {
         const face = layer.createFace();
-        // A shared back takes the theme's own look, not this card's rarity.
         const base = o.back ? L : cardLook({ ...o, content: undefined });
         layer.setFace(face, faces.back[0], faces.back[1], { ...set, pattern: Math.max(0, HOLO_PATTERNS.indexOf(base.holoPattern)), texture: Math.max(0, CARD_TEXTURES.indexOf(base.texture)) });
         backs.set(it.backKey, face);
       }
       it.state = "ready";
-      // If its stand-in has been on screen, the face fades in over it instead of popping.
       it.fadeAt = it.stoodIn ? performance.now() : 0;
       it.stoodIn = false;
       wake();
     } catch (err) {
-      // Remembered as failed, so the next frame does not try again. `load()` and `update()` do.
       if (it.state === "loading") {
         it.state = "failed";
         it.loaded = null;
@@ -307,7 +300,6 @@ export function createStage(els: StageElements, initial: StageOptions = {}): Sta
       if (typeof console !== "undefined") console.warn("foilpack: card art failed to load", err);
     }
   }
-  /** Paints the cards that were not asked to wait, once the page has had a moment to settle. */
   let ahead = 0;
   function paintAhead() {
     if (ahead || destroyed) return;
@@ -319,7 +311,6 @@ export function createStage(els: StageElements, initial: StageOptions = {}): Sta
     const idle = (window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number }).requestIdleCallback;
     ahead = idle ? idle(go, { timeout: 1500 }) : window.setTimeout(go, 400);
   }
-  /** Has one card painted again. Its old face stays on show until the new one is ready. */
   function repaintOne(it: Item) {
     const at = queue.indexOf(it);
     if (at >= 0) queue.splice(at, 1);
@@ -337,14 +328,11 @@ export function createStage(els: StageElements, initial: StageOptions = {}): Sta
     it.loaded = null;
     it.fadeAt = 0;
     it.stoodIn = false;
-    // Anyone waiting on a load that will no longer happen is let go.
     const at = queue.indexOf(it);
     if (at >= 0) queue.splice(at, 1);
     it.done?.();
     it.done = null;
   }
-
-  // ---------------------------------------------------------------- movement
 
   function wake() {
     dirty = true;
@@ -353,7 +341,6 @@ export function createStage(els: StageElements, initial: StageOptions = {}): Sta
 
   function step(f: PackFrame): 0 | 1 | 2 {
     frame = f;
-    // 1: something needs redrawing. 2: a card is on the move or under the pointer.
     let busy: 0 | 1 | 2 = dirty ? 2 : 0;
     dirty = false;
     const dt = f.dt;
@@ -378,7 +365,6 @@ export function createStage(els: StageElements, initial: StageOptions = {}): Sta
         }
         busy = 2;
       }
-      // A free card leans with the pointer: towards it when hovered, otherwise with the scene.
       const free = 1 - it.cur[7];
       const lx = (it.hover ? it.hy * 0.22 : f.tiltX * 0.7) * free;
       const ly = (it.hover ? it.hx * 0.32 : f.tiltY * 0.7) * free;
@@ -386,7 +372,6 @@ export function createStage(els: StageElements, initial: StageOptions = {}): Sta
       if (Math.abs(lx - it.leanX) > 1e-4 || Math.abs(ly - it.leanY) > 1e-4) {
         it.leanX += (lx - it.leanX) * e;
         it.leanY += (ly - it.leanY) * e;
-        // Swaying along with the idle scene is not animation; following the pointer is.
         if (it.hover) busy = 2;
         else if (!busy) busy = 1;
       }
@@ -401,8 +386,6 @@ export function createStage(els: StageElements, initial: StageOptions = {}): Sta
     if (resort) {
       sorted = [...items].sort((a, b) => a.order - b.order);
       resort = false;
-      // Mark the card on top. HTML on a card underneath shows through the card over it,
-      // because all overlays sit above the canvas, so visible HTML is best kept to this one.
       sorted.forEach((it, i) => it.overlay.toggleAttribute("data-pk-top", i === sorted.length - 1 && it.order >= 0));
     }
     const sealed = frame.open === 0 && !frame.opened;
@@ -411,9 +394,6 @@ export function createStage(els: StageElements, initial: StageOptions = {}): Sta
     for (const it of sorted) {
       if (it.order < 0 !== behindPack) continue;
       const k = it.cur[7];
-      // Inside a sealed pack nothing can be seen, so nothing is loaded or drawn, and the
-      // card's HTML is put out of the way: left where it last was, it would cover the pack
-      // and take the touches meant for tearing it.
       if (k > 0.999 && sealed) {
         tuck(it);
         continue;
@@ -421,15 +401,12 @@ export function createStage(els: StageElements, initial: StageOptions = {}): Sta
       let face = it.front;
       let under: Face | null = null;
       let fade = 1;
-      // On screen and not painted, or due to be painted again: it goes to the front of the queue.
       if ((it.state === "none" || (it.state === "loading" && !it.urgent)) && !it.opts.lazy) void ensure(it);
       if (!face) {
-        // Until then the shared card back stands in, if one exists by now.
         face = backs.get((it.backKey ||= backKeyOf(it))) ?? null;
         if (!face) continue;
         it.stoodIn = true;
       } else if (it.fadeAt) {
-        // The face has just arrived where its stand-in was showing: it fades in over it.
         fade = (performance.now() - it.fadeAt) / FADE_MS;
         under = fade < 1 ? (backs.get(it.backKey) ?? null) : null;
         if (!under) {
@@ -437,7 +414,6 @@ export function createStage(els: StageElements, initial: StageOptions = {}): Sta
           fade = 1;
         } else fading = true;
       }
-      // While inside, the card is carried by the pack: turned about the pack's middle and bobbing with it.
       let x = it.cur[0], y = it.cur[1], z = it.cur[2];
       if (k > 0) {
         const y1 = cx * y - sx * z, z1 = sx * y + cx * z;
@@ -472,7 +448,6 @@ export function createStage(els: StageElements, initial: StageOptions = {}): Sta
       d.shadow = shadowOf(o.shadow, 0.3) * (1 - k) * (1 - resting(it));
       d.thick = within("thickness", o.thickness, 0, 3, 1);
       d.bend = 0.012 * within("bend", o.bend, 0, 3, 1);
-      // Cards on a stage are lit by the stage's room, the same one as the pack.
       d.lightAngle = (within("light.angle", opts.light?.angle, -180, 180, 0) * Math.PI) / 180;
       d.exposure = within("light.exposure", opts.light?.exposure, 0.5, 1.6, 1);
       d.alpha = 1;
@@ -484,16 +459,9 @@ export function createStage(els: StageElements, initial: StageOptions = {}): Sta
       layer.draw(face, backs.get(it.backKey) ?? face, d);
       place(it, d, k);
     }
-    // A fade needs frames until it is done.
     if (fading) wake();
   }
 
-  /**
-   * How much a card lies flat on another card under it, from 0 to 1. A card resting on a
-   * deck casts no shadow of its own: the deck has one shadow, from its bottom card.
-   * Without this, a stack of twelve would lay twelve shadows over each other. Cards that
-   * only partly cover each other (a fan), or that are lifted well clear, keep theirs.
-   */
   function resting(top: Item) {
     const a = top.cur;
     const w = cardW() * a[6], h = w * cardA();
@@ -510,8 +478,6 @@ export function createStage(els: StageElements, initial: StageOptions = {}): Sta
     return most;
   }
 
-  /** Puts a card's HTML where the card was just drawn. Writes only when something moved. */
-  /** Hides a card's HTML and lets pointers through it, for a card that is not being drawn. */
   function tuck(it: Item) {
     if (it.css === "away") return;
     it.css = "away";
@@ -550,14 +516,11 @@ export function createStage(els: StageElements, initial: StageOptions = {}): Sta
   const ro = typeof ResizeObserver === "function" ? new ResizeObserver(sizeOverlays) : null;
   ro?.observe(host);
 
-  // ---------------------------------------------------------------- context loss
-
   const onLost = () => opts.onContext?.(false);
   const onRestored = () => {
     gl = canvas.getContext("webgl2");
     layer = gl ? new CardLayer(gl) : null;
     backs.clear();
-    // Everything painted went with the old context. Start again, ahead of time as before.
     for (const it of items) {
       it.front = null;
       it.ahead = false;
@@ -569,8 +532,6 @@ export function createStage(els: StageElements, initial: StageOptions = {}): Sta
   };
   canvas.addEventListener("webglcontextlost", onLost);
   canvas.addEventListener("webglcontextrestored", onRestored);
-
-  // ---------------------------------------------------------------- cards
 
   function addCard(options: StageCardOptions = {}, overlay?: HTMLElement): StageCard {
     const el = overlay ?? document.createElement("div");
@@ -613,7 +574,6 @@ export function createStage(els: StageElements, initial: StageOptions = {}): Sta
     const pose = {} as CardPose;
     KEYS.forEach((key, i) => Object.defineProperty(pose, key, { get: () => it.cur[i], enumerable: true }));
     const give = (p: Partial<CardPose>, into: Float64Array) => KEYS.forEach((key, i) => p[key] !== undefined && (into[i] = p[key]!));
-    // Ends whatever move is under way or waiting, telling its caller whether it arrived.
     const take = (arrived: boolean) => {
       clearTimeout(it.timer);
       const done = it.settle;
@@ -628,7 +588,6 @@ export function createStage(els: StageElements, initial: StageOptions = {}): Sta
       resort = true;
     };
     const onMove = (e: PointerEvent) => {
-      // A finger passing over a card is a swipe or a scroll, not a look at the card.
       if (!it.opts.interactive || e.pointerType === "touch") return;
       it.hover = true;
       it.hx = (e.offsetX / (el.offsetWidth || 1)) * 2 - 1;
@@ -692,12 +651,9 @@ export function createStage(els: StageElements, initial: StageOptions = {}): Sta
       update(next) {
         const before = it.opts;
         it.opts = { ...before, ...next };
-        // Only what is printed on the card needs painting again. Thickness, bend, shadow,
-        // finish and the like are read fresh every frame.
         const printed = PRINTED.some((k) => (k === "content" ? JSON.stringify(before.content) !== JSON.stringify(it.opts.content) : before[k] !== it.opts[k]));
         if (printed) {
           it.backKey = "";
-          // A card that waits to be asked is put away; any other keeps its old face meanwhile.
           if (it.opts.lazy) forget(it);
           else repaintOne(it);
         }
@@ -748,9 +704,6 @@ export function createStage(els: StageElements, initial: StageOptions = {}): Sta
       const drawnAs = `${resolution()}x${cardA()}`;
       opts = { ...opts, ...next };
       pack.update(next);
-      // Cards that take the stage's theme are repainted; cards with a theme of their own
-      // are left alone, unless the whole look switched between light and dark.
-      // A new card shape or resolution means every face is the wrong size.
       if (was !== light() || drawnAs !== `${resolution()}x${cardA()}`) repaint(true);
       else if (themeChanged) repaint(false);
       sizeOverlays();
@@ -799,9 +752,6 @@ export function mountStage(host: HTMLElement, options: StageOptions = {}): Stage
   });
 }
 
-// ---------------------------------------------------------------- ready-made moves
-// Small helpers built on `to` and `set`. Use them, change them, or write your own.
-
 const all = (ps: Promise<boolean>[]) => Promise.all(ps).then((r) => r.every(Boolean));
 
 /** Puts cards inside the pack as a stack, first card on top. Call before the pack is opened. */
@@ -820,8 +770,6 @@ export function fan(cards: readonly StageCard[], o: { y?: number; spread?: numbe
   const spread = o.spread ?? Math.min(0.16, 0.8 / Math.max(1, n - 1));
   let radius = o.radius ?? 3.2;
   let scale = o.scale ?? 0.6;
-  // Left to itself, the hand is made smaller until it fits across the stage, so a narrow
-  // screen shows all of it. Sizes you give are used as they are.
   const room = cards[0]?.room;
   if (room && o.radius === undefined && o.scale === undefined) {
     const across = 2 * Math.sin(((n - 1) / 2) * spread) * radius + room.card * scale;
@@ -846,7 +794,6 @@ export function deal(cards: readonly StageCard[], places: Partial<CardPose>[], o
 export function pile(cards: readonly StageCard[], o: { x?: number; y?: number; scale?: number; stagger?: number } = {}) {
   return all(
     cards.map((c, i) => {
-      // The same card always lands the same way, so the pile does not reshuffle itself.
       const r = Math.sin(i * 12.9898) * 43758.5453;
       const j = r - Math.floor(r) - 0.5;
       return c.to({ x: (o.x ?? 0) + j * 0.04, y: (o.y ?? 0) + i * 0.006, z: i * 0.004, rotX: 0, rotY: 0, rotZ: j * 0.16, scale: o.scale ?? 0.5, inPack: 0 }, { delay: i * (o.stagger ?? 30), order: i });

@@ -4,6 +4,22 @@ What changed in each version of foilpack, newest first. The format follows [Keep
 
 Nothing has been published to npm yet. Versions so far are local builds.
 
+## 0.7.6 - 2026-12-29
+
+No change in behaviour. This version is about the repository being ready to be read by others.
+
+### Added
+
+- Doc comments on every exported name and every option that had none (114 of them), so each shows its meaning, unit and default in an editor.
+- `docs/reference.md`: every component, option and behaviour, moved out of the README.
+- `ROADMAP.md` and `CONTRIBUTING.md`.
+- `npm install github:asamgx/foilpack` works: the package builds itself when installed from git.
+
+### Changed
+
+- The README is now a short front page: what it is, how to install and use it, what has and has not been tested.
+- Comments in the code follow one rule: public documentation, tool directives, and a few `// why:` lines for constraints no test can catch. 418 other comments were removed. A test enforces the rule.
+
 ## 0.7.5 - 2026-12-29
 
 Every control in the customization demo was flipped by a script, in three states (sealed, half torn, opened), and the picture compared before and after. These are what that found.

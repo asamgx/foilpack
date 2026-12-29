@@ -1,6 +1,5 @@
 import { expect, test } from "@playwright/test";
 
-// The demo pages are the library used through React, in StrictMode, the way an app would.
 const PAGES = ["/", "/customize.html", "/card.html", "/styles.html", "/stage.html", "/film.html", "/tune.html"];
 
 for (const url of PAGES) {
@@ -58,7 +57,6 @@ test("the customization demo takes every slider to both ends and runs every exam
     return !!gl && !gl.isContextLost();
   });
   expect(live).toBe(true);
-  // The settings are written out as code a person could paste.
   await expect(page.locator("pre").last()).toContainText("<Stage");
   expect(said).toEqual([]);
 });

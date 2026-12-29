@@ -1,7 +1,3 @@
-// The usual way to build the same thing: three.js, a physically based material, a studio
-// environment map, a colour map and a normal map. Same box, same grid, same texture size,
-// same idle sway. It has no tear, so it does less than foilpack. Named imports, so the
-// bundler can drop what is not used.
 const t0 = performance.now();
 const { WebGLRenderer, Scene, PerspectiveCamera, PlaneGeometry, Mesh, MeshPhysicalMaterial, CanvasTexture, PMREMGenerator, SRGBColorSpace, ACESFilmicToneMapping, DoubleSide } = await import("three");
 const { RoomEnvironment } = await import("three/examples/jsm/environments/RoomEnvironment.js");
@@ -72,7 +68,6 @@ function tick(t: number) {
 }
 requestAnimationFrame(tick);
 
-// Raw cost of one frame, measured the same way as the foilpack page.
 (window as any).throughput = async (n: number) => {
   const gl = renderer.getContext() as WebGL2RenderingContext;
   const px = new Uint8Array(4);

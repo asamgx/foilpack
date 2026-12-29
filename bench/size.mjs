@@ -1,4 +1,3 @@
-// Bundles each page the way a production build would and reports what goes over the wire.
 import { build } from "esbuild";
 import { gzipSync, brotliCompressSync } from "node:zlib";
 for (const name of ["foilpack", "three"]) {

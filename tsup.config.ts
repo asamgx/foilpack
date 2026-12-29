@@ -1,10 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { defineConfig, type Options } from "tsup";
 
-/**
- * Shrinks the shader source inside the bundle: comments out, whitespace collapsed.
- * Lines that start with # (such as #version) keep their own line, as GLSL requires.
- */
 function minifyGlsl(body: string) {
   return body
     .replace(/\/\/[^\n]*/g, "")
@@ -38,7 +34,6 @@ export default defineConfig([
     minify: true,
     external: ["react", "react-dom"],
     esbuildPlugins: [glsl],
-    // The React entry uses hooks, so Next.js must treat it as a client module.
     banner: { js: '"use client";' },
   },
   {

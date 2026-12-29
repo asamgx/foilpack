@@ -104,25 +104,21 @@ export function tracked(
 export function cover(ctx: CanvasRenderingContext2D, img: CanvasImageSource, x: number, y: number, w: number, h: number) {
   const iw = (img as HTMLImageElement).naturalWidth || (img as HTMLCanvasElement).width;
   const ih = (img as HTMLImageElement).naturalHeight || (img as HTMLCanvasElement).height;
-  // An SVG with no size of its own reports none: stretch it to the box.
   if (!iw || !ih) return ctx.drawImage(img, x, y, w, h);
-  // Drawn whole and clipped, not cropped at the source: browsers disagree about source
-  // rectangles on SVG pictures.
   const s = Math.max(w / iw, h / ih);
   ctx.save();
   ctx.beginPath();
   ctx.rect(x, y, w, h);
+// why: the picture is drawn whole and clipped. Browsers disagree about source rectangles on SVG pictures.
   ctx.clip();
   ctx.drawImage(img, x + (w - iw * s) / 2, y + (h - ih * s) / 2, iw * s, ih * s);
   ctx.restore();
 }
 
-/** The ground the rest is printed on. One ink colour, with at most one plain shape in a second. */
 function ground(ctx: CanvasRenderingContext2D, kind: PackPattern, w: number, h: number, color: boolean, c: ResolvedDesign["colors"]) {
   ctx.fillStyle = color ? c[0] : "#000";
   ctx.fillRect(0, 0, w, h);
   if (!color) return;
-  // A slight shift of tone down the pack, inside the one colour. Never from one hue to another.
   const tone = ctx.createLinearGradient(0, 0, 0, h);
   tone.addColorStop(0, "rgba(255,255,255,.045)");
   tone.addColorStop(1, "rgba(0,0,0,.16)");
@@ -164,7 +160,6 @@ export function drawPackArt(
   ctx.fillRect(0, 0, w, h);
   const info: PackArtInfo = { width: w, height: h, crimp, colors: d.colors, ink: d.ink, foil: d.foil, design: d, seed, layer };
 
-  // 1. The ground: a function of your own, a picture, or one of the built-in grounds.
   if (d.draw) {
     d.draw(ctx, info);
     ctx.restore();
@@ -178,7 +173,6 @@ export function drawPackArt(
   const picture = side === "front" ? (color ? pictures.art : pictures.artMask) : null;
   if (picture) cover(ctx, picture, 0, 0, w, h);
   else if (!color && side === "front" && pictures.art) {
-    // A picture with no mask of its own is plain print: no metal, no holo.
     ctx.fillStyle = "#000";
     ctx.fillRect(0, 0, w, h);
   }
@@ -188,7 +182,6 @@ export function drawPackArt(
   }
   const lay = d.layout ?? {};
 
-  // 2. The pieces. Each can be moved, resized or switched off through `layout`.
   const font = d.fontFamily ?? DEFAULT_FONT;
   const mono = d.monoFamily ?? DEFAULT_MONO;
   const slot = (name: PackSlotName): Required<PackSlot> | null => {
@@ -196,7 +189,6 @@ export function drawPackArt(
     return own === false ? null : { ...DEFAULT_LAYOUT[name], ...own };
   };
   const ink = color ? d.ink : "#000000";
-  // Stamped metal, pressed into the foil: bare metal and raised.
   const stamped = color ? d.foil : "#ff00ff";
   const stampTitle = (d.stamp ?? (d.logo ? "mark" : "title")) !== "mark" && d.stamp !== "none";
   const stampMark = (d.stamp ?? "mark") !== "title" && d.stamp !== "none";
@@ -204,7 +196,6 @@ export function drawPackArt(
     tracked(ctx, value, s.x * w, s.y * h, s.size * w, weight, family, spacing, s.align, max * w, false);
 
   if (side === "back") {
-    // The back: the seam where the wrapper is sealed to itself, and the small print.
     ctx.fillStyle = ink;
     ctx.globalAlpha = color ? 0.28 : 0;
     ctx.fillRect(w * 0.485, crimp, w * 0.002, h - crimp * 2);
@@ -239,7 +230,6 @@ export function drawPackArt(
   if (d.edition && edition) text(edition, d.edition, mono, 500, 0.3);
   ctx.globalAlpha = 1;
 
-  // The one piece of metal: the mark if there is one, otherwise the title.
   const mark = slot("mark");
   const title = slot("title");
   if (d.logo && mark) drawLogo(ctx, d.logo, mark.x * w, mark.y * h, mark.size * w, stampMark ? stamped : ink);
@@ -252,7 +242,6 @@ export function drawPackArt(
     lines.forEach((l, i) => tracked(ctx, l, title.x * w, y0 + i * size * 1.12, size, stampTitle ? 600 : 500, font, stampTitle ? 0.02 : 0, title.align, w * 0.84, false));
   }
 
-  // The foot: a hairline, the printer's colour strip, the small print and the lot number.
   const rule = slot("rule");
   if (rule) {
     ctx.fillStyle = ink;
@@ -262,7 +251,6 @@ export function drawPackArt(
   }
   const strip = slot("strip");
   if (strip) {
-    // Every colour of the job in a row, as on a real press sheet. The last patch is the metal.
     const s = strip.size * w;
     const swatches: [string, string][] = [...d.colors.map((c): [string, string] => [c, "#000000"]), [d.foil, "#ff0000"]];
     const total = swatches.length * s;

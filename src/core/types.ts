@@ -12,9 +12,11 @@ export interface PackSlot {
   y?: number;
   /** Share of the pack's width. For text it is the letter size. */
   size?: number;
+  /** Which point of the piece `x` refers to, and for text how it is aligned. */
   align?: "left" | "center" | "right";
 }
 
+/** Which way the tear runs: left to right, or right to left. */
 export type TearDirection = "ltr" | "rtl";
 
 /** A logo given as SVG path data, so it can be drawn into the pack art. */
@@ -31,12 +33,17 @@ export interface PackLogo {
 
 /** Colors after CSS variables have been resolved; what `design.draw` receives. */
 export interface PackArtInfo {
+  /** Width of the canvas being drawn on, in pixels. */
   width: number;
+  /** Height of the canvas being drawn on, in pixels. */
   height: number;
   /** Height of each crimped end, in pixels. */
   crimp: number;
+  /** The design's four colours, with CSS variables resolved. */
   colors: [string, string, string, string];
+  /** The colour of small printed text, resolved. */
   ink: string;
+  /** The colour of stamped metal, resolved. */
   foil: string;
   /** The rest of the design as given: title, kicker, edition, smallPrint, note, logo, fonts. */
   design: PackDesign;
@@ -50,6 +57,7 @@ export interface PackArtInfo {
   layer: "color" | "mask" | "text";
 }
 
+/** What is printed on the pack and what it is made of. Everything is optional; what you leave out comes from the theme, or from the built-in design. */
 export interface PackDesign {
   /** Up to four artwork colors. Any CSS color, including `var(--x)`. */
   colors?: string[];
@@ -80,9 +88,11 @@ export interface PackDesign {
   kicker?: string;
   /** Small label at the top right, such as "2026". */
   edition?: string;
+  /** Your mark, as SVG path data. Drawn large on the front and stamped in metal by default. */
   logo?: PackLogo;
   /** Use "\n" for a second line. */
   title?: string;
+  /** One line of small print at the foot, such as "12 cards inside". */
   smallPrint?: string;
   /** A second, longer line of small print. Used by designs that have room for it, such as the ticket style. */
   note?: string;
@@ -185,6 +195,7 @@ export interface PackShape {
   teeth?: number;
 }
 
+/** Every setting of a pack. All are optional: a pack with no options is a plain foil pack that can be torn open. */
 export interface PackOptions {
   /** A matching style for the pack and its cards. `design` still wins over it. */
   theme?: import("./theme").Theme;
@@ -198,16 +209,23 @@ export interface PackOptions {
    * back included, and a click or Enter opens it. Default "tear".
    */
   control?: "tear" | "orbit";
+  /** The pack as a 3D model: how far it bulges, how much its sides draw in, and its teeth. */
   shape?: PackShape;
+  /** How creased the foil is. */
   creases?: PackCreases;
+  /** Where the tear runs, how ragged it is, and how long it takes. */
   tear?: PackTear;
+  /** How far the pack tilts, sways and floats, and how stiff its springs are. */
   motion?: PackMotion;
+  /** The direction and brightness of the light. */
   light?: StageLight;
+  /** What is printed on the pack and what it is made of. Anything set here wins over the theme. */
   design?: PackDesign;
   /** Height divided by width of the pack. Default 1.62. */
   aspect?: number;
   /** Share of the element's height the sealed pack takes up. Default 0.62. */
   fit?: number;
+  /** Which way the tear runs. Default "ltr". */
   tearDirection?: TearDirection;
   /** Same seed, same wrinkles and tear line. Default 1. */
   seed?: number;
@@ -234,21 +252,27 @@ export interface PackOptions {
   idle?: boolean;
   /** Let the empty wrapper fall away once open. Default true. */
   dropOnOpen?: boolean;
+  /** Called when the visitor starts to tear. */
   onTearStart?: () => void;
+  /** Called with the tear amount, 0 to 1, each time it changes. Not called on mount. */
   onTear?: (progress: number) => void;
   /** Fired when the visitor lets go. `willOpen` says which way it will settle. */
   onTearEnd?: (willOpen: boolean) => void;
+  /** Called once, when the pack is fully open. */
   onOpen?: () => void;
 }
 
+/** What `mountPack`, `createPack` and a `<Pack>` ref give back: the pack, to drive from code. */
 export interface PackHandle {
   /** Play the tear from where it is to fully open. */
   open(): void;
   /** Seal the pack again. */
   reset(): void;
+  /** Change any options. What you leave out stays as it is. */
   update(options: PackOptions): void;
   /** Ask for a new frame. Needed only if you change something the pack cannot see. */
   redraw(): void;
+  /** Stop everything and give the graphics memory back. */
   destroy(): void;
   /** False when WebGL 2 is missing and the flat fallback is showing. */
   readonly webgl: boolean;

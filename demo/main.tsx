@@ -3,7 +3,6 @@ import { createRoot } from "react-dom/client";
 import { Pack, type PackFinish, type PackHandle, type PackPattern, type TearDirection } from "foilpack";
 import "./demo.css";
 
-// The mark from the personal site, as path data in a 100 by 100 box.
 const MARK = "M50 6 5 75 50 94 95 75ZM41 20 50 26 59 20M50 26V94M5 75 50 54 95 75";
 
 const PALETTES: Record<string, { colors: string[]; ink: string; foil: string; page: string }> = {
@@ -66,7 +65,6 @@ function App() {
   const fps = useFps();
   const p = PALETTES[palette] ?? PALETTES.Obsidian;
   const still = params.has("still");
-  // ?bare leaves the tear amount out of React state, to measure the library by itself.
   const bare = params.has("bare");
 
   useEffect(() => {
@@ -150,7 +148,6 @@ function App() {
   );
 }
 
-// StrictMode on purpose: it mounts everything twice in development, as Next.js does.
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <App />

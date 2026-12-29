@@ -6,10 +6,13 @@ import { createStage, type StageCard as StageCardHandle, type StageCardOptions, 
 const useIsoLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
 const StageContext = createContext<StageHandle | null>(null);
 
+/** Props of `<Stage>`: every stage option, plus `<StageCard>` children, `className` and `style`. */
 export interface StageProps extends StageOptions {
   /** `<StageCard>` elements. */
   children?: ReactNode;
+  /** Class for the outer element. */
   className?: string;
+  /** Style for the outer element. Size the stage here. */
   style?: CSSProperties;
 }
 
@@ -89,9 +92,11 @@ export const Stage = forwardRef<StageHandle, StageProps>(function Stage({ childr
   );
 });
 
+/** Props of `<StageCard>`: every option of a card on a stage, plus children and `className`. */
 export interface StageCardProps extends StageCardOptions {
   /** Real HTML over the card. Hidden while the card is inside the pack. */
   children?: ReactNode;
+  /** Class for the element that holds the card's HTML. */
   className?: string;
 }
 
@@ -115,7 +120,6 @@ export const StageCard = forwardRef<StageCardHandle, StageCardProps>(function St
   const first = useRef(true);
   const f = options.finish;
   useEffect(() => {
-    // Skip the first run: the card was created with these options a moment ago.
     if (first.current) return void (first.current = false);
     card?.update(latest.current);
     // eslint-disable-next-line react-hooks/exhaustive-deps

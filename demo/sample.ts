@@ -1,9 +1,7 @@
-// Stand-in words and pictures shared by the demo pages.
 import type { CardContent } from "foilpack";
 
 export const MARK = { path: "M50 6 5 75 50 94 95 75ZM41 20 50 26 59 20M50 26V94M5 75 50 54 95 75" };
 
-// Stand-in pictures, as SVG markup. Real cards bring their own art.
 export const scene = (sky: [string, string], sun: string, far: string, near: string) =>
   `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 700" width="500" height="700">
     <defs>
@@ -16,7 +14,6 @@ export const scene = (sky: [string, string], sun: string, far: string, near: str
     <path d="M0 400 90 310 170 370 290 240 400 350 500 290V700H0Z" fill="url(#f)" opacity=".75"/>
     <path d="M0 480 130 390 240 470 360 380 500 470V700H0Z" fill="${near}"/>
   </svg>`;
-// The matching mask: the sun and its glow are holo, the far ridge line is raised metal.
 export const sceneMask = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 700" width="500" height="700">
     <rect width="500" height="700" fill="#000"/><circle cx="320" cy="210" r="150" fill="#030"/><circle cx="320" cy="210" r="58" fill="#0f0"/>
     <path d="M0 400 90 310 170 370 290 240 400 350 500 290" fill="none" stroke="#f0f" stroke-width="4"/>

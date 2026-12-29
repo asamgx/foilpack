@@ -264,7 +264,7 @@ For cards:
 
 On a stage, the stage's `light` lights the pack and every card, so they always agree. A card lying on another card casts no shadow of its own, so a deck has one shadow and not twelve; fanned or lifted cards keep theirs.
 
-Try every one of these live at http://localhost:5199/tune.html when the demo server is running.
+Try every one of these live in the playground: `npm run playground`.
 
 ## What you cannot change yet
 

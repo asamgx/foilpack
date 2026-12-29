@@ -1,6 +1,3 @@
-// A page that React hides and shows again with <Activity>, the way Next.js keeps a page
-// you navigated away from. While hidden, effects are cleaned up and state is kept, so the
-// pack and the stage are built a second time on the same elements.
 import { Activity, StrictMode, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { Pack, Stage, StageCard, flagship } from "foilpack";

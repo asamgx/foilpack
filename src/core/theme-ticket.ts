@@ -2,19 +2,10 @@ import { DEFAULT_FONT, cover, drawLogo, tracked } from "./art";
 import { pips, wrap, type FrameDraw, type FrameInfo, type Theme } from "./theme";
 import type { PackArtInfo } from "./types";
 
-/**
- * The ticket style: a film wrapper printed like a cinema ticket. The print keeps its
- * colour everywhere (the "film" finish), the title is set as big as the pack allows,
- * and a torn-off stub carries who it is from. It began as the pack of another of the
- * author's projects and is offered here with its lettering made general.
- */
-
 const HEAVY = 'Impact, Haettenschweiler, "Arial Narrow Bold", "Arial Black", sans-serif';
 
-/** Sets a word as wide as `wide` allows, measured by its ink, and returns the height it took. */
 function big(ctx: CanvasRenderingContext2D, text: string, cx: number, top: number, wide: number, font: string, fill: string, shadow: string | null, slant: number, draw = true) {
   ctx.font = `100px ${font}`;
-  // Measured from the baseline the word is drawn on, whatever was set before.
   ctx.textAlign = "left";
   ctx.textBaseline = "alphabetic";
   const m = ctx.measureText(text);
@@ -39,7 +30,6 @@ function big(ctx: CanvasRenderingContext2D, text: string, cx: number, top: numbe
   return rise;
 }
 
-/** The ground: a spot of light in the middle, and a projector's beam fanning out of it. */
 function beam(ctx: CanvasRenderingContext2D, w: number, h: number, colors: string[], ink: string, layer: string) {
   const color = layer === "color";
   if (color) {
@@ -67,10 +57,6 @@ function beam(ctx: CanvasRenderingContext2D, w: number, h: number, colors: strin
   ctx.restore();
 }
 
-/**
- * The title as poster lines: capitals, so every line is one solid block with nothing
- * hanging below it. Two words or more are split over two lines; one word stays whole.
- */
 function lines(title: string) {
   const caps = title.toUpperCase();
   if (caps.includes("\n")) return caps.split("\n").slice(0, 3);
@@ -91,7 +77,6 @@ function ticketPack(ctx: CanvasRenderingContext2D, info: PackArtInfo) {
   const slant = d.fontFamily ? 0 : 0.14;
   beam(ctx, w, h, info.colors, info.ink, layer);
 
-  // The two sealed ends, in the foil colour.
   for (const y of [0, h - crimp]) {
     ctx.fillStyle = paint(info.foil, "#ff0000");
     ctx.fillRect(0, y, w, crimp);
@@ -99,17 +84,14 @@ function ticketPack(ctx: CanvasRenderingContext2D, info: PackArtInfo) {
     ctx.fillRect(0, y ? y : crimp - u * 0.6, w, u * 0.6);
   }
 
-  // Small words under the top end. On the text layer too, so they stay readable over the light.
   const top = crimp + h * 0.105;
   ctx.fillStyle = text ? info.ink : paint(info.ink, "#000");
   if (d.kicker) tracked(ctx, d.kicker, u * 9, top - u * 1.2, u * 3.5, 700, small, 0.03, "left", w * 0.5, false);
   if (d.edition) tracked(ctx, d.edition, w - u * 9, top - u * 1.2, u * 3.5, 700, small, 0.03, "right", w * 0.3, false);
 
-  // The stub: who it is from, on white paper with a notch each side.
   const hasStub = Boolean(d.smallPrint || d.note);
   const y1 = h - crimp - h * 0.04;
   const y0 = hasStub ? h * 0.665 : y1;
-  // The title, as big as it goes in the room between the top line and the stub.
   if (d.title) {
     const rows = lines(d.title);
     const gap = h * 0.018;
@@ -155,7 +137,6 @@ const ticketFrame: FrameDraw = (ctx, f) => {
   const color = f.layer === "color";
   const u = w / 100;
   beam(ctx, w, h, f.colors, f.ink, f.layer);
-  // Picture across the top, fading into the ground.
   const ph = h * 0.56;
   if (f.art) {
     cover(ctx, f.art, 0, 0, w, ph);
@@ -175,7 +156,6 @@ const ticketFrame: FrameDraw = (ctx, f) => {
   ctx.fillStyle = f.surface(f.foil, f.rarity >= 2 ? "holo" : "print");
   pips(ctx, w - u * 8, u * 9, u * 2.6, f.rarity + 1, "right");
 
-  // Stub at the foot, and the title set big in the room above it.
   const facts = (c.facts ?? []).slice(0, 3);
   const hasStub = Boolean(c.kicker || c.text || facts.length);
   const y1 = h - u * 7;
@@ -235,7 +215,6 @@ const ticketFrame: FrameDraw = (ctx, f) => {
 const ticketBack: FrameDraw = (ctx, f: FrameInfo) => {
   const { width: w, height: h, content: c } = f;
   beam(ctx, w, h, f.colors, f.ink, f.layer);
-  // The two foil-coloured bands of the wrapper, echoed on the card back.
   const band = h * 0.07;
   ctx.fillStyle = f.surface(f.foil, "metal");
   ctx.fillRect(0, 0, w, band);
@@ -243,15 +222,11 @@ const ticketBack: FrameDraw = (ctx, f: FrameInfo) => {
   if (c.logo) drawLogo(ctx, c.logo, w / 2, h / 2, w * 0.4, f.surface(f.foil, "foil"));
 };
 
-// Shared by the three looks. Each look below is written out in full, with no function
-// call or spread at the top of the file, so a bundler can drop the looks a page never uses.
 const FINISH = { metal: 0, holo: 0, coat: 0.3, rough: 0.5 };
-// Fewer creases over the top line and over the stub, so the small words stay readable.
 const CALM: [number, number, number][] = [
   [0.14, 0.2, 0.85],
   [0.67, 0.8, 0.6],
 ];
-// Ground at the edge, ground in the middle, the stub's second ink, the stub's paper.
 
 /** The ticket style in its dark look: near-black film, lettering in acid lime. */
 export const ticket: Theme = {
@@ -261,7 +236,6 @@ export const ticket: Theme = {
   foil: "#dffb08",
   fontFamily: HEAVY,
   monoFamily: DEFAULT_FONT,
-  // The pack's own lettering falls back to the heavy face unless a font is given.
   pack: { finish: "film", glow: "#dffb08", textLayer: true, calm: CALM, draw: ticketPack, fontFamily: undefined },
   card: { finish: FINISH, holoPattern: "lines", texture: "none", edge: "#dffb08", corner: 0.04 },
   frame: ticketFrame,

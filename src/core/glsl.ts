@@ -2,11 +2,7 @@
 
 export const NOISE = /* glsl */ `
 float hash21(vec2 p){ p = fract(p*vec2(123.34,456.21)); p += dot(p,p+45.32); return fract(p.x*p.y); }
-// A random value for a whole-numbered cell, worked out in whole numbers. Every pixel gets
-// exactly the same answer for the same cell, however the cell was reached and whatever the
-// graphics chip. hash21 above takes the fraction of a large product, and some phones round
-// that differently for "this cell" and "the cell next to that one", so neighbours did not
-// meet and a grid of straight lines showed in the foil. Use this wherever cells must agree.
+// why: values that neighbouring cells must agree on are hashed in whole numbers. Some phone chips round fract() of a product differently per cell, which shows as a grid of lines. highp is spelled out because ints default to mediump in a fragment shader.
 float cellValue(highp ivec2 c, highp float salt){
   highp uvec2 q = uvec2(c)*uvec2(1597334673u, 3812015801u)+floatBitsToUint(salt)*uvec2(2246822519u, 3266489917u);
   highp uint n = (q.x^q.y)*1597334673u;
@@ -27,11 +23,8 @@ export const STUDIO = /* glsl */ `
 float sq(float x){ return x*x; }
 vec3 spectrum(float t){ return .5+.5*cos(6.28318*(t+vec3(0.,.33,.67))); }
 
-// A photo studio, brighter than a screen can show: a soft box overhead, tall strip
-// lights either side of the camera, a dim room between them and a dark floor.
 uniform float u_lightAngle, u_exposure;
 vec3 env(vec3 r, float rough){
-  // The whole studio can be turned round the object, so the key light comes from elsewhere.
   float az = mod(atan(r.x, r.z)+u_lightAngle+3.14159265, 6.2831853)-3.14159265;
   float el = r.y;
   float e = mix(.035, .24, rough);
@@ -47,37 +40,24 @@ vec3 env(vec3 r, float rough){
   return c*(1.-.55*smoothstep(-.15, -.75, el))*u_exposure;
 }
 
-// Brightness is compressed for the screen without changing the colour: every channel is
-// scaled by the same amount, so a yellow stays that yellow however bright it gets.
 float curve(float x){ x *= .92; return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14), 0., 1.); }
 vec3 toScreen(vec3 c){
   float m = max(max(c.r, c.g), max(c.b, 1e-4));
   return pow(c*(curve(m)/m), vec3(1./2.2));
 }
 
-// One surface: ink over foil under lacquer. Takes the printed colour as it is in the
-// artwork and returns the colour for the screen.
-// srgb: printed colour. bare: 1 where the metal has no ink on it. metal: how much the
-// foil shows through the ink. holo and phase: strength and offset of the rainbow.
-// NG: the normal the lacquer reflects with, which may differ a little from N.
 vec3 foilShade(vec3 srgb, float bare, float metal, float holo, float phase, float coat, float rough, vec3 N, vec3 NG, vec3 V){
   vec3 alb = pow(srgb, vec3(2.2));
   vec3 R = reflect(-V, N);
   float fres = pow(1.-max(dot(N,V), 0.), 5.);
   vec3 E = env(R, mix(rough, .05, bare));
   float diff = .5+.5*dot(N, normalize(vec3(.35,.6,.7)));
-  // Print is shown as printed: the ink's own colour where it faces the light, only darker
-  // where a crease turns away. No tone curve touches it, so brand colours stay exact.
   vec3 print = srgb*clamp(.55+.53*diff, 0., 1.04);
   vec3 foil = E*alb*mix(.85, 1.25, bare);
   vec3 rainbow = spectrum(dot(R.xy, vec2(.7,.45))+phase);
   vec3 Eh = E/(1.+.6*E);
   foil = mix(foil, E*alb*.75+Eh*rainbow*rainbow*.3, holo*.85);
   vec3 col = mix(print, toScreen(foil), metal);
-  // Lacquer over the print reflects a softer room than bare metal does, so its
-  // highlights have soft edges, like light on film.
-  // It is added as light, not as paint: worked out in linear light and rolled off, so a
-  // little lacquer adds a little sheen on any colour, and a lamp never turns a face white.
   vec3 gloss = env(reflect(-V, NG), min(rough+.3, 1.))*coat*(.03+.5*fres)*(1.-bare);
   gloss /= 1.+gloss;
   vec3 lit = 1.-(1.-pow(col, vec3(2.2)))*(1.-gloss);
@@ -103,7 +83,6 @@ export function startProgram(gl: WebGL2RenderingContext, vs: string, fs: string)
   }
   gl.bindAttribLocation(prog, 0, "a_uv");
   gl.linkProgram(prog);
-  // The shaders live on inside the program and go when it does.
   for (const sh of gl.getAttachedShaders(prog) ?? []) gl.deleteShader(sh);
   return prog;
 }
@@ -153,7 +132,6 @@ export function release(gl: WebGL2RenderingContext, canvas: HTMLCanvasElement) {
   setTimeout(() => {
     if (canvas.isConnected) return;
     if (!gl.isContextLost()) gl.getExtension("WEBGL_lose_context")?.loseContext();
-    // Drops the drawing buffer's memory now, without waiting for the garbage collector.
     canvas.width = canvas.height = 1;
   }, 0);
 }

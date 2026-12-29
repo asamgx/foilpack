@@ -10,10 +10,13 @@ import {
 import { createPack, packStyles } from "../core/pack";
 import type { PackHandle, PackOptions } from "../core/types";
 
+/** Props of `<Pack>`: every pack option, plus children, `className` and `style`. */
 export interface PackProps extends PackOptions {
   /** Rendered behind the pack front, in the pack's own box. Put the cards here. */
   children?: ReactNode;
+  /** Class for the outer element. */
   className?: string;
+  /** Style for the outer element. Size the pack here. */
   style?: CSSProperties;
 }
 
@@ -35,7 +38,6 @@ export const Pack = forwardRef<PackHandle, PackProps>(function Pack({ children, 
   latest.current = options;
 
   useIsoLayoutEffect(() => {
-    // Callbacks are read through a ref so a new function each render costs nothing.
     const live: PackOptions = {
       ...latest.current,
       onTearStart: () => latest.current.onTearStart?.(),

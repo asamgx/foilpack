@@ -1,0 +1,70 @@
+# Roadmap
+
+foilpack is for developers shipping a reveal: a year in review, a launch, a reward, a drop. The aim is a great default in ten lines, everything adjustable, and smooth on a phone.
+
+Items are in the order they are planned. Nothing here is promised by a date.
+
+## 1. First release
+
+- [x] Automated tests in Chromium and WebKit, a changelog, the MIT licence.
+- [x] Public repository.
+- [ ] Tested by hand on a real iPhone and in desktop Safari. One Android phone has been tried.
+- [ ] Tests run on every push (GitHub Actions).
+- [ ] Published to npm, so `npm install foilpack` works.
+- [x] Licence texts for the two open fonts under `reference/`.
+
+## 2. Documentation
+
+- [ ] A getting-started guide: a pack, then a pack with cards, in React and without it.
+- [ ] Recipes: cards laid out as a grid, a card brought forward and turned over, HTML on a card, a long deck on a phone, opening from a button, a server-rendered page.
+- [ ] A guide to writing a theme, grown from the worked examples in the playground.
+- [ ] Notes on performance: what costs what, and how to measure it on your own page.
+- [ ] A documentation site with the playground as its front page.
+
+## 3. Playground
+
+The customization demo (`npm run playground`), grown into the way people design a pack.
+
+- [x] A control for every setting, each checked by a script to change the picture.
+- [x] Touching a setting brings the stage to where it shows: half torn for tear settings, opened for card settings.
+- [x] The current settings written out as code.
+- [ ] Settings the current theme ignores are greyed out, with the reason.
+- [ ] Settings kept in the page address, so a design can be sent as a link.
+- [ ] The result written out for React, for plain JavaScript and as JSON, and read back in.
+- [ ] Ready-made starting points.
+- [ ] Controls for motion checked the way the others were. They only show while the pack is touched, so the script that compared pictures could not cover them.
+- [ ] Started with one command, `npx foilpack`, once the package is on npm.
+
+## 4. Known weak spots
+
+- [ ] The `holo` finish over a picture is too loud and hides the picture.
+- [ ] On ordinary-density screens the crimped ends of the pack look noisy.
+- [ ] Pleats and teeth change so little at phone size that their settings seem to do nothing.
+- [ ] A card at rest uses more of the main thread than it needs to, because it sways.
+- [ ] HTML placed on a card shows through a card lying over it, so visible HTML is best kept to the top card.
+- [ ] `design.note` is only printed by the ticket theme.
+- [ ] In one app, moving from 0.2 to 0.7 added 2.3 KB to a pack-only bundle where our own measurement predicted less. The difference is not explained yet.
+- [ ] One test run hung once for several minutes and could not be reproduced in 36 repeats. The cause is unknown.
+
+## 5. More reveal moments
+
+- [ ] Drag and flick cards on the stage.
+- [ ] Reveals that differ by rarity.
+- [ ] Hooks for sound and for haptics.
+- [ ] PNG export for a card on a stage.
+- [ ] A recording of a whole opening, as a video file.
+
+## 6. More formats and frameworks
+
+- [ ] Svelte and Vue components.
+- [ ] A build that works from a plain `<script>` tag.
+- [ ] New objects: a box of packs, an envelope, a blister pack.
+
+## Later
+
+- A card face that blends two pictures as it tilts.
+- A second art layer on a card that moves a little against the first.
+
+## What 1.0 means
+
+The names and shapes of options stop changing without a major version, the items under 1 and 4 are done, and the documentation under 2 exists.

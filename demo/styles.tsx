@@ -4,7 +4,6 @@ import { Pack, Stage, StageCard, arcade, chrome, classic, deal, defineTheme, fla
 import { CARDS, MARK, PICTURES, sceneMask } from "./sample";
 import "./demo.css";
 
-// A look made from Flagship by changing a few values, to show styles are plain config.
 const royal = defineTheme(flagship, { name: "royal", colors: ["#0a1740", "#16307a", "#7dd3fc", "#e0f2fe"], ink: "#e7eefc", foil: "#dfe6f2" });
 
 const ROWS: { label: string; theme: Theme; page: string; ink: string }[] = [
@@ -23,8 +22,6 @@ function Row({ row, orbit, still }: { row: (typeof ROWS)[number]; orbit: boolean
   const stage = useRef<StageHandle>(null);
   const section = useRef<HTMLElement>(null);
   const [ready, setReady] = useState(false);
-  // Each row uses two WebGL contexts and browsers allow about sixteen, so only rows
-  // near the screen are mounted.
   const [near, setNear] = useState(false);
   useEffect(() => {
     const io = new IntersectionObserver(([e]) => (setNear(e.isIntersecting), e.isIntersecting || setReady(false)), { rootMargin: "300px" });
@@ -32,7 +29,6 @@ function Row({ row, orbit, still }: { row: (typeof ROWS)[number]; orbit: boolean
     return () => io.disconnect();
   }, []);
   useEffect(() => {
-    // Three cards laid out side by side. The pack beside them is a separate element.
     const cards = stage.current?.cards ?? [];
     if (cards.length) void deal(cards, [{ x: -1.0 }, { x: 0 }, { x: 1.0 }], { stagger: 0 });
   }, [ready]);
