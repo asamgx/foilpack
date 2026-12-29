@@ -20,6 +20,21 @@ const NX = 56;
 const NY = 100;
 /** The tear line never drops below this height, so the strip pass draws only the rows above it. */
 const STRIP_ROW = Math.floor(0.84 * NY);
+
+/** Settings that shape the creases, the tear and the light. All are already inside their limits. */
+export interface FoilSettings {
+  creaseAmount: number;
+  creaseSize: number;
+  pleats: number;
+  ribs: number;
+  tearAt: number;
+  ragged: number;
+  curl: number;
+  lightAngle: number;
+  exposure: number;
+}
+
+export const DEFAULT_FOIL_SETTINGS: FoilSettings = { creaseAmount: 1, creaseSize: 1, pleats: 1, ribs: 1, tearAt: 0.12, ragged: 1, curl: 1, lightAngle: 0, exposure: 1 };
 /** Largest wrinkle slope the bake can store. */
 const SLOPE = "1.4";
 
@@ -30,7 +45,7 @@ void main(){ v_uv = a_uv; gl_Position = vec4(a_uv*2.-1., 0., 1.); }`;
 const BAKE_FS = /* glsl */ `#version 300 es
 precision highp float;
 const float CR = ${CRIMP};
-uniform float u_seed, u_dir, u_aspect, u_seam, u_film;
+uniform float u_seed, u_dir, u_aspect, u_seam, u_film, u_creaseAmt, u_creaseSize, u_pleats, u_ribs, u_tearAt, u_ragged;
 uniform vec3 u_calm[4];
 uniform sampler2D u_mask;
 in vec2 v_uv; out vec4 o;
@@ -53,10 +68,10 @@ float calmAt(float v){
 float filmSurface(vec2 uv){
   const float W = 330.;
   float u = uv.x, v = 1.-uv.y, e = min(v, 1.-v);
-  if (e < CR) return sin(u*W*.92)*.9/W;
+  if (e < CR) return sin(u*W*.92)*.9*u_ribs/W;
   float calm = calmAt(v);
   float air = pow(1.-pow(abs(2.*u-1.), 5.), .6)*min(1., sqrt((e-CR)/.16));
-  float h = air*W*.055+sin(u*58.+sin(u*17.)*2.4)*2.3*exp(-(e-CR)/.045);
+  float h = air*W*.055+sin(u*58.+sin(u*17.)*2.4)*2.3*u_pleats*exp(-(e-CR)/.045);
   h += vnoise(vec2(u*11.99, v*18.99)+u_seed*13.)*3.4;
   for (int i = 0; i < 46; i++) {
     float f = float(i);
@@ -65,7 +80,7 @@ float filmSurface(vec2 uv){
     bool end = i < 20;
     float y = end ? (r1 < .5 ? CR+r2*.05 : 1.-CR-r2*.05) : .15+r1*.7;
     float ang = end ? 1.5708+(r3-.5)*1.1 : r3*3.14159;
-    float lng = W*(.1+r4*(end ? .3 : .24)), wide = W*(.006+r5*.022), tall = (r6 < .5 ? -1. : 1.)*(1.1+r7*2.5);
+    float lng = W*(.1+r4*(end ? .3 : .24))*u_creaseSize, wide = W*(.006+r5*.022)*u_creaseSize, tall = (r6 < .5 ? -1. : 1.)*(1.1+r7*2.5)*u_creaseAmt;
     vec2 d = vec2(u-r0, (v-y)*u_aspect)*W;
     float c = cos(ang), sn = sin(ang);
     float al = abs(d.x*c+d.y*sn)/lng, off = abs(d.y*c-d.x*sn)/wide;
@@ -84,21 +99,22 @@ float surface(vec2 uv){
 
   // Crumpled foil: a few folds at different angles, bent by slow noise so no line is straight.
   vec2 w = q+.09*vec2(fbm(q*2.6+s*3.), fbm(q*2.6+s*3.+19.));
-  float c = .075*fold(w, .12+s, 2.6, s*.7)+.055*fold(w, -.38, 4.3, .37+s)+.035*fold(w, .55, 7.1, .11)
-          + .05*fold(w, 1.35, 1.9, .6+s*.3)+.018*fold(w, -.2, 12., .23);
+  float cs = 1./u_creaseSize;
+  float c = .075*fold(w, .12+s, 2.6*cs, s*.7)+.055*fold(w, -.38, 4.3*cs, .37+s)+.035*fold(w, .55, 7.1*cs, .11)
+          + .05*fold(w, 1.35, 1.9*cs, .6+s*.3)+.018*fold(w, -.2, 12.*cs, .23);
   float ridged = 1.-abs(2.*fbm(vec2(q.x*8.+s*7., q.y*.9+s))-1.);
   c += ridged*ridged*ridged*.006;
   float calm = calmAt(1.-uv.y);
-  float body = c*(.22+.78*near)*calm;
+  float body = c*(.22+.78*near)*calm*u_creaseAmt;
   // Pleats pulled tight where the foil runs into the seal.
-  body += (.5+.5*sin(uv.x*6.28318*27.+4.*fbm(vec2(uv.x*6., s))))*exp(-max(dEnd, 0.)/.035)*.0022*calm;
+  body += (.5+.5*sin(uv.x*6.28318*27.+4.*fbm(vec2(uv.x*6., s))))*exp(-max(dEnd, 0.)/.035)*.0022*calm*u_pleats;
 
   // The seal: flat-topped ribs crossed by two pressed bars.
   float r = fract(uv.x*46.);
   float rib = smoothstep(.08, .3, r)*smoothstep(.92, .7, r);
   float dv = min(uv.y, 1.-uv.y)/CR;
   float bars = clamp(smoothstep(.02, 0., abs(dv-.36)-.05)+smoothstep(.02, 0., abs(dv-.72)-.05), 0., 1.);
-  float seal = rib*.0032*(1.-.8*bars);
+  float seal = rib*.0032*u_ribs*(1.-.8*bars);
 
   // On the back, the wrapper is sealed to itself down the middle: one edge lies over the other.
   body += u_seam*(smoothstep(.498, .502, uv.x)*.0016+exp(-sq((uv.x-.5)/.012))*.0024);
@@ -106,21 +122,21 @@ float surface(vec2 uv){
   return mix(body+emboss, seal, inCrimp);
 }
 float tearLine(float u){
-  return 1.-CR-.05 + (vnoise(vec2(u*4.+u_seed*11., u_seed*5.))-.5)*.036
-       + (vnoise(vec2(u*33., u_seed*17.))-.5)*.010 + (u-.5)*.02*u_dir;
+  return 1.-u_tearAt + ((vnoise(vec2(u*4.+u_seed*11., u_seed*5.))-.5)*.036
+       + (vnoise(vec2(u*33., u_seed*17.))-.5)*.010)*u_ragged + (u-.5)*.02*u_dir;
 }
 void main(){
   float e = 1./700.;
   float hu = (surface(v_uv+vec2(e,0.))-surface(v_uv-vec2(e,0.)))/(2.*e);
   float hv = (surface(v_uv+vec2(0.,e))-surface(v_uv-vec2(0.,e)))/(2.*e);
   float vary = fbm(vec2(v_uv.x, v_uv.y*u_aspect)*3.+u_seed*5.);
-  o = vec4(clamp(vec2(hu,hv)/${SLOPE}, -1., 1.)*.5+.5, vary, (tearLine(v_uv.x)-.78)/.2);
+  o = vec4(clamp(vec2(hu,hv)/${SLOPE}, -1., 1.)*.5+.5, vary, (tearLine(v_uv.x)-.6)/.4);
 }`;
 
 const SHARED = /* glsl */ `
 const float CR = ${CRIMP};
 const float CAM = ${CAMERA};
-uniform float u_aspect, u_open, u_fly, u_pull, u_dir, u_pass, u_bob, u_canvasAR, u_fit, u_side, u_puff, u_waist, u_sink;
+uniform float u_aspect, u_open, u_fly, u_pull, u_dir, u_pass, u_bob, u_canvasAR, u_fit, u_side, u_puff, u_waist, u_sink, u_curl;
 uniform vec2 u_tilt;
 float along(vec2 uv){ return u_dir > 0. ? uv.x : 1.-uv.x; }
 float tearFront(){ return u_open*1.12-.06; }
@@ -147,7 +163,7 @@ vec3 shape(vec2 uv){
     if (d > 0.) {
       // The loose end wraps round a cylinder standing at the tear front,
       // curling towards the viewer and back over itself.
-      float R = .085;
+      float R = .085*u_curl;
       float th = min(d/R, 2.3);
       float rest = d-th*R;
       float lx = -(R*sin(th)+rest*cos(th));
@@ -200,7 +216,12 @@ void main(){
   vec2 uv = v_uv;
   // The back is its own sheet with its own artwork, read the right way round from behind.
   vec2 auv = vec2(u_side < 0. ? 1.-uv.x : uv.x, uv.y);
-  vec4 bk = texture(u_bake, auv);
+  // When the pack is drawn small, ribs and creases shrink to a pixel or two and would
+  // sparkle. The smaller it gets, the softer the creases are read, so they melt into a
+  // satin sheen instead. At full size this changes nothing.
+  vec2 tex = vec2(textureSize(u_bake, 0));
+  float small = clamp(log2(max(fwidth(auv.x)*tex.x, fwidth(auv.y)*tex.y)+1e-6), 0., 2.);
+  vec4 bk = texture(u_bake, auv, small*.8);
 
   // Outline: zigzag cut on both sealed ends.
   float tri = abs(fract(uv.x*u_teeth)-.5)*2.;
@@ -210,7 +231,7 @@ void main(){
   a *= smoothstep(0., aax, uv.x)*smoothstep(0., aax, 1.-uv.x);
 
   // Split along the tear line. The body keeps its top until the tear passes.
-  float s = uv.y-(bk.a*.2+.78);
+  float s = uv.y-(bk.a*.4+.6);
   float aat = fwidth(s)+1e-5;
   float d = tearFront()-along(uv);
   float torn = smoothstep(0., .03, d);
@@ -320,6 +341,9 @@ export class PackRenderer {
   private texText: WebGLTexture;
   private film = false;
   private calm = new Float32Array(12);
+  private set: FoilSettings = { ...DEFAULT_FOIL_SETTINGS };
+  private stripRow = STRIP_ROW;
+  private stripBuffer: WebGLBuffer | null = null;
   private backArt: WebGLTexture | null = null;
   private backMask: WebGLTexture | null = null;
   private backBake: WebGLTexture | null = null;
@@ -368,28 +392,10 @@ export class PackRenderer {
     this.indexCount = idx.length;
     this.vao = this.mesh(verts, idx);
 
-    // The torn strip folds back over itself. With no depth buffer its triangles must arrive
-    // in the order they stack: column by column away from the tear front, so whatever has
-    // peeled further is drawn later and lands on top. One list for each tear direction.
-    const rows = NY - STRIP_ROW;
-    const sidx = new Uint16Array(NX * rows * 6 * 2);
-    k = 0;
-    for (const ltr of [true, false])
-      for (let n = 0; n < NX; n++) {
-        const i = ltr ? NX - 1 - n : n;
-        for (let j = STRIP_ROW; j < NY; j++) {
-          const a = j * (NX + 1) + i;
-          const c = a + NX + 1;
-          sidx[k++] = a;
-          sidx[k++] = a + 1;
-          sidx[k++] = c;
-          sidx[k++] = a + 1;
-          sidx[k++] = c + 1;
-          sidx[k++] = c;
-        }
-      }
-    this.stripCount = NX * rows * 6;
-    this.stripVao = this.mesh(verts, sidx);
+    this.stripVao = this.mesh(verts, new Uint16Array(6));
+    this.stripBuffer = this.buffers[this.buffers.length - 1];
+    this.stripCount = 0;
+    this.buildStrip();
     this.quad = this.mesh(new Float32Array([0, 0, 1, 0, 0, 1, 1, 1]), new Uint16Array([0, 1, 2, 1, 3, 2]));
 
     this.texArt = makeTexture(gl);
@@ -401,6 +407,55 @@ export class PackRenderer {
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     gl.clearColor(0, 0, 0, 0);
+  }
+
+  /**
+   * The torn strip folds back over itself. With no depth buffer its triangles must arrive
+   * in the order they stack: column by column away from the tear front, so whatever has
+   * peeled further is drawn later and lands on top. One list for each tear direction.
+   * Only the rows that can be above the tear line are included.
+   */
+  private buildStrip() {
+    const gl = this.gl;
+    const from = this.stripRow;
+    const rows = NY - from;
+    const sidx = new Uint16Array(NX * rows * 6 * 2);
+    let k = 0;
+    for (const ltr of [true, false])
+      for (let n = 0; n < NX; n++) {
+        const i = ltr ? NX - 1 - n : n;
+        for (let j = from; j < NY; j++) {
+          const a = j * (NX + 1) + i;
+          const c = a + NX + 1;
+          sidx[k++] = a;
+          sidx[k++] = a + 1;
+          sidx[k++] = c;
+          sidx[k++] = a + 1;
+          sidx[k++] = c + 1;
+          sidx[k++] = c;
+        }
+      }
+    this.stripCount = NX * rows * 6;
+    gl.bindVertexArray(this.stripVao);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this.stripBuffer);
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, sidx, gl.STATIC_DRAW);
+    gl.bindVertexArray(null);
+  }
+
+  /**
+   * Crease, tear and light settings. Returns true if the creases or the tear line
+   * changed, in which case `bake` must run again.
+   */
+  setFoil(next: FoilSettings): boolean {
+    const was = this.set;
+    this.set = { ...next };
+    this.last.fill(NaN);
+    const row = Math.max(2, Math.floor((1 - next.tearAt - 0.045) * NY));
+    if (row !== this.stripRow) {
+      this.stripRow = row;
+      this.buildStrip();
+    }
+    return was.creaseAmount !== next.creaseAmount || was.creaseSize !== next.creaseSize || was.pleats !== next.pleats || was.ribs !== next.ribs || was.tearAt !== next.tearAt || was.ragged !== next.ragged;
   }
 
   /** True once the shaders are built. Cheap to call every frame; throws if they failed. */
@@ -446,6 +501,12 @@ export class PackRenderer {
     gl.uniform1f(ub.u_dir, dir);
     gl.uniform1f(ub.u_aspect, this.aspect);
     gl.uniform1f(ub.u_film, this.film ? 1 : 0);
+    gl.uniform1f(ub.u_creaseAmt, this.set.creaseAmount);
+    gl.uniform1f(ub.u_creaseSize, this.set.creaseSize);
+    gl.uniform1f(ub.u_pleats, this.set.pleats);
+    gl.uniform1f(ub.u_ribs, this.set.ribs);
+    gl.uniform1f(ub.u_tearAt, this.set.tearAt);
+    gl.uniform1f(ub.u_ragged, this.set.ragged);
     gl.uniform3fv(ub["u_calm[0]"], this.calm);
     gl.uniform1i(ub.u_mask, 1);
     gl.bindVertexArray(this.quad);
@@ -594,6 +655,9 @@ export class PackRenderer {
     gl.disable(gl.CULL_FACE);
     gl.useProgram(this.prog);
     gl.uniform1f(u.u_sink, s.sink);
+    gl.uniform1f(u.u_curl, this.set.curl);
+    gl.uniform1f(u.u_lightAngle, this.set.lightAngle);
+    gl.uniform1f(u.u_exposure, this.set.exposure);
     gl.uniform1f(u.u_aspect, this.aspect);
     gl.uniform1f(u.u_fit, this.fit);
     gl.uniform1f(u.u_canvasAR, this.canvas.width / this.canvas.height);

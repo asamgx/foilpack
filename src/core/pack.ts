@@ -1,6 +1,7 @@
 import { CRIMP, DEFAULT_COLORS, DEFAULT_INK, DEFAULT_FOIL, drawPackArt, type ResolvedDesign } from "./art";
-import { PackRenderer, type RenderState, type SceneLayers } from "./renderer";
-import type { PackDesign, PackFinish, PackHandle, PackOptions } from "./types";
+import { within } from "./limits";
+import { PackRenderer, type FoilSettings, type RenderState, type SceneLayers } from "./renderer";
+import type { FinishNumbers, PackDesign, PackFinish, PackHandle, PackOptions } from "./types";
 
 /** The elements a pack is made of. The React component renders these; `mountPack` builds them. */
 export interface PackElements {
@@ -119,11 +120,36 @@ export function packStyles(aspect = DEFAULT_ASPECT, fit = DEFAULT_FIT) {
   } as const;
 }
 
+/** The numbers behind a finish, from its name or from the numbers given, each inside its limits. */
+export function finishOf(f: PackFinish | FinishNumbers | undefined, fallback: PackFinish = "metal"): { metal: number; holo: number; coat: number; rough: number; film: boolean } {
+  if (typeof f === "object" && f) {
+    return { metal: within("finish.metal", f.metal, 0, 1, 0.12), holo: within("finish.holo", f.holo, 0, 1, 0), coat: within("finish.coat", f.coat, 0, 1, 1), rough: within("finish.rough", f.rough, 0, 1, 0.15), film: !!f.film };
+  }
+  const name = f ?? fallback;
+  const [metal, holo, coat, rough] = FINISH[name] ?? FINISH[fallback];
+  return { metal, holo, coat, rough, film: name === "film" };
+}
+
+/** Crease, tear and light settings from the options, each inside its limits. */
+export function foilSettings(o: PackOptions): FoilSettings {
+  return {
+    creaseAmount: within("creases.amount", o.creases?.amount, 0, 2, 1),
+    creaseSize: within("creases.size", o.creases?.size, 0.5, 2, 1),
+    pleats: within("creases.pleats", o.creases?.pleats, 0, 2, 1),
+    ribs: within("creases.ribs", o.creases?.ribs, 0, 2, 1),
+    tearAt: within("tear.at", o.tear?.at, 0.09, 0.3, 0.12),
+    ragged: within("tear.ragged", o.tear?.ragged, 0, 2, 1),
+    curl: within("tear.curl", o.tear?.curl, 0.5, 2, 1),
+    lightAngle: (within("light.angle", o.light?.angle, -180, 180, 0) * Math.PI) / 180,
+    exposure: within("light.exposure", o.light?.exposure, 0.5, 1.6, 1),
+  };
+}
+
 export function createPack(els: PackElements, initial: PackOptions = {}): PackHandle {
   const { host, canvas, button } = els;
   let opts: PackOptions = { ...initial };
-  const aspect = () => opts.aspect ?? DEFAULT_ASPECT;
-  const fit = () => opts.fit ?? DEFAULT_FIT;
+  const aspect = () => within("aspect", opts.aspect, 1, 2.4, DEFAULT_ASPECT);
+  const fit = () => within("fit", opts.fit, 0.2, 1, DEFAULT_FIT);
   const dir = (): 1 | -1 => (opts.tearDirection === "rtl" ? -1 : 1);
   const seed = () => opts.seed ?? 1;
 
@@ -235,7 +261,7 @@ export function createPack(els: PackElements, initial: PackOptions = {}): PackHa
       ink: resolve(d.ink ?? DEFAULT_INK, DEFAULT_INK),
       foil: resolve(d.foil ?? DEFAULT_FOIL, DEFAULT_FOIL),
     };
-    const key = JSON.stringify([colors, resolved.ink, resolved.foil, d.logo, d.title, d.smallPrint, d.kicker, d.edition, d.pattern, d.fontFamily, aspect(), seed(), orbit(), d.finish === "film", d.calm, d.textLayer, d.glow, d.note, d.layout, d.stamp, d.lot, d.monoFamily, typeof d.art === "string" ? d.art : 0, typeof d.artMask === "string" ? d.artMask : 0]);
+    const key = JSON.stringify([colors, resolved.ink, resolved.foil, d.logo, d.title, d.smallPrint, d.kicker, d.edition, d.pattern, d.fontFamily, aspect(), seed(), orbit(), finishOf(d.finish).film, d.calm, d.textLayer, d.glow, d.note, d.layout, d.stamp, d.lot, d.monoFamily, typeof d.art === "string" ? d.art : 0, typeof d.artMask === "string" ? d.artMask : 0]);
     const fns = [d.draw, d.pattern, d.art, d.artMask];
     if (!force && key === artKey && fns.every((f, i) => f === shownFns[i])) return;
     shownFns = fns;
@@ -263,7 +289,7 @@ export function createPack(els: PackElements, initial: PackOptions = {}): PackHa
       renderer.setBackArt(art, mask);
     }
     if (renderer) {
-      const film = d.finish === "film";
+      const film = finishOf(d.finish).film;
       // The built-in layout keeps its two rows of small print smooth unless told otherwise.
       renderer.setFilm(film, (d.calm as number[][] | undefined) ?? (d.draw || d.layout === false ? [] : [[0.085, 0.135, 0.8], [0.8, 0.915, 0.8]]));
       // Film can carry a third layer: small words laid over the light so they stay readable.
@@ -395,6 +421,8 @@ export function createPack(els: PackElements, initial: PackOptions = {}): PackHa
       }
     } else slow = 0;
     const calm = still();
+    const move = opts.motion;
+    const tiltK = within("motion.tilt", move?.tilt, 0, 2, 1);
     st.t += dt;
 
     // Tear amount.
@@ -402,7 +430,7 @@ export function createPack(els: PackElements, initial: PackOptions = {}): PackHa
       const steps = Math.ceil(dt / 0.006);
       const h = dt / steps;
       const closing = st.mode === "settle" && st.goal < 0.5;
-      const k = st.mode === "drag" ? 900 : closing ? 300 : 150;
+      const k = (st.mode === "drag" ? 900 : closing ? 300 : 150) * within("motion.spring", opts.motion?.spring, 0.5, 2, 1);
       const c = 2 * Math.sqrt(k) * (closing ? 0.62 : 1);
       for (let i = 0; i < steps; i++) {
         st.vel += (k * (st.goal - st.value) - c * st.vel) * h;
@@ -418,7 +446,7 @@ export function createPack(els: PackElements, initial: PackOptions = {}): PackHa
         st.mode = "idle";
       }
     } else if (st.mode === "auto") {
-      st.autoT = Math.min(1, st.autoT + dt / AUTO_SECONDS);
+      st.autoT = Math.min(1, st.autoT + dt / within("tear.seconds", opts.tear?.seconds, 0.4, 3, AUTO_SECONDS));
       const e = st.autoT < 0.5 ? 4 * st.autoT ** 3 : 1 - (-2 * st.autoT + 2) ** 3 / 2;
       st.value = st.autoFrom + (1 - st.autoFrom) * e;
       st.pull = Math.sin(st.autoT * Math.PI) * 0.5;
@@ -440,11 +468,12 @@ export function createPack(els: PackElements, initial: PackOptions = {}): PackHa
     let ty = 0;
     if (!calm) {
       if ((st.hover && !orbit()) || st.mode === "drag") {
-        ty = st.hx * 0.36;
-        tx = st.hy * 0.2;
+        ty = st.hx * 0.36 * tiltK;
+        tx = st.hy * 0.2 * tiltK;
       } else if (idle && !(gone() && !els.scene)) {
-        ty = Math.sin(st.t * 0.75) * 0.2;
-        tx = Math.sin(st.t * 0.95 + 1) * 0.06;
+        const swayK = within("motion.sway", move?.sway, 0, 2, 1);
+        ty = Math.sin(st.t * 0.75) * 0.2 * swayK;
+        tx = Math.sin(st.t * 0.95 + 1) * 0.06 * swayK;
       }
       // The pack leans into the pull while it is being torn.
       ty += dir() * 0.14 * Math.sin(st.value * Math.PI);
@@ -478,7 +507,7 @@ export function createPack(els: PackElements, initial: PackOptions = {}): PackHa
       else if (h > 0) hint = 0.05 + Math.sin(Math.PI * h) ** 2 * 0.15;
     } else hintAt = Math.max(hintAt, st.t + 1.5);
     const calmDown = 1 - smooth(0, 0.25, st.value);
-    const bob = idle ? Math.sin(st.t * 1.5) * 0.016 * calmDown : 0;
+    const bob = idle ? Math.sin(st.t * 1.5) * 0.016 * calmDown * within("motion.float", move?.float, 0, 2, 1) : 0;
 
     // The light keeps changing while the strip flies off, after the tear amount has stopped.
     if (st.opened && st.fly < 1) st.cssOpen = -1;
@@ -486,7 +515,7 @@ export function createPack(els: PackElements, initial: PackOptions = {}): PackHa
     if (st.drop > 0 && els.shadow) els.shadow.style.opacity = (1 - st.drop).toFixed(3);
     if (opts.hidden && els.shadow) els.shadow.style.opacity = "0";
 
-    const [metal, holo, coat, rough] = FINISH[design().finish ?? "metal"];
+    const { metal, holo, coat, rough, film } = finishOf(design().finish);
     let drew = false;
     if (renderer) {
       rs.open = st.value + hint;
@@ -497,9 +526,9 @@ export function createPack(els: PackElements, initial: PackOptions = {}): PackHa
       rs.back = orbit() && st.value === 0 && hint === 0 ? 1 : 0;
       const sh = opts.shape;
       // Film is a flat sachet with straight sides; foil is a puffed pillow with a waist.
-      const film = design().finish === "film";
       rs.film = film ? 1 : 0;
-      renderer.setModel(sh?.puff ?? (film ? 0.02 : 0.095), sh?.waist ?? (film ? 0 : 0.045), sh?.teeth ?? (film ? 17 : 26));
+      renderer.setModel(within("shape.puff", sh?.puff, 0, 0.3, film ? 0.02 : 0.095), within("shape.waist", sh?.waist, 0, 0.15, film ? 0 : 0.045), Math.round(within("shape.teeth", sh?.teeth, 4, 60, film ? 17 : 26)));
+      if (renderer.setFoil(foilSettings(opts))) needBake = true;
       rs.bob = bob;
       rs.dir = dir();
       rs.metal = metal;
@@ -507,7 +536,7 @@ export function createPack(els: PackElements, initial: PackOptions = {}): PackHa
       rs.coat = coat;
       rs.rough = rough;
       // Light only spills out for a real tear, not for the idle hint.
-      rs.glow = smooth(0, 0.1, st.value);
+      rs.glow = smooth(0, 0.1, st.value) * within("light.lip", opts.light?.lip, 0, 2, 1);
       rs.sink = opts.hidden ? 1 : st.drop;
       pf.dt = dt;
       pf.tiltX = st.tiltX;
@@ -673,7 +702,7 @@ export function createPack(els: PackElements, initial: PackOptions = {}): PackHa
     }
     // Past the threshold it opens. So does a quick flick that was let go while still moving.
     const flick = e.timeStamp - was.at < 90 && was.vel > 1.6 && st.goal > 0.12;
-    const will = !cancelled && (flick || Math.max(st.goal, st.value) >= (opts.openThreshold ?? 0.6));
+    const will = !cancelled && (flick || Math.max(st.goal, st.value) >= within("openThreshold", opts.openThreshold, 0.2, 0.9, 0.6));
     st.goal = will ? 1 : 0;
     st.mode = "settle";
     opts.onTearEnd?.(will);

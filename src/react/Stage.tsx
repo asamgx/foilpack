@@ -53,7 +53,7 @@ export const Stage = forwardRef<StageHandle, StageProps>(function Stage({ childr
     const { onTearStart, onTear, onTearEnd, onOpen, onContext, ...plain } = latest.current;
     stage?.update(plain);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [stage, designKey, options.theme, options.control, options.tearDirection, options.seed, options.open, options.paused, options.interactive, options.hidden, options.reducedMotion, options.idle, options.hint, options.cardWidth, options.cardAspect, options.cardResolution, options.fit, options.aspect]);
+  }, [stage, designKey, options.theme, options.control, options.tearDirection, options.seed, options.open, options.paused, options.interactive, options.hidden, options.reducedMotion, options.idle, options.hint, options.cardWidth, options.cardAspect, options.cardResolution, options.fit, options.aspect, JSON.stringify([options.creases, options.tear, options.motion, options.light, options.shape])]);
 
   useImperativeHandle(
     ref,

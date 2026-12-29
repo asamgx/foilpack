@@ -18,8 +18,10 @@ vec3 spectrum(float t){ return .5+.5*cos(6.28318*(t+vec3(0.,.33,.67))); }
 
 // A photo studio, brighter than a screen can show: a soft box overhead, tall strip
 // lights either side of the camera, a dim room between them and a dark floor.
+uniform float u_lightAngle, u_exposure;
 vec3 env(vec3 r, float rough){
-  float az = atan(r.x, r.z);
+  // The whole studio can be turned round the object, so the key light comes from elsewhere.
+  float az = mod(atan(r.x, r.z)+u_lightAngle+3.14159265, 6.2831853)-3.14159265;
   float el = r.y;
   float e = mix(.035, .24, rough);
   float tall = smoothstep(-.85, -.35, el)*smoothstep(.98, .55, el);
@@ -31,7 +33,7 @@ vec3 env(vec3 r, float rough){
   vec3 c = vec3(.30,.31,.34)*(.55+.45*smoothstep(-1., 1., el));
   c += top*vec3(1.5,1.52,1.6);
   c += s1*vec3(3.4,3.25,3.)+s2*vec3(1.5,1.75,2.1)+s3*vec3(1.6)+s4*vec3(.8,.85,1.);
-  return c*(1.-.55*smoothstep(-.15, -.75, el));
+  return c*(1.-.55*smoothstep(-.15, -.75, el))*u_exposure;
 }
 
 // Brightness is compressed for the screen without changing the colour: every channel is

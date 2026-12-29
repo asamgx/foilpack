@@ -1,8 +1,9 @@
 import { CAMERA, NOISE, STUDIO, checkProgram, makeTexture, programsDone, startProgram, uniformsOf } from "./glsl";
+import { within } from "./limits";
 import { FINISH } from "./pack";
 import { DEFAULT_FONT, DEFAULT_MONO } from "./art";
 import { RARITIES, rarityLevel, surfaceFor, type CardContent, type FrameDraw, type FrameInfo, type Theme } from "./theme";
-import type { PackFinish } from "./types";
+import type { PackFinish, StageLight } from "./types";
 
 /** A picture for one layer of a card face: an image, a canvas, SVG markup, a URL, or a function that draws it. */
 export type ArtSource =
@@ -42,8 +43,16 @@ export interface CardOptions {
   frame?: boolean;
   /** "tilt" follows the pointer. "orbit" lets the visitor turn the card right round by dragging. Default "tilt". */
   control?: "tilt" | "orbit";
-  /** Soft shadow under the card. Default true. */
-  shadow?: boolean;
+  /** Soft shadow under the card: on, off, or how strong from 0 to 1. Default true. */
+  shadow?: boolean | number;
+  /** How thick the card is. A multiplier: 0 to 3, default 1. */
+  thickness?: number;
+  /** How much the card bows. A multiplier: 0 is perfectly flat. 0 to 3, default 1. */
+  bend?: number;
+  /** How far the card tilts towards the pointer. A multiplier: 0 to 2, default 1. */
+  tiltRange?: number;
+  /** The room the card is lit by: turn the lights, change the exposure. */
+  light?: StageLight;
   front?: CardFace;
   back?: CardFace;
   /** A preset name, or the four numbers (0 to 1 each). */
@@ -245,6 +254,11 @@ export interface CardDraw {
   edge: [number, number, number];
   /** Strength of the shadow under the card, 0 for none. */
   shadow: number;
+  /** Thickness, as a multiple of the usual. */
+  thick: number;
+  /** The studio lights turned round the card, in radians. */
+  lightAngle: number;
+  exposure: number;
 }
 
 /** Draws cards on a WebGL context it is given, so several cards (and a pack) can share one. */
@@ -350,6 +364,8 @@ export class CardLayer {
     gl.uniform1f(u.u_holo, d.holo);
     gl.uniform1f(u.u_coat, d.coat);
     gl.uniform1f(u.u_rough, d.rough);
+    gl.uniform1f(u.u_lightAngle, d.lightAngle);
+    gl.uniform1f(u.u_exposure, d.exposure);
     gl.uniform1i(u.u_art, 0);
     gl.uniform1i(u.u_mask, 1);
     gl.uniform1i(u.u_bake, 2);
@@ -369,7 +385,7 @@ export class CardLayer {
     gl.uniform1f(u.u_edgePass, 1);
     for (let n = 1; n <= 3; n++) {
       const i = showsBack ? n : 4 - n;
-      gl.uniform1f(u.u_layer, -THICK * W * (i / 4));
+      gl.uniform1f(u.u_layer, -THICK * d.thick * W * (i / 4));
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     }
     gl.uniform1f(u.u_edgePass, 0);
@@ -377,7 +393,7 @@ export class CardLayer {
     const face = showsBack ? back : front;
     gl.cullFace(showsBack ? gl.FRONT : gl.BACK);
     gl.uniform1f(u.u_back, showsBack ? 1 : 0);
-    gl.uniform1f(u.u_layer, showsBack ? -THICK * W : 0);
+    gl.uniform1f(u.u_layer, showsBack ? -THICK * d.thick * W : 0);
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, face.art);
     gl.activeTexture(gl.TEXTURE1);
@@ -525,11 +541,18 @@ export function cardLook(opts: CardOptions) {
   };
 }
 
-/** The four finish numbers for a card: metal, holo, lacquer, roughness. */
+/** The four finish numbers for a card: metal, holo, lacquer, roughness. Each is kept from 0 to 1. */
 export function cardFinish(opts: CardOptions): [number, number, number, number] {
   const f = cardLook(opts).finish;
-  if (typeof f === "string") return FINISH[f];
-  return [f.metal ?? 0.12, f.holo ?? 0, f.coat ?? 1, f.rough ?? 0.15];
+  if (typeof f === "string") return FINISH[f] ?? FINISH.gloss;
+  return [within("finish.metal", f.metal, 0, 1, 0.12), within("finish.holo", f.holo, 0, 1, 0), within("finish.coat", f.coat, 0, 1, 1), within("finish.rough", f.rough, 0, 1, 0.15)];
+}
+
+/** Shadow strength from the option: on, off, or a number from 0 to 1. */
+export function shadowOf(v: boolean | number | undefined, on = 0.34): number {
+  if (v === false) return 0;
+  if (typeof v === "number") return within("shadow", v, 0, 1, 1) * 0.6;
+  return on;
 }
 
 export const HOLO_PATTERNS: (HoloPattern | "")[] = ["plain", "", "ice", "lines", "dots"];
@@ -681,7 +704,7 @@ export function createCard(els: CardElements, initial: CardOptions = {}): CardHa
 
   let edgeKey = "";
   let edgeRgb: [number, number, number] = [0.8, 0.6, 0.2];
-  const drawArgs: CardDraw = { rotX: 0, rotY: 0, rotZ: 0, width: 1, x: 0, y: 0, z: 0, aspect: 1.4, corner: 0.045, bend: 0.012, viewH: 1, canvasAR: 1, metal: 0, holo: 0, coat: 1, rough: 0.15, edge: edgeRgb, shadow: 0.34 };
+  const drawArgs: CardDraw = { rotX: 0, rotY: 0, rotZ: 0, width: 1, x: 0, y: 0, z: 0, aspect: 1.4, corner: 0.045, bend: 0.012, viewH: 1, canvasAR: 1, metal: 0, holo: 0, coat: 1, rough: 0.15, edge: edgeRgb, shadow: 0.34, thick: 1, lightAngle: 0, exposure: 1 };
 
   function draw(rotX: number, rotY: number) {
     if (!gl || !layer || !front || !back || !ready) return;
@@ -703,7 +726,11 @@ export function createCard(els: CardElements, initial: CardOptions = {}): CardHa
     d.coat = coat;
     d.rough = rough;
     d.edge = edgeRgb;
-    d.shadow = (opts.shadow ?? true) ? 0.34 : 0;
+    d.shadow = shadowOf(opts.shadow);
+    d.thick = within("thickness", opts.thickness, 0, 3, 1);
+    d.bend = 0.012 * within("bend", opts.bend, 0, 3, 1);
+    d.lightAngle = (within("light.angle", opts.light?.angle, -180, 180, 0) * Math.PI) / 180;
+    d.exposure = within("light.exposure", opts.light?.exposure, 0.5, 1.6, 1);
     gl.viewport(0, 0, canvas.width, canvas.height);
     gl.clear(gl.COLOR_BUFFER_BIT);
     layer.draw(front, back, d);
@@ -753,8 +780,9 @@ export function createCard(els: CardElements, initial: CardOptions = {}): CardHa
       if (Math.abs(st.pitch) < 1e-4) st.pitch = 0;
     }
 
-    const rotX = st.ty * 0.3 + st.pitch;
-    const rotY = st.tx * 0.42 + st.flip;
+    const range = within("tiltRange", opts.tiltRange, 0, 2, 1);
+    const rotX = st.ty * 0.3 * range + st.pitch;
+    const rotY = st.tx * 0.42 * range + st.flip;
     const changed = Math.abs(st.tx - st.lastX) > 2e-4 || Math.abs(rotX - st.lastY) > 2e-4 || Math.abs(st.flip - st.lastFlip) > 2e-4;
     if (changed || quiet === 0) {
       st.lastX = st.tx;

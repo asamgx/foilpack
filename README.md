@@ -40,7 +40,7 @@ import { Pack } from "foilpack";
     ink: "#ece6d8",
     foil: "#e9c877",
     pattern: "plain",       // plain | band | split | stripe, or a function
-    finish: "metal",        // metal | holo | gloss | satin | film
+    finish: "metal",        // metal | holo | gloss | satin | film, or { metal, holo, coat, rough }
   }}
   tearDirection="ltr"
   onTearStart={() => {}}
@@ -77,7 +77,7 @@ pack.destroy();
 
 ## Styles (themes)
 
-A theme is one plain object that gives a pack and its cards a matching style. Six ship today:
+A theme is one plain object that gives a pack and its cards a matching style. Seven ship today:
 
 - `flagship`: one ink colour, the picture, quiet type and a single piece of stamped metal. The default look.
 - `classic`: the feel of classic collectible cards: bright border, framed picture, name bar, facts, rarity marks. Its own layout, not any existing game's.
@@ -85,6 +85,7 @@ A theme is one plain object that gives a pack and its cards a matching style. Si
 - `arcade`: square pixels everywhere. The picture is turned into pixel art and facts become meters.
 - `paper`: matte stock, a serif, wide margins and one small foil stamp.
 - `playful`: bright colours, round shapes, thick outlines.
+- `ticket` (also `ticketLime`, `ticketViolet`): printed film like a cinema ticket. Poster lettering as big as the pack allows, a torn-off stub, print that keeps its colour. Uses the film finish.
 
 ```tsx
 import { Pack, Card, flagship, classic, defineTheme } from "foilpack";
@@ -184,6 +185,17 @@ mountPack(host, {
 - `glow` works with any finish; `glow: false` turns the light off.
 - The mask layer is not used by film; there is no mirror metal, holo or embossing in this finish.
 - Film demo: http://localhost:5199/film.html (uses the artwork in `reference/wtfsiw-film`).
+
+## Fine control
+
+Every physical property has a setting: crease depth and size, pleats, ribs, where the tear runs and how ragged it is, the curl of the strip, timings, springs, tilt, sway, the direction and exposure of the light, the finish as four numbers, and for cards thickness, bend, shadow and tilt range.
+
+```tsx
+<Pack creases={{ amount: 0.4, size: 1.6 }} tear={{ at: 0.2, ragged: 0 }} motion={{ sway: 0.5 }} light={{ angle: -60 }} design={{ finish: { metal: 0.6, holo: 0.2, coat: 0.4, rough: 0.5 } }} />
+<Card thickness={2} bend={0} shadow={0.8} tiltRange={1.5} />
+```
+
+Every number has a safe range. A value outside it is pulled back in and reported once, so no setting can stop the pack being readable, tearable, accessible or fast. The full table is in [docs/designing.md](docs/designing.md), and http://localhost:5199/tune.html has a slider for each.
 
 ## Turning the model, and its shape
 

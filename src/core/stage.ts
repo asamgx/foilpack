@@ -1,4 +1,5 @@
-import { CARD_TEXTURES, CardLayer, HOLO_PATTERNS, cardFinish, cardLook, paintCardFaces, parseColor, type CardDraw, type CardOptions, type Face } from "./card";
+import { CARD_TEXTURES, CardLayer, HOLO_PATTERNS, cardFinish, cardLook, paintCardFaces, parseColor, shadowOf, type CardDraw, type CardOptions, type Face } from "./card";
+import { within } from "./limits";
 import { CAMERA } from "./glsl";
 import { DEFAULT_ASPECT, DEFAULT_FIT, createPack, packStyles, type PackElements, type PackFrame, type PackScene } from "./pack";
 import type { PackHandle, PackOptions } from "./types";
@@ -34,7 +35,7 @@ export interface MoveOptions {
   order?: number;
 }
 
-export type StageCardOptions = Pick<CardOptions, "theme" | "content" | "art" | "artMask" | "frame" | "front" | "back" | "finish" | "holoPattern" | "texture" | "edge" | "corner" | "seed"> & {
+export type StageCardOptions = Pick<CardOptions, "theme" | "content" | "art" | "artMask" | "frame" | "front" | "back" | "finish" | "holoPattern" | "texture" | "edge" | "corner" | "seed" | "shadow" | "thickness" | "bend"> & {
   /** Lean towards the pointer while it is over this card. Default false. */
   interactive?: boolean;
   /**
@@ -276,7 +277,7 @@ export function createStage(els: StageElements, initial: StageOptions = {}): Sta
     return busy;
   }
 
-  const d: CardDraw = { rotX: 0, rotY: 0, rotZ: 0, width: 1, x: 0, y: 0, z: 0, aspect: 1.4, corner: 0.045, bend: 0.012, viewH: 1, canvasAR: 1, metal: 0, holo: 0, coat: 1, rough: 0.15, edge: [0.8, 0.6, 0.2], shadow: 0 };
+  const d: CardDraw = { rotX: 0, rotY: 0, rotZ: 0, width: 1, x: 0, y: 0, z: 0, aspect: 1.4, corner: 0.045, bend: 0.012, viewH: 1, canvasAR: 1, metal: 0, holo: 0, coat: 1, rough: 0.15, edge: [0.8, 0.6, 0.2], shadow: 0, thick: 1, lightAngle: 0, exposure: 1 };
 
   function drawCards(behindPack: boolean) {
     if (!layer || !layer.ready()) return;
@@ -333,7 +334,12 @@ export function createStage(els: StageElements, initial: StageOptions = {}): Sta
       d.coat = coat;
       d.rough = rough;
       d.edge = it.edge;
-      d.shadow = 0.3 * (1 - k);
+      d.shadow = shadowOf(o.shadow, 0.3) * (1 - k);
+      d.thick = within("thickness", o.thickness, 0, 3, 1);
+      d.bend = 0.012 * within("bend", o.bend, 0, 3, 1);
+      // Cards on a stage are lit by the stage's room, the same one as the pack.
+      d.lightAngle = (within("light.angle", opts.light?.angle, -180, 180, 0) * Math.PI) / 180;
+      d.exposure = within("light.exposure", opts.light?.exposure, 0.5, 1.6, 1);
       layer.draw(face, backs.get(it.backKey) ?? face, d);
       place(it, d, k);
     }

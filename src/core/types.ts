@@ -88,7 +88,8 @@ export interface PackDesign {
   note?: string;
   /** A built-in ground, or a function that draws your own (called once per layer). */
   pattern?: PackPattern | ((ctx: CanvasRenderingContext2D, info: PackArtInfo) => void);
-  finish?: PackFinish;
+  /** A named finish, or the numbers behind one. */
+  finish?: PackFinish | FinishNumbers;
   /** CSS font-family for the title and small print. */
   fontFamily?: string;
   /** Colour of the soft light that swells behind the pack as it opens. `false` for none. */
@@ -106,6 +107,72 @@ export interface PackDesign {
   textLayer?: boolean;
   /** Replace the built-in artwork entirely. Called once per layer. */
   draw?: (ctx: CanvasRenderingContext2D, info: PackArtInfo) => void;
+}
+
+/**
+ * Fine control. Every number here has a safe range; a value outside it is pulled back
+ * in and reported once in the console, so no setting can stop the pack being readable,
+ * tearable or smooth. None of these cost anything at run time.
+ */
+
+/** The creases in the foil. Multipliers: 0 is none, 1 is the default. */
+export interface PackCreases {
+  /** How deep the creases are. 0 to 2. */
+  amount?: number;
+  /** How large the folds are: below 1 is a fine crumple, above 1 is a few big folds. 0.5 to 2. */
+  size?: number;
+  /** The short pleats running out of each sealed end. 0 to 2. */
+  pleats?: number;
+  /** The ribs pressed into the sealed ends. 0 to 2. */
+  ribs?: number;
+}
+
+/** The tear. */
+export interface PackTear {
+  /** Where the tear runs, as a share of the height from the top. 0.09 to 0.3. Default 0.12. */
+  at?: number;
+  /** How ragged the torn edge is. 0 is a straight cut. 0 to 2. Default 1. */
+  ragged?: number;
+  /** How wide the torn strip curls. 0.5 to 2. Default 1. */
+  curl?: number;
+  /** How long the tear takes when it is played by a click or key. 0.4 to 3 seconds. Default 0.95. */
+  seconds?: number;
+}
+
+/** How the pack moves. Multipliers: 0 is off, 1 is the default. */
+export interface PackMotion {
+  /** How far it tilts towards the pointer. 0 to 2. */
+  tilt?: number;
+  /** How far it sways by itself while idle. 0 to 2. */
+  sway?: number;
+  /** How far it bobs up and down while idle. 0 to 2. */
+  float?: number;
+  /** How stiff the springs are: below 1 is lazier, above 1 is snappier. 0.5 to 2. */
+  spring?: number;
+}
+
+/** The room the pack and cards are lit by. */
+export interface StageLight {
+  /** Turns the lights round the object, in degrees. -180 to 180. Default 0: key light from the right. */
+  angle?: number;
+  /** Overall brightness of reflections. 0.5 to 1.6. Default 1. Does not change printed colours. */
+  exposure?: number;
+  /** How strongly light spills over the lip of the opened pack. 0 to 2. Default 1. */
+  lip?: number;
+}
+
+/** The four numbers behind a finish, each 0 to 1. */
+export interface FinishNumbers {
+  /** How much the foil shows through the ink. */
+  metal?: number;
+  /** How much rainbow there is. */
+  holo?: number;
+  /** How much clear lacquer lies over the print. */
+  coat?: number;
+  /** How blurred the reflections are. */
+  rough?: number;
+  /** Thin film instead of stiff foil: print first, soft creases. The other numbers are ignored. */
+  film?: boolean;
 }
 
 /** The shape of the pack as a 3D model. */
@@ -127,6 +194,10 @@ export interface PackOptions {
    */
   control?: "tear" | "orbit";
   shape?: PackShape;
+  creases?: PackCreases;
+  tear?: PackTear;
+  motion?: PackMotion;
+  light?: StageLight;
   design?: PackDesign;
   /** Height divided by width of the pack. Default 1.62. */
   aspect?: number;

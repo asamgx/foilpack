@@ -189,10 +189,74 @@ export const mine: Theme = { ...flagship, name: "mine", frame, back: flagship.ba
 
 `f.surface` kinds: `"print"` (default), `"metal"` (bare metal), `"foil"` (raised metal), `"holo"`, `"raised"`. `f.rarity` is 0 for common up to 4 for legendary, and `f.art` is the picture for the layer being drawn (the art on the colour layer, its mask on the mask layer).
 
-Helpers you can import: `cover` (fit a picture to a box), `tracked` (text with letter spacing that shrinks to fit), `wrap` (wrapped text), `roundRect`, `pips`, `drawLogo`. The six built-in styles in `src/core/theme.ts` and `src/core/themes-more.ts` are the worked examples: Flagship is the restrained one, Arcade shows how far a frame can go (it turns the picture into pixel art).
+Helpers you can import: `cover` (fit a picture to a box), `tracked` (text with letter spacing that shrinks to fit), `wrap` (wrapped text), `roundRect`, `pips`, `drawLogo`. The built-in styles in `src/core/theme.ts`, `src/core/themes-more.ts` and `src/core/theme-ticket.ts` are the worked examples: Flagship is the restrained one, Arcade shows how far a frame can go (it turns the picture into pixel art), and Ticket shows a pack drawn entirely by the theme, with a third layer of small text kept readable over the light.
+
+## 8. Fine control
+
+Past the artwork, every physical property of the foil and the cards has a setting. All are optional, all are plain numbers, and none costs anything at run time: they are baked once or passed straight to the graphics card.
+
+**Nothing here can break the pack.** Every number has a range. A value outside it is pulled back in and reported once in the console. Whatever you set, the pack stays readable, can always be torn open by drag, click or keyboard, still honours reduced motion, and runs at the same speed. That is the library's side of the deal: you choose how it looks and feels, it guarantees how it is rendered and behaves.
+
+Multipliers run from 0 (off) through 1 (the default).
+
+| Option | What it does | Range | Default |
+|---|---|---|---|
+| `creases.amount` | how deep the creases are | 0 to 2 | 1 |
+| `creases.size` | fine crumple (low) to a few big folds (high) | 0.5 to 2 | 1 |
+| `creases.pleats` | short pleats running out of each sealed end | 0 to 2 | 1 |
+| `creases.ribs` | ribs pressed into the sealed ends | 0 to 2 | 1 |
+| `tear.at` | where the tear runs, share of height from the top | 0.09 to 0.3 | 0.12 |
+| `tear.ragged` | how ragged the torn edge is; 0 is a straight cut | 0 to 2 | 1 |
+| `tear.curl` | how wide the torn strip curls | 0.5 to 2 | 1 |
+| `tear.seconds` | how long a click or key takes to tear it | 0.4 to 3 | 0.95 |
+| `openThreshold` | how far a drag must go before it finishes by itself | 0.2 to 0.9 | 0.6 |
+| `shape.puff` | how far the middle bulges | 0 to 0.3 | 0.095 |
+| `shape.waist` | how much the sides draw in | 0 to 0.15 | 0.045 |
+| `shape.teeth` | teeth along each sealed end | 4 to 60 | 26 |
+| `aspect` | height divided by width | 1 to 2.4 | 1.62 |
+| `fit` | share of the element's height the pack takes | 0.2 to 1 | 0.62 |
+| `motion.tilt` | how far it tilts to the pointer | 0 to 2 | 1 |
+| `motion.sway` | how far it sways while idle | 0 to 2 | 1 |
+| `motion.float` | how far it bobs while idle | 0 to 2 | 1 |
+| `motion.spring` | lazier (low) or snappier (high) springs | 0.5 to 2 | 1 |
+| `light.angle` | turns the studio lights round the object, degrees | -180 to 180 | 0 |
+| `light.exposure` | brightness of reflections; printed colours are unchanged | 0.5 to 1.6 | 1 |
+| `light.lip` | light spilling over the lip of the opened pack | 0 to 2 | 1 |
+| `design.finish` | a name, or `{ metal, holo, coat, rough }` | each 0 to 1 | `"metal"` |
+
+```ts
+mountPack(host, {
+  creases: { amount: 0.4, size: 1.6 },          // a few soft, large folds
+  tear: { at: 0.2, ragged: 0, curl: 1.5 },      // a clean cut lower down
+  motion: { sway: 0.5, spring: 1.4 },
+  light: { angle: -60 },                         // key light from the left
+  design: { finish: { metal: 0.6, holo: 0.2, coat: 0.4, rough: 0.5 } },
+});
+```
+
+For cards:
+
+| Option | What it does | Range | Default |
+|---|---|---|---|
+| `finish` | a name, or `{ metal, holo, coat, rough }` | each 0 to 1 | `"gloss"` |
+| `holoPattern` | `plain`, `ice`, `lines`, `dots` | | `plain` |
+| `texture` | `none`, `linen`, `brushed`, `etched` | | `none` |
+| `edge` | colour of the card's edge | any CSS colour | the foil colour |
+| `corner` | corner radius, share of the width | | 0.045 |
+| `thickness` | how thick the card is | 0 to 3 | 1 |
+| `bend` | how much it bows; 0 is flat | 0 to 3 | 1 |
+| `shadow` | on, off, or strength | 0 to 1 | on |
+| `tiltRange` | how far it tilts to the pointer | 0 to 2 | 1 |
+| `light` | `{ angle, exposure }`, as for the pack | | |
+
+On a stage, the stage's `light` lights the pack and every card, so they always agree.
+
+Try every one of these live at http://localhost:5199/tune.html when the demo server is running.
 
 ## What you cannot change yet
 
-- The crease pattern: there are two (stiff foil, and thin film with `finish: "film"`), chosen by the finish. `seed` gives a different set of creases.
+- The kind of crease: there are two (stiff foil, and thin film with `finish: "film"`), chosen by the finish. Their depth, size, pleats and ribs are adjustable, and `seed` gives a different set.
+- The height of the sealed ends is fixed at 7% of the pack.
 - The pack is always a sealed sachet with two crimped ends. Its proportions, bulge, waist and teeth are adjustable with `aspect` and `shape`.
+- The studio itself (which lights there are) is fixed; you can turn it and change its exposure.
 - The opening light is one soft swell; you can set its colour with `glow` or turn it off with `glow: false`.

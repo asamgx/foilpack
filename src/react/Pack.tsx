@@ -79,6 +79,7 @@ export const Pack = forwardRef<PackHandle, PackProps>(function Pack({ children, 
     options.shape?.puff,
     options.shape?.waist,
     options.shape?.teeth,
+    JSON.stringify([options.creases, options.tear, options.motion, options.light]),
     options.dropOnOpen,
   ]);
 
