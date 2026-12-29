@@ -38,3 +38,7 @@ pre { margin: 0; padding: 12px; border-radius: 10px; border: 1px solid var(--lin
 .links { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 20px; font-size: 13px; }
 .links a { color: inherit; }
 .tap { position: absolute; inset: 0; min-height: 0; padding: 0; background: none; border: 0; border-radius: 4%; }
+.why { grid-column: 1 / -1; flex-basis: 100%; font-size: 12px; opacity: 0.8; }
+.off > label, .off > legend, .off > input, .off > output, .off > button:not(.undo) { opacity: 0.35; }
+.off input, .off > button:not(.undo) { cursor: default; }
+.file.off { opacity: 0.35; cursor: default; }

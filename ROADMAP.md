@@ -29,12 +29,12 @@ The customization demo (`npm run playground`), grown into the way people design 
 - [x] A control for every setting, each checked by a script to change the picture.
 - [x] Touching a setting brings the stage to where it shows: half torn for tear settings, opened for card settings.
 - [x] The current settings written out as code.
-- [ ] Settings the current theme ignores are greyed out, with the reason.
+- [x] Settings the current style ignores are greyed out, with the reason. For everything printed on the pack this is tested, not listed: the playground redraws the printing with the setting changed and greys it out if nothing differs, so it holds for your own printing too. Motion settings that cancel each other are greyed out by rule. Not covered: words on a card that a card frame does not print.
 - [ ] Settings kept in the page address, so a design can be sent as a link.
 - [ ] The result written out for React, for plain JavaScript and as JSON, and read back in.
 - [ ] Ready-made starting points.
 - [ ] Controls for motion checked the way the others were. They only show while the pack is touched, so the script that compared pictures could not cover them.
-- [ ] Started with one command, `npx @asamgx/foilpack`.
+- [ ] Started with one command, `npx @asamgx/foilpack`. It should serve the built playground: under the development server (`npm run playground`) each slider move blocks the page for about 85 ms, and in the built pages for none that could be measured.
 
 ## 4. Known weak spots
 

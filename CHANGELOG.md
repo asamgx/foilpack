@@ -4,6 +4,12 @@ What changed in each version of foilpack, newest first. The format follows [Keep
 
 On npm as `@asamgx/foilpack` from 0.7.8. Versions before that were local builds and were never published.
 
+## Unreleased
+
+### Changed
+
+- The playground greys out a setting the chosen style does not use, and says why: the style prints the whole pack itself, the piece is removed, there is no picture yet. It finds out by redrawing the pack's printing with the setting changed, so it is right for a printing of your own as well.
+
 ## 0.8.0 - 2026-12-29
 
 ### Changed
