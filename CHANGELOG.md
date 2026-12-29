@@ -4,12 +4,20 @@ What changed in each version of foilpack, newest first. The format follows [Keep
 
 Nothing has been published to npm yet. Versions so far are local builds.
 
-## Unreleased
+## 0.7.9 - 2026-12-29
+
+### Fixed
+
+- React and React DOM are optional peers. Before, installing the package for use without React, through `@asamgx/foilpack/core`, could pull React in. Reported by the WTFSIW integration.
 
 ### Added
 
 - `docs/themes.md`: writing a theme, in seven steps from a recolour to your own card faces.
 - `docs/performance.md`: what the library costs, what you control, and how to measure it on your own page.
+
+### Changed
+
+- GitHub checks every push and pull request in Chromium on Linux. The full run on macOS, WebKit included, is weekly and on demand, because GitHub often has no Mac free and a cancelled job marked good commits as failed.
 
 ## 0.7.8 - 2026-12-29
 

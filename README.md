@@ -87,7 +87,7 @@ Measured in Chromium on one Apple-silicon Mac with the processor slowed four tim
 
 ## Where it has been tested
 
-The automated tests run in Chromium and in WebKit, Safari's engine, at desktop and phone sizes, on every push. By hand it has been tried on one Android phone in Chrome. A real iPhone and desktop Safari have not been tried yet.
+The automated tests run in Chromium on every push. The same tests in WebKit, Safari's engine, at desktop and phone sizes, run on a Mac before each release, and weekly on GitHub when it has a Mac free. By hand it has been tried on one Android phone in Chrome. A real iPhone and desktop Safari have not been tried yet.
 
 ## Documentation
 

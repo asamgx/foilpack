@@ -50,7 +50,7 @@ Each of these is enforced by a test where one is named.
 1. Branch from `main`. Do not commit to `main` directly.
 2. Keep a change to one topic.
 3. Add a line to `CHANGELOG.md` for anything a user of the library would notice.
-4. Open a pull request. The checks must pass.
+4. Open a pull request. The check must pass. It runs the Node tests and the Chromium tests on Linux, where WebGL is drawn in software at a few frames a second, so a test must wait for frames or for the thing itself and never for a fixed time.
 
 Commit messages: a subject in the imperative, under 72 characters, then a body that says what changed for a user of the library and why.
 
@@ -61,7 +61,7 @@ Maintainers only. In one commit:
 1. Set the version in `package.json` and in `src/core/index.ts`.
 2. Move the changelog entries under a heading for that version, with the date.
 3. Tick what is done in `ROADMAP.md` and add what was learned.
-4. `npm run typecheck && npm run build && npm test`.
+4. `npm run typecheck && npm run build && npm test` on a Mac. GitHub checks every push in Chromium on Linux only; the WebKit and iPhone-profile tests are yours to run before a release.
 
 After it is merged: tag it `vX.Y.Z` and push the tag. Publishing to npm is done by a maintainer by hand.
 

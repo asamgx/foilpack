@@ -31,25 +31,3 @@ jobs:
           name: test-results-linux
           path: test-results
           retention-days: 7
-
-  macos:
-    name: Everything on macOS
-    runs-on: macos-latest
-    timeout-minutes: 25
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-      - run: npm ci
-      - run: npx playwright install chromium webkit
-      - run: npm run typecheck
-      - run: npm run build
-      - run: npm test
-      - uses: actions/upload-artifact@v4
-        if: failure()
-        with:
-          name: test-results-macos
-          path: test-results
-          retention-days: 7
