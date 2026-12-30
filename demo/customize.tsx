@@ -21,6 +21,7 @@ import { CARDS, MARK, PICTURES, sceneMask } from "./sample";
 import { drawFlat, picture, printed, resolved, samePrint } from "./probe";
 import { fromAddress, fromFile, toAddress, toFile, type Backdrop, type Changes, type Shared } from "./address";
 import { begin, change, redo, undo, type Design } from "./history";
+import { allSaved, forget, pictureAddresses, readPictures, save, type Saved } from "./saved";
 import { writeCode, type Piece } from "./write";
 import type { Card, Look } from "./looks";
 import "./customize.css";
@@ -234,6 +235,62 @@ function Print({ design, theme, light }: { design: PackDesign; theme: Theme | un
         ))}
       </div>
       {spots.length ? <p className="note print-note">Click a word on the print to change it.</p> : null}
+    </>
+  );
+}
+
+function SavedDesigns({ current, looks, light, onOpen }: { current: Design; looks: Look[]; light: boolean; onOpen: (design: Saved) => void }) {
+  const [list, setList] = useState<Saved[]>([]);
+  const [name, setName] = useState("");
+  const [told, setTold] = useState("");
+  const [leaving, setLeaving] = useState("");
+  const failed = () => setTold("This browser does not let the page keep designs. Save a design file under Get the code instead.");
+  const refresh = () => allSaved().then(setList);
+  useEffect(() => void refresh().catch(failed), []);
+  const wanted = name.trim();
+  const taken = list.some((d) => d.name === wanted);
+  const keep = async () => {
+    if (!wanted) return setTold("Give the design a name first.");
+    const own = Object.keys(current.set).filter((k) => current.set[k] === "Your picture");
+    try {
+      await save({ name: wanted, at: Date.now(), look: current.look, file: toFile(current), pictures: await readPictures(current.upload, own) });
+      await refresh();
+      setTold(`"${wanted}" saved.`);
+    } catch {
+      failed();
+    }
+  };
+  return (
+    <>
+      <form className="row" onSubmit={(e) => (e.preventDefault(), void keep())}>
+        <label htmlFor="save-as">Name of this design</label>
+        <input id="save-as" type="text" maxLength={60} value={name} onChange={(e) => setName(e.target.value)} />
+        <button type="submit" className="go">{taken ? "Replace" : "Save"}</button>
+      </form>
+      <p className="note" role="status">{told}</p>
+      <ul className="saved">
+        {list.map((d) => {
+          const look = looks.find((l) => l.label === d.look);
+          return (
+            <li key={d.name}>
+              <button type="button" aria-label={`Open ${d.name}`} onClick={() => (onOpen(d), setName(d.name), setTold(look ? `"${d.name}" opened.` : `This design uses the style "${d.look}", which this playground does not have.`))}>
+                {look ? <Thumb look={look} light={light} /> : null}
+                <span>{d.name}<small>{new Date(d.at).toLocaleDateString()}</small></span>
+              </button>
+              <button
+                type="button"
+                className="undo"
+                aria-label={leaving === d.name ? `Really delete ${d.name}` : `Delete ${d.name}`}
+                onBlur={() => setLeaving("")}
+                onClick={() => (leaving === d.name ? void forget(d.name).then(refresh).then(() => setTold(`"${d.name}" deleted.`), failed) : setLeaving(d.name))}
+              >
+                {leaving === d.name ? "Really delete" : "Delete"}
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+      <p className="note">Kept in this browser, for this address only, with pictures you chose. To move a design to another device, save it as a file under Get the code; pictures you chose are not in the file.</p>
     </>
   );
 }
@@ -748,6 +805,13 @@ function App() {
     bring(read);
     setFileSaid("Design opened.");
   };
+  const openSaved = (d: Saved) => {
+    const read = fromFile(d.file);
+    if (!read || !LOOKS.some((l) => l.label === read.look)) return;
+    const upload = pictureAddresses(d.pictures);
+    const pictures = Object.fromEntries(Object.keys(upload).map((k) => [k, "Your picture"]));
+    edit(() => ({ ...read, example: read.example in EXAMPLES ? read.example : "None", set: { ...read.set, ...pictures }, upload }));
+  };
   const saveFile = () => {
     const url = URL.createObjectURL(new Blob([code], { type: "application/json" }));
     Object.assign(document.createElement("a"), { href: url, download: "foilpack-design.json" }).click();
@@ -802,8 +866,9 @@ function App() {
               </button>
             ))}
           </div>
-          <h2>For developers</h2>
+          <h2>More</h2>
           <div>
+            <button type="button" aria-pressed={selected === "Saved designs"} onClick={() => pick("Saved designs")}>Saved designs</button>
             <button type="button" aria-pressed={selected === "Code examples"} onClick={() => pick("Code examples")}>Code examples<small>{example === "None" ? "" : example}</small></button>
           </div>
           <p className="about"><Meter /><br />foilpack {VERSION}</p>
@@ -1082,6 +1147,10 @@ function App() {
                 {file(`cards.${card}.art`)}
               </>
             )}
+          </Part>
+
+          <Part name="Saved designs">
+            <SavedDesigns current={steps.now} looks={LOOKS} light={lit} onOpen={openSaved} />
           </Part>
 
           <Part name="Code examples">

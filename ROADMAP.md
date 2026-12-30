@@ -52,7 +52,7 @@ What is left, in the order it is planned. The order comes from using the publish
 - [x] The result written out for React, for plain JavaScript and as JSON, and the JSON read back in. A test takes the code of eight designs from the page, builds it and opens the pack, and for two of them taps a card and turns it. A picture chosen from the device is written as a path to fill in, and is not in the JSON.
 - [x] Every card edited by itself: words, picture, rarity. The numbers printed on a card cannot be changed yet.
 - [x] Undo and redo.
-- [ ] Designs saved by name on the device, with the pictures a link cannot hold.
+- [x] Designs saved by name on the device, with the pictures a link cannot hold. The browser keeps them for one address, port included, so another `--port` shows another list.
 
 **Step 3: ready-made starting points.** Complete designs to open and change, each a pack with its cards, saved in the format of step 2 and written out with the source of its own card frame. A simple version of every kind comes first, then more depth.
 
