@@ -74,9 +74,10 @@ export interface StageCard {
   readonly order: number;
   /**
    * How much the stage shows, in the units poses use (the pack is 1 wide): the width and
-   * height in view at z 0, and the width of a card at scale 1. Lay-outs use it to fit.
+   * height in view at z 0, and the width (`card`) and height (`tall`) of a card at scale 1.
+   * Lay-outs use it to fit.
    */
-  readonly room: Readonly<{ width: number; height: number; card: number }>;
+  readonly room: Readonly<{ width: number; height: number; card: number; tall: number }>;
   /** Jump there. */
   set(pose: Partial<CardPose>, order?: number): void;
   /**
@@ -702,7 +703,7 @@ export function createStage(els: StageElements, initial: StageOptions = {}): Sta
       },
       get room() {
         const height = packAspect() / fit();
-        return { width: (height * (host.clientWidth || 1)) / (host.clientHeight || 1), height, card: cardW() };
+        return { width: (height * (host.clientWidth || 1)) / (host.clientHeight || 1), height, card: cardW(), tall: cardW() * cardA() };
       },
       set(p, order) {
         take(false);
@@ -866,7 +867,8 @@ export function fan(cards: readonly StageCard[], o: { y?: number; spread?: numbe
   let scale = o.scale ?? 0.6;
   const room = cards[0]?.room;
   if (room && o.radius === undefined && o.scale === undefined) {
-    const across = 2 * Math.sin(((n - 1) / 2) * spread) * radius + room.card * scale;
+    const end = ((n - 1) / 2) * spread;
+    const across = 2 * Math.sin(end) * radius + room.card * scale * (Math.cos(end) + (room.tall / room.card) * Math.sin(end));
     const k = Math.min(1, (room.width * 0.94) / across);
     radius *= k;
     scale *= k;
