@@ -8,28 +8,39 @@ const LOGO = "M20 6H80V28L20 64ZM80 42V94H20V78Z";
 
 type Ctx = CanvasRenderingContext2D;
 type Picture = HTMLImageElement | HTMLCanvasElement;
-interface Pictures { art: Picture; foil: Picture; shape?: Picture; shapeFoil?: Picture }
 
 export interface CardSet {
   theme: Theme;
   design: PackDesign;
-  cards: CardContent[];
-  /** Loads what the sealed pack is printed with. */
-  loadPack: () => Promise<unknown>;
-  /** Loads what the cards are printed with. */
-  loadCards: () => Promise<unknown>;
+  cards: { content: CardContent; pictures: string[] }[];
+  /** What the sealed pack is printed with. */
+  pictures: string[];
+  fonts: string[];
 }
 
-const loaded = new Map<string, Pictures>();
+const arrived = new Map<string, Picture>();
 const loading = new Map<string, Promise<void>>();
 
-function image(name: string) {
-  const img = new Image();
-  img.src = `/cards/${name}.webp`;
-  return img.decode().then(() => img);
+/** Settles when the pictures are here or have failed. What is printed before that has no picture. */
+export const loadPictures = (names: string[]) => Promise.all(names.map((name) => {
+  if (!loading.has(name)) {
+    const img = new Image();
+    img.src = `/cards/${name}.webp`;
+    loading.set(name, img.decode().then(() => void arrived.set(name, img), () => void loading.delete(name)));
+  }
+  return loading.get(name);
+}));
+
+export const loadFonts = (names: string[]) => Promise.all(names.map((name) => document.fonts.load(name).catch(() => [])));
+
+function picture(name: string, color: boolean) {
+  const art = arrived.get(name), foil = arrived.get(`${name}-foil`);
+  return art && foil && (color ? art : foil);
 }
 
-function cutOut(shape: Picture, from: Picture) {
+function cutOut(name: string, color: boolean) {
+  const key = `${name}-${color}`, shape = arrived.get(`${name}-shape`), from = picture(name, color);
+  if (arrived.has(key) || !shape || !from) return arrived.get(key);
   const c = document.createElement("canvas");
   c.width = shape.width;
   c.height = shape.height;
@@ -37,16 +48,8 @@ function cutOut(shape: Picture, from: Picture) {
   ctx.drawImage(shape, 0, 0);
   ctx.globalCompositeOperation = "source-in";
   ctx.drawImage(from, 0, 0, c.width, c.height);
+  arrived.set(key, c);
   return c;
-}
-
-function load(name: string, leavesFrame: boolean) {
-  if (!loading.has(name))
-    loading.set(name, (async () => {
-      const [art, foil, shape] = await Promise.all([image(name), image(`${name}-foil`), leavesFrame ? image(`${name}-shape`) : undefined]);
-      loaded.set(name, { art, foil, ...(shape && { shape: cutOut(shape, art), shapeFoil: cutOut(shape, foil) }) });
-    })());
-  return loading.get(name)!;
 }
 
 function shade(ctx: Ctx, w: number, h: number, clear: number, full: number, color: string) {
@@ -84,8 +87,11 @@ function spaced(ctx: Ctx, size: number) {
 
 const relicFront: FrameDraw = (ctx, f) => {
   const { width: w, height: h, content, layer } = f, u = w / 100, color = layer === "color";
-  const p = loaded.get(RELICS.find(([, title]) => title === content.title)![0])!;
-  cover(ctx, color ? p.art : p.foil, 0, 0, w, h);
+  const name = RELICS.find(([, title]) => title === content.title)![0];
+  const art = picture(name, color), shape = cutOut(name, color);
+  ctx.fillStyle = f.surface("#0b0722");
+  ctx.fillRect(0, 0, w, h);
+  if (art) cover(ctx, art, 0, 0, w, h);
   if (color) shade(ctx, w, h, 0.17, 0, NIGHT);
   shade(ctx, w, h, color ? 0.66 : 0.72, color ? 1 : 0.9, color ? NIGHT : "#000000");
 
@@ -96,7 +102,6 @@ const relicFront: FrameDraw = (ctx, f) => {
   border(ctx, w, h, 7 * u, 7 * u);
   for (const x of [6.6 * u, w - 6.6 * u]) for (const y of [6.6 * u, h - 6.6 * u]) star(ctx, x, y, 2.3 * u);
 
-  const shape = color ? p.shape : p.shapeFoil;
   if (shape) {
     ctx.save();
     ctx.beginPath();
@@ -150,9 +155,11 @@ function logo(ctx: Ctx, x: number, y: number, scale: number) {
 
 const machineFront: FrameDraw = (ctx, f) => {
   const { width: w, height: h, content, layer } = f, u = w / 100, color = layer === "color";
-  const [picture, , , , , ink, ground] = MACHINES.find(([, title]) => title === content.title)!;
-  const p = loaded.get(picture)!;
-  cover(ctx, color ? p.art : p.foil, -6 * u, -h * (picture === "field" ? 0.06 : 0.1), w * 1.12, h * 1.12);
+  const [name, , , , , ink, ground] = MACHINES.find(([, title]) => title === content.title)!;
+  const art = picture(name, color);
+  ctx.fillStyle = f.surface(name === "bloom" ? "#c9c4ec" : "#000");
+  ctx.fillRect(0, 0, w, h);
+  if (art) cover(ctx, art, -6 * u, -h * (name === "field" ? 0.06 : 0.1), w * 1.12, h * 1.12);
   if (!color) shade(ctx, w, h, 0.66, 0.8, "#000000");
   else if (ground) shade(ctx, w, h, 0.62, 1.02, ground);
 
@@ -186,15 +193,15 @@ const machineBack: FrameDraw = (ctx, f) => {
   logo(ctx, w / 2 - 50 * s, h / 2 - 50 * s, s);
 };
 
-const printed = (title: string, picture: string, stamped: boolean): PackDesign => ({
+const printed = (title: string, name: string, stamped: boolean): PackDesign => ({
   title,
   finish: "gloss",
   glow: false,
   draw(ctx, { width: w, height: h, layer }) {
-    const color = layer === "color", p = loaded.get(picture)!;
+    const color = layer === "color", art = picture(name, color);
     ctx.fillStyle = "#000";
     ctx.fillRect(0, 0, w, h);
-    cover(ctx, color ? p.art : p.foil, -w * 0.12, -h * 0.02, w * 1.24, h * 0.98);
+    if (art) cover(ctx, art, -w * 0.12, -h * 0.02, w * 1.24, h * 0.98);
     if (color) {
       shade(ctx, w, h, 0.58, 0.98, NIGHT);
       shade(ctx, w, h, 0.2, 0, NIGHT);
@@ -209,7 +216,6 @@ const printed = (title: string, picture: string, stamped: boolean): PackDesign =
 });
 
 const finish = { metal: 0, holo: 0.03, coat: 0.38, rough: 0.14 };
-const fonts = (...names: string[]) => Promise.all(names.map((n) => document.fonts.load(n)));
 
 const relics = defineTheme(flagship, {
   name: "relics",
@@ -245,20 +251,23 @@ const MACHINES: [string, string, string, string, string, string, string?][] = [
   ["field", "Still Point", "epic", "Range", "0.0 m", "#ffffff", "#01040f"],
 ];
 
+const LEAVES_FRAME = ["moon", "eye", "knot"];
+const files = (name: string) => [name, `${name}-foil`, ...(LEAVES_FRAME.includes(name) ? [`${name}-shape`] : [])];
+
 /** Two packs with their cards. The pictures were modelled for foilpack. */
 export const SETS: CardSet[] = [
   {
     theme: relics,
     design: printed("Relics", "eye", true),
-    cards: RELICS.map(([, title, number, rarity]) => ({ title, number, rarity })),
-    loadPack: () => Promise.all([load("eye", true), fonts(`400 40px ${SERIF}`, `600 40px ${SERIF}`)]),
-    loadCards: () => Promise.all(RELICS.map(([picture]) => load(picture, picture !== "gate"))),
+    pictures: ["eye", "eye-foil"],
+    fonts: [`400 40px ${SERIF}`, `600 40px ${SERIF}`],
+    cards: RELICS.map(([name, title, number, rarity]) => ({ content: { title, number, rarity }, pictures: files(name) })),
   },
   {
     theme: machines,
     design: printed("Machines", "core", false),
-    cards: MACHINES.map(([, title, rarity, label, value], i) => ({ title, rarity, number: `0${i + 1}`, facts: [{ label, value }] })),
-    loadPack: () => Promise.all([load("core", false), fonts(`500 40px ${MONO}`, `800 40px ${MONO}`)]),
-    loadCards: () => Promise.all(MACHINES.map(([picture]) => load(picture, false))),
+    pictures: ["core", "core-foil"],
+    fonts: [`500 40px ${MONO}`, `800 40px ${MONO}`],
+    cards: MACHINES.map(([name, title, rarity, label, value], i) => ({ content: { title, rarity, number: `0${i + 1}`, facts: [{ label, value }] }, pictures: files(name) })),
   },
 ];
