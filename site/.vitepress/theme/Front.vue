@@ -7,13 +7,15 @@ const INSTALL = "npm install @asamgx/foilpack";
 const stage = ref<HTMLElement>();
 const hint = ref(TEAR);
 const opened = ref(false);
+const design = ref("Relics");
 const copy = ref("Copy");
 let made: ReturnType<typeof table> | undefined;
 
 onMounted(() => {
-  made = table(stage.value!, (text, open) => {
+  made = table(stage.value!, (text, open, name) => {
     hint.value = text;
     opened.value = open;
+    design.value = name;
   });
 });
 onBeforeUnmount(() => made?.destroy());
@@ -50,6 +52,7 @@ const GUIDES = [
         <p class="hint">
           <span role="status">{{ hint }}</span>
           <button v-if="opened" type="button" @click="made?.next()">Rip another</button>
+          <a :href="`/playground/#look=${design}`" target="_self">Steal this pack</a>
         </p>
       </div>
     </section>

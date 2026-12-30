@@ -396,3 +396,25 @@ for (const kind of ["mountPack", "mountStage"] as const)
     expect(after).toEqual(alone);
     expect(after).not.toEqual(before);
   });
+
+test("a pack's own drawing is given its picture on the front, and the picture's mask on the mask", async ({ page }) => {
+  const calls = await page.evaluate(async () => {
+    const square = (color: string) => `<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8"><rect width="8" height="8" fill="${color}"/></svg>`;
+    const seen: string[] = [];
+    F.mountPack(T.host(), {
+      idle: false,
+      design: {
+        art: square("#ff0000"),
+        artMask: square("#00ff00"),
+        draw(ctx, { layer, art, width, height }) {
+          if (art) ctx.drawImage(art, 0, 0, width, height);
+          seen.push(`${layer} ${art ? [...ctx.getImageData(4, 4, 1, 1).data].slice(0, 3) : "none"}`);
+        },
+      },
+    });
+    await T.until(() => seen.includes("mask 0,255,0"));
+    return seen;
+  });
+  expect(calls).toContain("color none");
+  expect(calls).toContain("color 255,0,0");
+});

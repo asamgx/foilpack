@@ -2,6 +2,8 @@
 
 ![Two foil packs, Relics and Machines, ripped open with cards coming out](https://raw.githubusercontent.com/asamgx/foilpack/main/.github/readme.jpg)
 
+These two are [Relics](https://foilpack.andrewsam.xyz/playground/#look=Relics) and [Machines](https://foilpack.andrewsam.xyz/playground/#look=Machines). Open one and press "Get the code" to take it home.
+
 Foil card packs for the web that rip open like the real thing. Gum not included. On npm as `@asamgx/foilpack`. WebGL 2 with no 3D engine and no dependencies. It comes as React components and as plain JavaScript.
 
 The API can still change before 1.0. The documentation is at [foilpack.andrewsam.xyz](https://foilpack.andrewsam.xyz).

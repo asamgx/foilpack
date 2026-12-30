@@ -6,6 +6,16 @@ The playground is a package of its own with its own version; from here on its ch
 
 On npm as `@asamgx/foilpack` from 0.7.8. Versions before that were local builds and were never published. 0.8.0 and 0.9.0 were tagged but not published either: what they changed first reached npm in 0.9.1.
 
+## 0.13.0 - 2026-12-31
+
+### Added
+
+- `art` in what a pack's `draw` and `pattern` receive: the design's picture for the layer being drawn, once it has loaded. A pack drawn by a function can now use `design.art` and `design.artMask`.
+
+### Documentation
+
+- The front page shows all four ready-made designs, the same ones as the playground, with a link to each one's code. They share one folder, `designs/`.
+
 ## 0.12.0 - 2026-12-30
 
 ### Added

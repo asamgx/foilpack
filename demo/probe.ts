@@ -42,7 +42,7 @@ export function printed(design: PackDesign, on: PrintedWith): Uint8ClampedArray[
   if (finishOf(d.finish).film && d.textLayer && d.draw) {
     ctx.clearRect(0, 0, w, h);
     ctx.save();
-    d.draw(ctx, { width: w, height: h, crimp: h * CRIMP, colors: d.colors, ink: d.ink, foil: d.foil, design: d, seed: on.seed, layer: "text" });
+    d.draw(ctx, { width: w, height: h, crimp: h * CRIMP, colors: d.colors, ink: d.ink, foil: d.foil, design: d, seed: on.seed, layer: "text", art: null });
     ctx.restore();
     keep();
   }
@@ -59,7 +59,7 @@ export function drawFlat(to: HTMLCanvasElement, design: PackDesign, theme: Theme
   drawPackArt(ctx, w, h, d, "color", 1, "front", pictures);
   if (finishOf(d.finish).film && d.textLayer && d.draw) {
     ctx.save();
-    d.draw(ctx, { width: w, height: h, crimp: h * CRIMP, colors: d.colors, ink: d.ink, foil: d.foil, design: d, seed: 1, layer: "text" });
+    d.draw(ctx, { width: w, height: h, crimp: h * CRIMP, colors: d.colors, ink: d.ink, foil: d.foil, design: d, seed: 1, layer: "text", art: null });
     ctx.restore();
   }
 }
