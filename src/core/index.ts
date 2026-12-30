@@ -15,5 +15,7 @@ export type { Theme, CardContent, CardLook, FrameDraw, FrameInfo } from "./theme
 export { createCard, mountCard, cardStyles, CardLayer } from "./card";
 export type { ArtSource, CardFace, CardFinish, CardOptions, CardHandle, CardElements, HoloPattern, CardTexture } from "./card";
 export { createStage, mountStage, stack, rise, fan, deal, pile, present, reveal, flip } from "./stage";
+export { revealAll } from "./reveal";
+export type { RevealMoment, RevealOptions, RevealStep } from "./reveal";
 export type { CardPose, MoveOptions, StageCard, StageCardOptions, StageOptions, StageHandle, StageElements } from "./stage";
 export type { StageCard as StageCardHandle } from "./stage";

@@ -230,6 +230,9 @@ Multipliers run from 0 (off) through 1 (the default).
 | `aspect` | height divided by width | 1 to 2.4 | 1.62 |
 | `fit` | share of the element's height the pack takes | 0.2 to 1 | 0.62 |
 | `cardAspect` on a stage, `aspect` on a `Card` | height of a card divided by its width; below 1 it is wider than tall. The built-in frames fit every shape; on cards shorter than 1.4 their type shrinks with the height | 0.5 to 2.4 | 1.4 |
+| `cardWidth` on a stage | width of a card, where the pack is 1 wide | 0.2 to 2 | 0.86 |
+| `cardResolution` on a stage | pixels across that card art is drawn at | 64 to 2048 | 512, or 384 on small screens |
+| `glow` in a card's pose | light behind the card | 0 to 2 | 0 |
 | `textureDepth` on a card or a theme | how deep `texture` is pressed in | 0 to 3 | 1 |
 | `motion.tilt` | how far it tilts to the pointer | 0 to 2 | 1 |
 | `motion.sway` | how far it sways while idle | 0 to 2 | 1 |

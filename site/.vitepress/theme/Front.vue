@@ -74,7 +74,7 @@ const GUIDES = [
         <p><a href="/guide/performance">How it was measured</a></p>
       </div>
       <dl>
-        <div><dt>Download, with cards and one style</dt><dd>29 kB</dd></div>
+        <div><dt>Download, with cards and one style</dt><dd>30 kB</dd></div>
         <div><dt>From script start to first frame</dt><dd>45 ms</dd></div>
         <div><dt>Main thread, for each frame while opening</dt><dd>0.6 ms</dd></div>
         <div><dt>Runtime dependencies</dt><dd>0</dd></div>

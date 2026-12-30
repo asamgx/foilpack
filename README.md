@@ -83,7 +83,7 @@ The playground is a package of its own, so the library stays small and nothing i
 
 ## Size and speed
 
-Minified and gzipped: about 18 kB for a page that uses only the pack, 11 kB for only a card, 43 kB for everything through the React entry. A size test keeps these from growing unnoticed.
+Minified and gzipped: about 18 kB for a page that uses only the pack, 11 kB for only a card, 45 kB for everything through the React entry. A size test keeps these from growing unnoticed.
 
 Measured in Chromium on one Apple-silicon Mac with the processor slowed four times: a pack with five cards starts in about 45 ms and uses about 0.6 ms of the main thread per frame while opening. The same pack built with three.js, with no tear, is 194 KB and starts in about 117 ms. Graphics-card time is not measured, and phones have not been measured yet. [More](docs/performance.md).
 
