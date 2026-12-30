@@ -332,3 +332,41 @@ test("undo brings back the picture that was chosen before", async ({ page }) => 
   await back.click();
   await expect(own).toHaveCount(0);
 });
+
+test("a design saved by name is there after a reload, with a picture from the device, and can be deleted", async ({ page }) => {
+  await start(page, "#look=Paper&words.title=Mine");
+  await part(page, "Logo and picture");
+  const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="50" height="80"><rect width="50" height="80" fill="red"/></svg>';
+  await settings(page).locator('input[type="file"]').setInputFiles({ name: "red.svg", mimeType: "image/svg+xml", buffer: Buffer.from(svg) });
+  await part(page, "Saved designs");
+  const status = settings(page).getByRole("status");
+  await settings(page).getByRole("button", { name: "Save", exact: true }).click();
+  await expect(status).toContainText("name first");
+  await page.locator("#save-as").fill("Red one");
+  await settings(page).getByRole("button", { name: "Save", exact: true }).click();
+  await expect(status).toHaveText('"Red one" saved.');
+  await expect(settings(page).getByRole("button", { name: "Replace" })).toBeVisible();
+
+  await start(page);
+  await part(page, "Saved designs");
+  await settings(page).getByRole("button", { name: "Open Red one" }).click();
+  await expect.poll(() => page.evaluate(() => location.hash)).toBe("#look=Paper&words.title=Mine");
+  await part(page, "Logo and picture");
+  await expect(settings(page).getByRole("button", { name: "Your picture" })).toHaveAttribute("aria-pressed", "true");
+  await part(page, "Words");
+  const red = () => page.locator(".print canvas").evaluate((c: HTMLCanvasElement) => [...c.getContext("2d")!.getImageData(c.width / 2, c.height * 0.15, 1, 1).data]);
+  if (page.viewportSize()!.width > 900) await expect.poll(async () => { const [r, g] = await red(); return r - g; }).toBeGreaterThan(60);
+
+  await part(page, "Saved designs");
+  await settings(page).getByRole("button", { name: "Delete Red one" }).click();
+  await settings(page).getByRole("button", { name: "Really delete Red one" }).click();
+  await expect(status).toHaveText('"Red one" deleted.');
+  await expect(settings(page).getByRole("button", { name: "Open Red one" })).toHaveCount(0);
+});
+
+test("a browser that keeps nothing is told where else a design can be saved", async ({ page }) => {
+  await page.addInitScript(() => Object.defineProperty(window, "indexedDB", { value: { open: () => { throw new Error("no"); } } }));
+  await start(page);
+  await part(page, "Saved designs");
+  await expect(settings(page).getByRole("status")).toContainText("Save a design file");
+});
