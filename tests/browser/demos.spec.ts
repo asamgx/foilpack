@@ -390,3 +390,14 @@ test("a first visit opens on Tidehorn, whose cards change printing with their ra
   await settings(page).getByRole("button", { name: "Tidehorn's own" }).click();
   await expect.poll(() => page.evaluate(() => location.hash)).not.toContain("art=");
 });
+
+test("a football card stays without a picture until it is given one, and its text picks its club", async ({ page }) => {
+  await start(page, "#look=Eleven");
+  await expect(page.locator(".tap")).toHaveCount(4);
+  await page.locator(".deck button").nth(1).click();
+  await expect(settings(page).getByRole("button", { name: "None", exact: true })).toHaveAttribute("aria-pressed", "true");
+  const thumb = () => page.locator(".deck canvas").first().evaluate((c: HTMLCanvasElement) => c.toDataURL());
+  const before = await thumb();
+  await page.locator('[id="cards.0.text"]').fill("Sol Meridian");
+  await expect.poll(thumb).not.toBe(before);
+});
