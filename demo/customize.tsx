@@ -13,7 +13,7 @@ import facesSource from "./examples/faces.ts?raw";
 import { carousel } from "./examples/moves";
 import movesSource from "./examples/moves.ts?raw";
 import { CARDS, MARK, PICTURES, sceneMask } from "./sample";
-import { picture, printed, resolved, samePrint } from "./probe";
+import { drawFlat, picture, printed, resolved, samePrint } from "./probe";
 import { fromAddress, toAddress, type Changes } from "./address";
 import type { Card, Look } from "./looks";
 import "./customize.css";
@@ -137,6 +137,17 @@ function Pick({ k, label, options, note }: { k: string; label: string; options: 
     </fieldset>
   );
 }
+const THUMB = 56;
+function Thumb({ look, light }: { look: Look; light: boolean }) {
+  const at = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    const canvas = at.current!;
+    const design = { title: "Unwrapped", kicker: "Series 01", edition: "2026", smallPrint: "5 stories inside", note: "Tear here. One year in cards.", logo: MARK, ...look.design };
+    drawFlat(canvas, design, look.theme, light, THUMB * Math.min(2, window.devicePixelRatio || 1));
+  }, [look, light]);
+  return <canvas ref={at} aria-hidden="true" />;
+}
+
 type Scene = "sealed" | "torn" | "cards";
 const Show = createContext<(scene: Scene) => void>(() => {});
 
@@ -261,6 +272,7 @@ function probes(s: Changes, slot: (typeof SLOTS)[number]): [string, Value[]][] {
   ];
 }
 const PRINTED = /^(words\.|logo|stamp$|fontFamily$|monoFamily$|colors\.|ink$|foil$|glow|pattern$|finish|art$|artMask$|layout|aspect$|seed$|control$)/;
+const FINE = /^(layout|creases\.|seed$|control$|tear|openThreshold$|open$|dropOnOpen$|shape\.|aspect$|fit$|motion\.|reducedMotion$|idle$|hint$|interactive$|paused$|hidden$|light\.|move\.)/;
 function whenIdle(step: (left: () => number) => void) {
   const budget = () => {
     const from = performance.now();
@@ -606,6 +618,7 @@ function App() {
   }, [set, design, L, example]);
 
   const changed = Object.keys(set).length;
+  const fineChanged = Object.keys(set).filter((k) => FINE.test(k)).length + (example === "None" ? 0 : 1);
   const slotDefault = DEFAULT_LAYOUT[slot];
 
   return (
@@ -666,7 +679,7 @@ function App() {
       </div>
 
       <div className="panel">
-        <h1>Customization demo</h1>
+        <h1>foilpack playground</h1>
         <p className="note" aria-live="polite">{said}</p>
         <p className="note" style={{ marginTop: 6 }}>
           {changed ? `${changed} setting${changed === 1 ? "" : "s"} changed (shown in colour). ` : "Nothing changed yet: this is what the library does by itself. "}
@@ -676,10 +689,13 @@ function App() {
         <p className="note" style={{ marginTop: 6 }}>The page address always holds this design, so a copied link opens it as it is now.</p>
 
         <Section title="Style" hint={look} open>
-          <fieldset>
+          <fieldset className="styles">
             <legend>Start from</legend>
             {LOOKS.map((l) => (
-              <button key={l.label} type="button" aria-pressed={l.label === look} onClick={() => setLook(l.label)}>{l.label}</button>
+              <button key={l.label} type="button" className="style" aria-pressed={l.label === look} onClick={() => setLook(l.label)}>
+                <Thumb look={l} light={lit} />
+                {l.label}
+              </button>
             ))}
             <p className="note" style={{ flexBasis: "100%" }}>{L.from}</p>
           </fieldset>
@@ -732,6 +748,56 @@ function App() {
           <Pick k="artMask" label="artMask: foil on the picture" options={MASKS} note="A mask says what the picture is made of: red is bare metal, green rainbow foil, blue raised." />
         </Section>
 
+        <Section title="Finish" hint="design.finish" scene="sealed">
+          <Pick k="finishName" label="By name" options={["Style's own", "metal", "holo", "gloss", "satin", "film"]} />
+          <p className="note">Or by numbers. Moving any of these takes over from the name.</p>
+          <Num k="finish.metal" label="metal" min={0} max={1} def={1} />
+          <Num k="finish.holo" label="holo" min={0} max={1} def={0} />
+          <Num k="finish.coat" label="coat" min={0} max={1} def={0.6} />
+          <Num k="finish.rough" label="rough" min={0} max={1} def={0.34} />
+        </Section>
+
+        <Section title="Cards" hint="StageCard, cardWidth…" scene="cards">
+          {L.deck ? <p className="note">This style brings its own five cards and words.</p> : (
+            <>
+              <Num k="count" label="How many" min={1} max={12} step={1} def={5} />
+              <Pick k="card.rarity" label="content.rarity" options={["Mixed", ...RARITIES]} />
+              <Text k="card.title" label="content.title (first card)" def={TITLES[0]} />
+              <Text k="card.kicker" label="content.kicker (first card)" def={CARDS[0].kicker ?? ""} />
+              <Text k="card.text" label="content.text (first card)" def={CARDS[0].text ?? ""} />
+              <Pick k="card.art" label="art" options={upload.card ? ["Sample pictures", "No pictures", "Your picture"] : ["Sample pictures", "No pictures"]} />
+              <label className="file" style={{ justifySelf: "start" }}>
+                Choose a picture from this device
+                <input type="file" accept="image/*" onChange={pickFile("card")} />
+              </label>
+              <Pick k="card.artMask" label="artMask: foil on some pictures" options={["On", "Off"]} />
+            </>
+          )}
+          <Pick k="card.finishName" label="finish, by name" options={["Style's own", "metal", "holo", "gloss", "satin"]} />
+          <p className="note">Or by numbers. Moving any of these takes over from the name.</p>
+          <Num k="cardFinish.metal" label="metal" min={0} max={1} def={0.1} />
+          <Num k="cardFinish.holo" label="holo" min={0} max={1} def={0} />
+          <Num k="cardFinish.coat" label="coat" min={0} max={1} def={1} />
+          <Num k="cardFinish.rough" label="rough" min={0} max={1} def={0.16} />
+          <Pick k="card.holoPattern" label="holoPattern" options={["Style's own", "plain", "ice", "lines", "dots"]} />
+          <Pick k="card.texture" label="texture" options={["Style's own", "none", "linen", "brushed", "etched"]} />
+          <Colour k="card.edge" label="edge" def={/^#[0-9a-f]{6}$/i.test(cardTheme.foil) ? cardTheme.foil : "#e9c877"} />
+          <Num k="card.corner" label="corner" min={0} max={0.12} def={0.045} />
+          <Num k="card.thickness" label="thickness" min={0} max={3} def={1} />
+          <Num k="card.bend" label="bend" min={0} max={3} def={L.card?.bend ?? 1} />
+          <Num k="card.shadow" label="shadow" min={0} max={1} def={0.5} />
+          <Pick k="card.shadowOff" label="shadow at all" options={["On", "Off"]} />
+          <p className="note">Shadows are dark, so they only show on a light page: switch the page under Style.</p>
+          <Num k="card.seed" label="seed" min={1} max={60} step={1} def={1} />
+          <Pick k="card.interactive" label="interactive: lean towards a mouse" options={["On", "Off"]} />
+          <Pick k="card.lazy" label="lazy: not painted until load()" options={["Off", "On"]} />
+          <Num k="cardWidth" label="cardWidth" min={0.5} max={1} def={0.86} />
+          <Num k="cardAspect" label="cardAspect" min={1} max={1.8} def={1.4} />
+          <Num k="cardResolution" label="cardResolution" min={256} max={1024} step={128} def={512} />
+        </Section>
+
+        <details className="fine">
+          <summary><span>Fine control<small>{fineChanged ? `${fineChanged} changed` : "layout, foil, tear, shape, motion, light"}</small></span></summary>
         <Section title="Layout" hint="design.layout" scene="sealed">
           <Pick k="layout" label="The built-in pieces" options={LAYOUTS} />
           <fieldset>
@@ -746,15 +812,6 @@ function App() {
           <Num key={slot + "s"} k={`layout.${slot}.size`} label="size" min={0.01} max={slot === "mark" || slot === "rule" ? 1 : 0.3} def={slotDefault.size} />
           <Pick key={slot + "a"} k={`layout.${slot}.align`} label="align" options={ALIGNS} />
           <p className="note">Positions are shares of the pack's width and height.</p>
-        </Section>
-
-        <Section title="Finish" hint="design.finish" scene="sealed">
-          <Pick k="finishName" label="By name" options={["Style's own", "metal", "holo", "gloss", "satin", "film"]} />
-          <p className="note">Or by numbers. Moving any of these takes over from the name.</p>
-          <Num k="finish.metal" label="metal" min={0} max={1} def={1} />
-          <Num k="finish.holo" label="holo" min={0} max={1} def={0} />
-          <Num k="finish.coat" label="coat" min={0} max={1} def={0.6} />
-          <Num k="finish.rough" label="rough" min={0} max={1} def={0.34} />
         </Section>
 
         <Section title="Foil" hint="creases, seed" scene="sealed">
@@ -809,45 +866,6 @@ function App() {
           <p className="note">One light for the pack and every card on the stage.</p>
         </Section>
 
-        <Section title="Cards" hint="StageCard, cardWidth…" scene="cards">
-          {L.deck ? <p className="note">This style brings its own five cards and words.</p> : (
-            <>
-              <Num k="count" label="How many" min={1} max={12} step={1} def={5} />
-              <Pick k="card.rarity" label="content.rarity" options={["Mixed", ...RARITIES]} />
-              <Text k="card.title" label="content.title (first card)" def={TITLES[0]} />
-              <Text k="card.kicker" label="content.kicker (first card)" def={CARDS[0].kicker ?? ""} />
-              <Text k="card.text" label="content.text (first card)" def={CARDS[0].text ?? ""} />
-              <Pick k="card.art" label="art" options={upload.card ? ["Sample pictures", "No pictures", "Your picture"] : ["Sample pictures", "No pictures"]} />
-              <label className="file" style={{ justifySelf: "start" }}>
-                Choose a picture from this device
-                <input type="file" accept="image/*" onChange={pickFile("card")} />
-              </label>
-              <Pick k="card.artMask" label="artMask: foil on some pictures" options={["On", "Off"]} />
-            </>
-          )}
-          <Pick k="card.finishName" label="finish, by name" options={["Style's own", "metal", "holo", "gloss", "satin"]} />
-          <p className="note">Or by numbers. Moving any of these takes over from the name.</p>
-          <Num k="cardFinish.metal" label="metal" min={0} max={1} def={0.1} />
-          <Num k="cardFinish.holo" label="holo" min={0} max={1} def={0} />
-          <Num k="cardFinish.coat" label="coat" min={0} max={1} def={1} />
-          <Num k="cardFinish.rough" label="rough" min={0} max={1} def={0.16} />
-          <Pick k="card.holoPattern" label="holoPattern" options={["Style's own", "plain", "ice", "lines", "dots"]} />
-          <Pick k="card.texture" label="texture" options={["Style's own", "none", "linen", "brushed", "etched"]} />
-          <Colour k="card.edge" label="edge" def={/^#[0-9a-f]{6}$/i.test(cardTheme.foil) ? cardTheme.foil : "#e9c877"} />
-          <Num k="card.corner" label="corner" min={0} max={0.12} def={0.045} />
-          <Num k="card.thickness" label="thickness" min={0} max={3} def={1} />
-          <Num k="card.bend" label="bend" min={0} max={3} def={L.card?.bend ?? 1} />
-          <Num k="card.shadow" label="shadow" min={0} max={1} def={0.5} />
-          <Pick k="card.shadowOff" label="shadow at all" options={["On", "Off"]} />
-          <p className="note">Shadows are dark, so they only show on a light page: switch the page under Style.</p>
-          <Num k="card.seed" label="seed" min={1} max={60} step={1} def={1} />
-          <Pick k="card.interactive" label="interactive: lean towards a mouse" options={["On", "Off"]} />
-          <Pick k="card.lazy" label="lazy: not painted until load()" options={["Off", "On"]} />
-          <Num k="cardWidth" label="cardWidth" min={0.5} max={1} def={0.86} />
-          <Num k="cardAspect" label="cardAspect" min={1} max={1.8} def={1.4} />
-          <Num k="cardResolution" label="cardResolution" min={256} max={1024} step={128} def={512} />
-        </Section>
-
         <Section title="Moves" hint="fan, pile, deal, to()" scene="cards">
           <p className="note">The buttons under the pack run fan(), pile(), deal() and flip(). These change how they feel.</p>
           <Num k="move.stagger" label="stagger (ms)" min={0} max={200} step={5} def={45} />
@@ -873,6 +891,7 @@ function App() {
             </>
           )}
         </Section>
+        </details>
 
         <Section title="Your settings as code" hint={changed ? `${changed} changed` : "defaults"}>
           <button

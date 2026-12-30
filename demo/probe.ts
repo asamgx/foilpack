@@ -1,4 +1,4 @@
-import { CRIMP, DEFAULT_COLORS, DEFAULT_FOIL, DEFAULT_INK, drawPackArt, finishOf, themeFor } from "@asamgx/foilpack";
+import { CRIMP, DEFAULT_ASPECT, DEFAULT_COLORS, DEFAULT_FOIL, DEFAULT_INK, drawPackArt, finishOf, themeFor } from "@asamgx/foilpack";
 import type { PackDesign, Theme } from "@asamgx/foilpack";
 
 type Resolved = Parameters<typeof drawPackArt>[3];
@@ -47,6 +47,21 @@ export function printed(design: PackDesign, on: PrintedWith): Uint8ClampedArray[
     keep();
   }
   return out;
+}
+
+export function drawFlat(to: HTMLCanvasElement, design: PackDesign, theme: Theme | undefined, light: boolean, width: number) {
+  const w = Math.round(width);
+  const h = Math.round(w * DEFAULT_ASPECT);
+  to.width = w;
+  to.height = h;
+  const ctx = to.getContext("2d")!;
+  const d = resolved(design, theme, light);
+  drawPackArt(ctx, w, h, d, "color", 1, "front", { art: null, artMask: null });
+  if (finishOf(d.finish).film && d.textLayer && d.draw) {
+    ctx.save();
+    d.draw(ctx, { width: w, height: h, crimp: h * CRIMP, colors: d.colors, ink: d.ink, foil: d.foil, design: d, seed: 1, layer: "text" });
+    ctx.restore();
+  }
 }
 
 export function samePrint(a: Uint8ClampedArray[], b: Uint8ClampedArray[]): boolean {

@@ -14,7 +14,7 @@ for (const url of PAGES) {
     await page.waitForSelector("canvas");
     await page.waitForTimeout(1200);
     const canvases = await page.evaluate(() =>
-      [...document.querySelectorAll("canvas")].map((c) => {
+      [...document.querySelectorAll<HTMLCanvasElement>("canvas:not(.style canvas)")].map((c) => {
         const gl = c.getContext("webgl2");
         return !!gl && !gl.isContextLost() && c.width > 1;
       }),
@@ -174,4 +174,23 @@ test("the customization demo opens a sealed pack before it lays the cards out, a
     await expect(said).toContainText("Sealed again.");
     await page.waitForFunction(() => document.querySelector("[data-pk-open]") === null);
   }
+});
+
+test("the customization demo shows a different picture for every style, and folds the fine settings away", async ({ page }) => {
+  await page.goto("/customize.html#tear.ragged=1.5&words.title=Hello");
+  await page.waitForSelector("canvas");
+  await expect(page.locator(".fine > summary")).toContainText("1 changed");
+  await expect(page.locator('[id="tear.ragged"]')).toBeHidden();
+  const same = await page.locator(".style").evaluateAll((all) => {
+    const seen = new Map<string, string>();
+    const twins: string[] = [];
+    for (const b of all) {
+      const picture = b.querySelector("canvas")!.toDataURL();
+      const twin = seen.get(picture);
+      if (twin) twins.push(`${twin} = ${b.textContent}`);
+      seen.set(picture, b.textContent!);
+    }
+    return twins;
+  });
+  expect(same).toEqual(["Default = Flagship"]);
 });
