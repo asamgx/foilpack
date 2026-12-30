@@ -70,10 +70,11 @@ test("a stage's cards switch with the page too, without a remount", async ({ pag
     const theme = F.defineTheme(F.flagship, { name: "probe", frame: (ctx, f) => (f.layer === "color" && grounds.push(f.colors[0]), ctx.fillRect(0, 0, 1, 1)) });
     const stage = F.mountStage(host, { theme, hidden: true, idle: false });
     stage.addCard({ content: { title: "One" } }).set({ inPack: 0 });
-    await T.wait(500);
+    await T.until(() => grounds.length > 0);
     host.style.background = "#f6f2e9";
     document.documentElement.classList.add("light");
-    await T.wait(700);
+    await T.until(() => new Set(grounds).size > 1);
+    await T.wait(300);
     return { grounds: [...new Set(grounds)], canvases: host.querySelectorAll("canvas").length, live: T.live(host) };
   });
   expect(r.grounds).toHaveLength(2);

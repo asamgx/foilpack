@@ -44,14 +44,14 @@ test("revealAll skips to the end when its signal is aborted, during a wait or be
       const stop = new AbortController();
       if (early) stop.abort();
       let ended = 0;
-      const t0 = performance.now();
-      const done = await F.revealAll(cards, { signal: stop.signal, onMoment: (m) => m.type === "hold" && stop.abort(), end: (all) => void (ended = all.length) });
+      const said: string[] = [];
+      const done = await F.revealAll(cards, { signal: stop.signal, onMoment: (m) => (said.push(`${m.type} ${m.index}`), m.type === "hold" && stop.abort()), end: (all) => void (ended = all.length) });
       stage.destroy();
-      return { done, ended, fast: performance.now() - t0 < 3000 };
+      return { done, ended, said };
     };
     return [await run(false), await run(true)];
   });
-  expect(r).toEqual([{ done: true, ended: 3, fast: true }, { done: true, ended: 3, fast: true }]);
+  expect(r).toEqual([{ done: true, ended: 3, said: ["lift 0", "hold 0"] }, { done: true, ended: 3, said: [] }]);
 });
 
 test("revealAll stops with false when a card is taken over or removed", async ({ page }) => {
