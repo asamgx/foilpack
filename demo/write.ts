@@ -13,6 +13,7 @@ export interface Written {
   pieces: Piece[];
   faces?: Piece;
   layOut?: Piece;
+  opening?: string;
   stagger?: number;
   spring: { stiffness?: number; damping?: number };
   comesForward: "present" | "reveal";
@@ -84,10 +85,11 @@ export function writeCode(w: Written, kind: "react" | "plain"): string {
 
   const cards = `[\n${w.cards.map((c) => `  ${indent(text(c), 1)},\n`).join("")}]`;
   const faces = w.faces && use(w.faces);
-  ["rise", w.comesForward].forEach((n) => values.add(n));
+  [w.opening ? "" : "rise", w.opening === "revealAll" ? "revealAll" : "", w.comesForward].filter(Boolean).forEach((n) => values.add(n));
   values.add("fan");
   const gap = w.stagger === undefined ? "" : `, { stagger: ${w.stagger} }`;
   const layOut = w.layOut ? `${use(w.layOut)}(all)` : `fan(all${gap})`;
+  const opening = w.opening === "revealAll" ? "revealAll(all)" : `${w.opening}(all, { contents: cards.map((card) => card.content) })`;
   const spring = text(w.spring);
   if (spring === "{}") values.add("flip");
   const turn = spring === "{}" ? "flip(all[i])" : `all[i].to({ rotY: (Math.round(all[i].pose.rotY / Math.PI) + 1) * Math.PI }, ${spring})`;
@@ -96,7 +98,7 @@ export function writeCode(w: Written, kind: "react" | "plain"): string {
   const front = react ? "inFront.current" : "inFront";
   const all = react ? "stage.current!.cards" : "stage.cards";
   const moves = (deep: number) => ({
-    open: indent(`const all = ${all};\n// A turned card can be tapped too.\nfor (const card of all) card.overlay.style.backfaceVisibility = "visible";\nawait rise(all);\n${w.layOut ? `await ${layOut};\n${front} = -1;` : `${front} = -1;\nawait ${layOut};`}`, deep),
+    open: indent(`const all = ${all};\n// A turned card can be tapped too.\nfor (const card of all) card.overlay.style.backfaceVisibility = "visible";\n${w.opening ? `await ${opening};\n${front} = -1;` : `await rise(all);\n${w.layOut ? `await ${layOut};\n${front} = -1;` : `${front} = -1;\nawait ${layOut};`}`}`, deep),
     tap: indent(`if (${front} === undefined) return;\nconst all = ${all};\nif (${front} === i) return void ${turn};\n${front} = i;\nvoid fan(all, { stagger: 0 });\nvoid ${w.comesForward}(all[i]${fit});`, deep),
   });
 

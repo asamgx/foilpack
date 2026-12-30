@@ -1,5 +1,5 @@
 import type { Design } from "../design";
-import { eleven } from "./theme";
+import { eleven, walkout } from "./theme";
 
 const STATS = ["Pace", "Shot", "Vision", "Touch", "Press", "Power"];
 const card = (rarity: string, title: string, kicker: string, number: string, text: string, stats: number[]) => ({
@@ -13,6 +13,7 @@ export const look: Design = {
   words: { title: "Eleven", kicker: "Season one", edition: "2026", smallPrint: "Four cards inside" },
   from: "Football cards with a rating and six stats. A card's rarity picks bronze, silver, gold or the special edition, and its text names its club: Ironbridge Athletic, Northfell Rovers, Sol Meridian or Harbour Lights.",
   font: "Saira Condensed",
+  opening: { name: "walkout", label: "Walkout", what: "The best card comes last. If it is epic or legendary, its flag, position and crest show one after another before it turns over.", run: walkout },
   deck: [
     card("common", "Oren Tarrick", "CB", "64", "Ironbridge Athletic", [58, 41, 55, 60, 72, 77]),
     card("uncommon", "Ilsa Brandvold", "CM", "74", "Northfell Rovers", [70, 66, 80, 78, 73, 62]),
