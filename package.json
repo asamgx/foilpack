@@ -44,12 +44,12 @@
   "scripts": {
     "build": "tsup && npm run build:playground",
     "build:playground": "vite build demo --mode package",
-    "dev": "vite demo --port 5199",
+    "dev": "vite demo",
     "typecheck": "tsc --noEmit",
     "bench:size": "node bench/size.mjs",
     "test": "playwright test",
     "test:unit": "playwright test --project=unit",
-    "playground": "vite demo --port 5199 --open /customize.html",
+    "playground": "vite demo --open /customize.html",
     "prepare": "tsup"
   },
   "peerDependencies": {

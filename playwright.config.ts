@@ -1,4 +1,5 @@
 import { defineConfig, devices } from "@playwright/test";
+import { PORT } from "./port";
 
 // why: GitHub's Linux machines have no graphics card, so Chromium draws WebGL in software there.
 const SOFTWARE_GL = process.env.CI && process.platform === "linux" ? ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] : [];
@@ -9,10 +10,10 @@ export default defineConfig({
   expect: { timeout: process.env.CI ? 30_000 : 5_000 },
   fullyParallel: true,
   reporter: [["list"]],
-  use: { baseURL: "http://localhost:5199" },
+  use: { baseURL: `http://localhost:${PORT}` },
   webServer: {
-    command: "npx vite demo --port 5199 --strictPort",
-    url: "http://localhost:5199/test.html",
+    command: "npx vite demo --strictPort",
+    url: `http://localhost:${PORT}/test.html`,
     reuseExistingServer: true,
   },
   projects: [

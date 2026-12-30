@@ -9,3 +9,5 @@ playwright-report
 # The personal site's look, handed over for the local demo only. Not for a public repo.
 reference/site-look/
 playground/site
+# This checkout's own port for the demo server, when two checkouts run side by side
+.port

@@ -25,7 +25,7 @@ Before you say something is done: `npm run typecheck && npm run build && npm tes
 ## Things that will trip you
 
 - **Build before testing sizes.** The browser tests load the source, but `tests/unit/size.spec.ts` reads `dist/` and `tests/unit/playground.spec.ts` reads `playground/site/`. A stale build gives wrong results.
-- **The browser tests need the demo server on port 5199.** Playwright starts it, or reuses one that is already running.
+- **The browser tests need the demo server on port 5199.** Playwright starts it, or reuses one that is already running, whatever folder it was started from. So two checkouts on one machine must not share a port: put a number in a file named `.port` in the second one (ignored by git), and its server, its tests and `npm run dev` all use that instead. `FOILPACK_PORT` does the same for one command.
 - **Tests do not judge looks.** After a change to anything drawn, open the page and look. `demo/test.html` puts the library on `window.F` for quick experiments.
 - **The library's version is in three places:** `package.json`, `package-lock.json` and `VERSION` in `src/core/index.ts`. `npm install --package-lock-only` brings the lock file into line. The playground has its own version, in `playground/package.json` and the newest entry of `playground/CHANGELOG.md`, which must also name the library's version. Tests check all of it.
 - **Shader text** is written as ``const NAME = () => /* glsl */ `...`;``. The build shrinks what it finds in that exact form, and the function keeps unused shaders out of other people's bundles.
@@ -55,6 +55,17 @@ Each of these is enforced by a test where one is named.
 4. Open a pull request. The check must pass. It runs the Node tests and the Chromium tests on Linux, where WebGL is drawn in software at a few frames a second, so a test must wait for frames or for the thing itself and never for a fixed time.
 
 Commit messages: a subject in the imperative, under 72 characters, then a body that says what changed for a user of the library and why.
+
+## Two agents, two packages
+
+The library and the playground may be worked on by different agents at the same time. Then:
+
+- **Each works in its own checkout** (a git worktree is enough), with its own `.port`. Two agents switching branches in one folder undo each other's work.
+- **The playground's agent owns** `demo/` (except `demo/test.html` and `demo/test.ts`, which the library's tests load), `playground/`, `tests/browser/demos.spec.ts`, `tests/unit/address.spec.ts` and `tests/unit/playground.spec.ts`. It releases the playground with `playground-vA.B.C` tags.
+- **The library's agent owns** `src/`, `docs/`, the other tests, `CHANGELOG.md`, `ROADMAP.md`, the workflows and this file. It releases the library with `vX.Y.Z` tags.
+- **Neither edits the other's files.** When the playground needs something from the library, or the library gains a setting that needs a control, say so to the other agent and let it make the change. The one exception is below.
+- **A library release also releases the playground**, in the same commit, because the playground carries a copy of the library. The library's agent makes that commit: it raises the playground's version and adds its changelog entry (`Draws with foilpack X.Y.Z.`), then tells the playground's agent, which pulls `main` before going on.
+- **Both rebase or merge `main` often.** The pull request check is the same for both.
 
 ## Releasing
 

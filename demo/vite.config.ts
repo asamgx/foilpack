@@ -2,6 +2,7 @@ import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import { fileURLToPath } from "node:url";
 import { cpSync, existsSync, readdirSync } from "node:fs";
+import { PORT } from "../port";
 
 const siteLook = fileURLToPath(new URL("../reference/site-look/", import.meta.url));
 const copySiteLook = {
@@ -20,6 +21,7 @@ export default defineConfig(({ mode }) => {
   const packaged = mode === "package";
   return {
     base: "./",
+    server: { port: PORT },
     plugins: packaged ? [react()] : [react(), copySiteLook],
     build: packaged
       ? { outDir: fileURLToPath(new URL("../playground/site/", import.meta.url)), emptyOutDir: true, rollupOptions: { input: { customize: page("customize") } } }

@@ -11,7 +11,7 @@ npx playwright install chromium webkit   # once, for the browser tests
 
 | Command | What it does |
 |---|---|
-| `npm run dev` | Serves the demo pages at http://localhost:5199 |
+| `npm run dev` | Serves the demo pages at http://localhost:5199 (another port if a `.port` file names one) |
 | `npm run playground` | Opens the customization demo from source, with two other projects' looks |
 | `npm run typecheck` | Checks types |
 | `npm run build` | Builds `dist/`, and `playground/site/`: the playground as its own package ships it |
