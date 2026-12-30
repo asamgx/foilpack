@@ -20,8 +20,16 @@ test("nothing changed gives an empty address, and an empty address gives the sta
   expect(fromAddress("#")).toEqual(START);
 });
 
+test("a link made when Flagship was the start still opens Flagship", () => {
+  expect(fromAddress("#words.title=Hello").look).toBe("Flagship");
+  expect(fromAddress("#page=moss").look).toBe("Flagship");
+  const flagship = { ...START, look: "Flagship" };
+  expect(fromAddress(toAddress(flagship))).toEqual(flagship);
+});
+
 test("a picture chosen from the device is left out of the address", () => {
-  expect(toAddress({ ...START, set: { art: "Your picture", "cards.2.art": "Your picture", seed: 4 } })).toBe("seed=4");
+  expect(toAddress({ ...START, set: { art: "Your picture", "cards.2.art": "Your picture", seed: 4 } })).toBe("look=Tidehorn&seed=4");
+  expect(toAddress({ ...START, set: { art: "Your picture" } })).toBe("");
 });
 
 test("an address cannot bring in odd keys, huge values or endless settings", () => {

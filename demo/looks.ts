@@ -8,6 +8,8 @@ export type Look = {
   design?: Partial<PackDesign>;
   from: string;
   deck?: Card[];
+  words?: Pick<PackDesign, "title" | "kicker" | "edition" | "smallPrint" | "note">;
+  files?: Record<string, string>;
   page?: string;
   stage?: Partial<StageOptions>;
   card?: Partial<StageCardOptions>;

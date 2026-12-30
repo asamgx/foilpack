@@ -2,6 +2,19 @@
 
 What changed in each version of the foilpack playground, newest first. The playground has its own version number. Each entry says which version of foilpack it draws with.
 
+## Unreleased
+
+Draws with foilpack 0.11.0.
+
+### Added
+
+- Ready-made designs, starting with Tidehorn: one creature in four printings, with its own pack. A card's rarity picks its printing, its words and pictures can be changed, and the code comes with the source of its card frames and links to its two pictures.
+
+### Changed
+
+- A first visit opens on Tidehorn instead of Flagship. Links and saved designs made before open as they did.
+- The playground carries foilpack's logo.
+
 ## 0.12.2 - 2026-12-30
 
 Draws with foilpack 0.11.0.

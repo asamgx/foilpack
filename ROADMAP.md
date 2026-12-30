@@ -57,7 +57,7 @@ What is left, in the order it is planned. The order comes from using the publish
 **Step 3: ready-made starting points.** Complete designs to open and change, each a pack with its cards, saved in the format of step 2 and written out with the source of its own card frame. A simple version of every kind comes first, then more depth.
 
 - [ ] A year in review.
-- [ ] A creature-collecting card game. In depth: plain, holo and full art.
+- [x] A creature-collecting card game: Tidehorn, one creature as a first printing, full art, all gold and a one-of-one.
 - [ ] Football player cards with a rating. In depth: bronze, silver, gold, a special edition.
 - [ ] Tickets: a concert ticket first, upright with printed notches. In depth: a cinema ticket, a boarding pass, and notches that are really cut out.
 - [ ] Film-night packs with WTFSIW's own artwork, in the published playground. Before it ships: written terms for its printing, name and typeface, which have none today (decided: the artwork and the name are reserved, the code around them stays open); the licence texts of its two open fonts in the package; and the rule and the test that keep `reference/` out of npm changed to allow exactly this.
