@@ -26,7 +26,7 @@ These five packs are one design. Only the ground and the ink change.
 import { mountPack } from "@asamgx/foilpack/core";
 
 const host = document.getElementById("pack")!;
-const logo = { path: "M20 6H80V94H20Z", mode: "fill" as const }; // your logo, as SVG path data
+const logo = { path: "M20 6H80V28L20 64ZM80 42V94H20V78Z", mode: "fill" as const }; // your logo, as SVG path data
 
 mountPack(host, {
   design: {
