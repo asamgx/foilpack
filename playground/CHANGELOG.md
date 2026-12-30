@@ -9,11 +9,13 @@ Draws with foilpack 0.11.0.
 ### Added
 
 - Ready-made designs, starting with Tidehorn: one creature in four printings, with its own pack. A card's rarity picks its printing, its words and pictures can be changed, and the code comes with the source of its card frames and links to its two pictures.
+- Eleven, a second ready-made design: football cards with a rating, a position and six stats. The rarity picks bronze, silver, gold or the special edition, and the card's text picks one of four clubs.
 
 ### Changed
 
 - A first visit opens on Tidehorn instead of Flagship. Links and saved designs made before open as they did.
 - The playground carries foilpack's logo.
+- The package holds one more font, Saira Condensed, with its open licence.
 
 ## 0.12.2 - 2026-12-30
 

@@ -7,6 +7,7 @@ import ts from "typescript";
 const DESIGNS: Record<string, string> = {
   "a changed Flagship": `#words.title=${encodeURIComponent('A "b" & <c> {d} \\ `e` ${f}')}&words.lot=&colors.0=#224466&tear.ragged=1.5&light.angle=-40&finish.metal=0.4&layout.title.off=true&move.stagger=10&move.stiffness=200&card.shadowOff=Off&cardFinish.holo=1&cardAspect=2&count=3&cards.1.title=${encodeURIComponent('It\'s "two"')}`,
   "Tidehorn, a ready-made design": "#look=Tidehorn&words.title=Mine&cards.0.title=Renamed",
+  "Eleven, a ready-made design": "#look=Eleven&cards.0.title=Renamed",
   "Ticket with a picture": "#look=Ticket+lime&art=Sample+picture&artMask=Sample+foil&move.bring=reveal&cards.0.art=None",
   "no theme": "#look=Default&logo=None&glow=Off",
   "an own ground": "#example=Own+ground",
@@ -62,7 +63,7 @@ for (const [name, address] of Object.entries(DESIGNS))
     page.on("console", (m) => {
       if (m.type() === "error" && !m.location().url.endsWith("/favicon.ico")) said.push(m.text());
     });
-    const count = /count=(\d+)/.exec(address)?.[1] ?? (address.includes("Tidehorn") ? "4" : "5");
+    const count = /count=(\d+)/.exec(address)?.[1] ?? (/Tidehorn|Eleven/.test(address) ? "4" : "5");
     for (const [form, kind] of [["React", "react"], ["Plain JavaScript", "plain"]] as const) {
       const code = await written(page, address, form);
       expect(code).not.toContain("your function");
