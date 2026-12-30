@@ -15,6 +15,14 @@ const copySiteLook = {
   },
 };
 
+const designs = fileURLToPath(new URL("../designs/fonts/", import.meta.url));
+const copyFontLicences = {
+  name: "copy-font-licences",
+  writeBundle({ dir }: { dir?: string }) {
+    for (const f of readdirSync(designs)) if (f.endsWith("-OFL.txt")) cpSync(designs + f, `${dir}/${f}`);
+  },
+};
+
 const plainSource = {
   name: "plain-source",
   enforce: "pre" as const,
@@ -32,7 +40,7 @@ export default defineConfig(({ mode }) => {
   return {
     base: "./",
     server: { port: PORT },
-    plugins: packaged ? [plainSource, react()] : [plainSource, react(), copySiteLook],
+    plugins: [plainSource, react(), copyFontLicences, ...(packaged ? [] : [copySiteLook])],
     build: packaged
       ? { outDir: fileURLToPath(new URL("../playground/site/", import.meta.url)), emptyOutDir: true, rollupOptions: { input: { customize: page("customize") } } }
       : { rollupOptions: { input: Object.fromEntries(PAGES.map((n) => [n, page(n)])) } },

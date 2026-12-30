@@ -1,5 +1,6 @@
 import { RARITIES, fan, flip, mountStage, present, reveal, revealAll, stack, type StageCard, type StageHandle } from "@asamgx/foilpack/core";
-import { SETS, loadFonts, loadPictures } from "../../../designs";
+import { DESIGNS, type Design } from "../../../designs";
+import { loadFont, loadPicture } from "./pictures";
 
 export const TEAR = "Drag across the top. Don’t be gentle.";
 const PICK = "Pick a card, any card";
@@ -7,9 +8,13 @@ const SKIP = "Tap to skip ahead";
 const PATIENCE = 500;
 const PACE = { rare: { hold: 300, stay: 500 }, epic: { hold: 450, stay: 650 }, legendary: { hold: 800, stay: 1100 } };
 
-/** The front page's packs. Each new one is from the other set. */
-export function table(host: HTMLElement, say: (hint: string, opened: boolean) => void) {
-  let turn = -1;
+const load = ({ art, artMask }: { art?: unknown; artMask?: unknown }) => Promise.all([art, artMask].map((p) => (typeof p === "string" ? loadPicture(p) : undefined)));
+const START = DESIGNS.findIndex((d) => d.label === "Relics");
+
+/** The front page's packs, one design after another. */
+export function table(host: HTMLElement, say: (hint: string, opened: boolean, design: string) => void) {
+  const at = (n: number): Design => DESIGNS[n % DESIGNS.length];
+  let turn = START - 1;
   let shown = -1;
   let gone = false;
   let stage: StageHandle | undefined;
@@ -18,39 +23,39 @@ export function table(host: HTMLElement, say: (hint: string, opened: boolean) =>
 
   async function next() {
     const mine = ++turn;
-    const set = SETS[mine % SETS.length];
-    const cards = [...set.cards].sort((a, b) => RARITIES.indexOf(a.content.rarity!) - RARITIES.indexOf(b.content.rarity!));
+    const set = at(mine);
+    const cards = [...set.deck].sort((a, b) => RARITIES.indexOf(a.content!.rarity!) - RARITIES.indexOf(b.content!.rarity!));
     shown = -1;
-    say(TEAR, false);
+    say(TEAR, false, set.label);
     let late = false;
-    const ready = Promise.all([loadPictures(set.pictures), loadFonts(set.fonts)]);
+    const ready = Promise.all([load(set.design), loadFont(set.font)]);
     await Promise.race([ready, new Promise<void>((r) => setTimeout(() => r(void (late = true)), PATIENCE))]);
     if (gone || mine !== turn) return;
     stage?.destroy();
 
     const now = (stage = mountStage(host, {
       theme: set.theme,
-      design: set.design,
+      design: { ...set.words, ...set.design },
       fit: 0.72,
-      label: `Open the ${set.design.title} pack`,
+      label: `Open the ${set.label} pack`,
       scheme: "dark",
       onOpen: async () => {
         deal();
         const skip = (showing = new AbortController());
-        say(SKIP, false);
+        say(SKIP, false, set.label);
         const done = await revealAll(now.cards, { byRarity: PACE, signal: skip.signal, end: () => toHand(now) });
         if (showing === skip) showing = undefined;
         if (!done || stage !== now) return;
-        say(PICK, true);
-        void loadPictures(SETS[(mine + 1) % SETS.length].pictures);
+        say(PICK, true, at(turn).label);
+        void load(at(mine + 1).design);
       },
     }));
 
     const dealt: StageCard[] = [];
     const deal = () => {
       if (dealt.length || stage !== now || gone) return;
-      cards.forEach(({ content }, i) => {
-        const card = now.addCard({ content, interactive: true });
+      cards.forEach(({ content = {}, art, artMask }, i) => {
+        const card = now.addCard({ content, art, artMask, interactive: true });
         dealt.push(card);
         const button = document.createElement("button");
         button.type = "button";
@@ -61,7 +66,7 @@ export function table(host: HTMLElement, say: (hint: string, opened: boolean) =>
           if (shown === i) return void flip(card);
           if (shown >= 0) void toHand(now, 0);
           shown = i;
-          say(`${content.title}. Press it again to turn it over`, true);
+          say(`${content.title}. Press it again to turn it over`, true, set.label);
           void (content.rarity === "rare" ? present(card) : reveal(card));
         });
         card.overlay.style.backfaceVisibility = "visible";
@@ -72,11 +77,8 @@ export function table(host: HTMLElement, say: (hint: string, opened: boolean) =>
 
     await ready;
     if (stage !== now || gone) return;
-    if (late) now.update({ design: { ...set.design, draw: (ctx, info) => set.design.draw!(ctx, info) } });
-    await Promise.all(cards.map(async ({ pictures }, i) => {
-      await loadPictures(pictures);
-      if (stage === now && !gone) dealt[i]?.update({ theme: { ...set.theme } });
-    }));
+    if (late) now.update({ theme: { ...set.theme, pack: { ...set.theme.pack } } });
+    await Promise.all(cards.map(load));
     deal();
   }
 
@@ -84,7 +86,7 @@ export function table(host: HTMLElement, say: (hint: string, opened: boolean) =>
     if (showing) return showing.abort();
     if (!stage || shown < 0 || (e.target as Element).closest(".pick")) return;
     shown = -1;
-    say(PICK, true);
+    say(PICK, true, at(turn).label);
     void toHand(stage, 0);
   };
   host.addEventListener("click", putBack);

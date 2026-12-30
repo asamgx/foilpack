@@ -158,7 +158,8 @@ export function drawPackArt(
   ctx.clearRect(0, 0, w, h);
   ctx.fillStyle = "#000";
   ctx.fillRect(0, 0, w, h);
-  const info: PackArtInfo = { width: w, height: h, crimp, colors: d.colors, ink: d.ink, foil: d.foil, design: d, seed, layer };
+  const picture = (side === "front" && (color ? pictures.art : pictures.artMask)) || null;
+  const info: PackArtInfo = { width: w, height: h, crimp, colors: d.colors, ink: d.ink, foil: d.foil, design: d, seed, layer, art: picture };
 
   if (d.draw) {
     d.draw(ctx, info);
@@ -170,7 +171,6 @@ export function drawPackArt(
     d.pattern(ctx, info);
     ctx.restore();
   } else ground(ctx, d.pattern ?? "plain", w, h, color, d.colors);
-  const picture = side === "front" ? (color ? pictures.art : pictures.artMask) : null;
   if (picture) cover(ctx, picture, 0, 0, w, h);
   else if (!color && side === "front" && pictures.art) {
     ctx.fillStyle = "#000";

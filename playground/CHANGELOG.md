@@ -2,6 +2,18 @@
 
 What changed in each version of the foilpack playground, newest first. The playground has its own version number. Each entry says which version of foilpack it draws with.
 
+## Unreleased
+
+Draws with foilpack 0.12.0.
+
+### Added
+
+- Relics and Machines, the packs from foilpack's front page, as ready-made designs. "Get the code" gives their whole source and links to their pictures.
+
+### Changed
+
+- The package holds the pictures of all four designs and one more font, Martian Mono, with its open licence. It is 960 KB to download, up from 430 KB. The page loads a design's card pictures when you pick it.
+
 ## 0.13.0 - 2026-12-30
 
 Draws with foilpack 0.12.0.

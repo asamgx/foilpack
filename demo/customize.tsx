@@ -25,17 +25,13 @@ import { allSaved, forget, pictureAddresses, readPictures, save, type Saved } fr
 import { writeCode, type Piece } from "./write";
 import type { Card, Look } from "./looks";
 import logo from "./logo.svg";
-import { look as elevenLook } from "./designs/eleven";
-import { eleven } from "./designs/eleven/theme";
-import elevenSource from "./designs/eleven/theme.ts?raw";
-import elevenPlain from "./designs/eleven/theme.ts?plain";
-import { look as tidehornLook } from "./designs/tidehorn";
-import { tidehorn } from "./designs/tidehorn/theme";
-import tidehornSource from "./designs/tidehorn/theme.ts?raw";
-import tidehornPlain from "./designs/tidehorn/theme.ts?plain";
+import { DESIGNS } from "../designs";
+import "../designs/fonts/fonts.css";
 import "./customize.css";
 
-const READY: Look[] = [tidehornLook, elevenLook];
+const READY: Look[] = DESIGNS.map((d) => ({ ...d, cards: d.theme }));
+const SOURCES = import.meta.glob<string>("../designs/*/theme.ts", { query: "?raw", import: "default", eager: true });
+const PLAIN = import.meta.glob<string>("../designs/*/theme.ts", { query: "?plain", import: "default", eager: true });
 const BUILT_IN: Look[] = [
   { label: "Default", cards: flagship, from: "No theme: the pack's own built-in design. Cards use Flagship." },
   { label: "Flagship", theme: flagship, cards: flagship, from: "Built in" },
@@ -373,8 +369,7 @@ const PIECES: Piece[] = [
   { value: dotGround, name: "dotGround", ts: groundSource, js: groundPlain },
   { value: posterPrinting, name: "posterPrinting", ts: printingSource, js: printingPlain },
   { value: postcard, name: "postcard", ts: frameSource, js: framePlain },
-  { value: eleven, name: "eleven", ts: elevenSource, js: elevenPlain },
-  { value: tidehorn, name: "tidehorn", ts: tidehornSource, js: tidehornPlain },
+  ...DESIGNS.map(({ theme }) => ({ value: theme, name: theme.name, ts: SOURCES[`../designs/${theme.name}/theme.ts`], js: PLAIN[`../designs/${theme.name}/theme.ts`] })),
   ...READY.flatMap((l) => Object.entries(l.files ?? {}).map(([file, value]) => literal(file.replace(/\.\w+$/, "").replace(/-(.)/g, (_, c: string) => c.toUpperCase()) + "Picture", value, JSON.stringify(`/${file}`)))),
 ];
 const FORMS = { react: "React", plain: "Plain JavaScript", file: "Design file" } as const;
@@ -1258,7 +1253,7 @@ function App() {
   );
 }
 
-void Promise.allSettled(["Libre Caslon Condensed", "Saira Condensed"].map((font) => document.fonts.load(`700 20px "${font}"`))).then(() =>
+void Promise.allSettled([...new Set(DESIGNS.map((d) => d.font))].map((font) => document.fonts.load(`700 20px "${font}"`))).then(() =>
   createRoot(document.getElementById("root")!).render(
     <StrictMode>
       <App />

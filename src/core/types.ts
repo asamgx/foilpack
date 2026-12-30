@@ -55,6 +55,8 @@ export interface PackArtInfo {
    * "text" is only asked for with `textLayer`: small words on a clear canvas.
    */
   layer: "color" | "mask" | "text";
+  /** The design's picture for this layer, once it has loaded: `art` on "color", `artMask` on "mask". The front only. */
+  art: CanvasImageSource | null;
 }
 
 /** What is printed on the pack and what it is made of. Everything is optional; what you leave out comes from the theme, or from the built-in design. */

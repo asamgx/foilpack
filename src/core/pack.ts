@@ -310,7 +310,7 @@ export function createPack(els: PackElements, initial: PackOptions = {}): PackHa
         const ctx = art.getContext("2d")!;
         ctx.clearRect(0, 0, w, h);
         ctx.save();
-        d.draw(ctx, { width: w, height: h, crimp: h * CRIMP, colors, ink: resolved.ink, foil: resolved.foil, design: resolved, seed: seed(), layer: "text" });
+        d.draw(ctx, { width: w, height: h, crimp: h * CRIMP, colors, ink: resolved.ink, foil: resolved.foil, design: resolved, seed: seed(), layer: "text", art: null });
         ctx.restore();
         renderer.setText(art);
       } else renderer.setText(null);

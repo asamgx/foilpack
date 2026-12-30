@@ -109,7 +109,7 @@ design: {
 
 ## 5. Draw everything
 
-`draw` replaces the whole artwork. It gets `{ width, height, crimp, colors, ink, foil, layer }`. `crimp` is the height of each sealed end in pixels; keep important things clear of it.
+`draw` replaces the whole artwork. It gets `{ width, height, crimp, colors, ink, foil, layer, art, design }`. `crimp` is the height of each sealed end in pixels; keep important things clear of it. `art` is the picture from `design.art` once it has loaded, or its `artMask` on the mask layer; it is `null` before that and on the back. `design` has the words.
 
 ```ts
 design: {
@@ -269,6 +269,8 @@ For cards:
 | `light` | `{ angle, exposure }`, as for the pack | | |
 
 On a stage, the stage's `light` lights the pack and every card, so they always agree. A card lying on another card casts no shadow of its own, so a deck has one shadow and not twelve; fanned or lifted cards keep theirs.
+
+Four finished packs, with their cards, are on the [website](https://foilpack.andrewsam.xyz) and in the [playground](https://foilpack.andrewsam.xyz/playground/). Open one there and press "Get the code" for its whole source and its pictures.
 
 Try every one of these live in the playground: `npx @asamgx/foilpack-playground`.
 

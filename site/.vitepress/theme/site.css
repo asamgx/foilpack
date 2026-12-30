@@ -1,7 +1,7 @@
 :root {
   --vp-font-family-base: "Red Hat Text Variable", system-ui, sans-serif;
   --vp-font-family-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
-  --title: "Martian Mono Variable", ui-monospace, monospace;
+  --title: "Martian Mono", ui-monospace, monospace;
   --vp-c-bg: #fff;
   --vp-c-bg-alt: #f5f5f7;
   --vp-c-bg-elv: #fff;
@@ -64,9 +64,10 @@
 .front .table { min-width: 0; }
 .front .stage { width: 100%; height: min(calc(100svh - 140px), 760px); min-height: 440px; }
 .pick { position: absolute; inset: 0; border-radius: 4%; }
-.front .hint { display: flex; justify-content: center; align-items: center; gap: 16px; min-height: 44px; font-size: 15px; color: var(--vp-c-text-2); }
+.front .hint { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 16px; min-height: 44px; font-size: 15px; color: var(--vp-c-text-2); }
 .hint button { border: 1px solid var(--vp-c-border); border-radius: 4px; padding: 4px 12px; font-size: 14px; color: var(--vp-c-text-1); }
 .hint button:hover { background: var(--vp-c-bg-elv); }
+.hint a { font-size: 14px; color: var(--vp-c-text-1); text-decoration: underline; text-underline-offset: 3px; }
 .front :focus-visible { outline: 2px solid var(--vp-c-brand-1); outline-offset: 3px; }
 
 .front .split, .front .guides { padding: clamp(56px, 8vw, 104px) var(--edge); border-top: 1px solid var(--vp-c-divider); }

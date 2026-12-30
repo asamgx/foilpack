@@ -2,15 +2,20 @@ import {
   arcade, halftone, cover, defineTheme, flagship, flip, mountPack, mountStage, paper, ticket,
   type CardTexture, type HoloPattern, type PackFinish, type StageCard, type StageCardOptions,
 } from "@asamgx/foilpack/core";
-import { LOGO, MONO, arrived, loadFonts, loadPictures, pictureUrl, relicBack } from "../../../designs";
+import { relics } from "../../../designs/relics/theme";
+import eyeShape from "./eye-shape.webp";
+import { FILES, loadFont, loadPicture } from "./pictures";
 import { INKS, ROWS, nest, type Settings } from "./variety";
+
+const MONO = "'Martian Mono', ui-monospace, monospace";
+const LOGO = "M20 6H80V28L20 64ZM80 42V94H20V78Z";
 
 const bare = defineTheme(flagship, {
   name: "bare",
   colors: ["#0b0722", "#2a1a66", "#f3c878", "#fff6e2"],
   foil: "#f3c878",
   frame: (ctx, f) => f.art && cover(ctx, f.art, 0, 0, f.width, f.height),
-  back: relicBack,
+  back: relics.back,
   card: { finish: "gloss", holoPattern: "plain", texture: "none", corner: 0.045, edge: "#f3c878", byRarity: {} },
 });
 
@@ -68,9 +73,8 @@ function plain(from: string, to: string) {
 async function print(card: StageCard, option: Option, value: string) {
   const name = PICTURE[option][0];
   const tint = option === "artMask" ? MASKS[value] : undefined;
-  const mask = tint ? `${name}-shape` : ["theme", "holoPattern", "corner"].includes(option) ? `${name}-foil` : "";
-  await loadPictures(mask ? [name, mask] : [name]);
-  const art = arrived.get(name), foil = arrived.get(mask);
+  const mask = tint ? eyeShape : ["theme", "holoPattern", "corner"].includes(option) ? FILES[`${name}-foil.webp`] : undefined;
+  const [art, foil] = await Promise.all([loadPicture(FILES[`${name}.webp`]), mask ? loadPicture(mask) : undefined]);
   if (art) card.update({ art, ...(foil && { artMask: tint ? tinted(foil, tint) : foil }) });
 }
 
@@ -92,7 +96,7 @@ export function sheet(host: HTMLElement, cells: HTMLElement[], say: (picked: num
   if (!stage.webgl) {
     stage.destroy();
     all.forEach(({ row, value }, i) => {
-      cells[i].style.background = `center / cover url(${pictureUrl(PICTURE[row.option][0])})`;
+      cells[i].style.background = `center / cover url(${FILES[`${PICTURE[row.option][0]}.webp`]})`;
       if (row.option === "corner") cells[i].style.borderRadius = `${+value * 100}% / ${(+value * 100) / 1.4}%`;
     });
     return { flat: true, destroy() {} };
@@ -188,7 +192,7 @@ export function sheet(host: HTMLElement, cells: HTMLElement[], say: (picked: num
 
 /** The pack people change. */
 export function bench(host: HTMLElement, start: Settings, say: (opened: boolean) => void) {
-  void loadFonts([`500 40px ${MONO}`]);
+  void loadFont("Martian Mono");
   const dressed = (settings: Settings) => {
     const { design, ...rest } = nest(settings);
     const { name: _, ...ink } = INKS[design.colors];
