@@ -249,7 +249,7 @@ test("a fan left to itself fits across a narrow stage; given sizes are kept", as
     const cards = Array.from({ length: 7 }, (_, i) => stage.addCard({ content: { title: `Card ${i}` } }));
     cards.forEach((c) => c.set({ inPack: 0 }));
     const room = cards[0].room;
-    const reach = () => Math.max(...cards.map((c) => Math.abs(c.pose.x) + (room.card * c.pose.scale) / 2));
+    const reach = () => Math.max(...cards.map((c) => Math.abs(c.pose.x) + (c.pose.scale / 2) * (room.card * Math.cos(c.pose.rotZ) + room.tall * Math.abs(Math.sin(c.pose.rotZ)))));
     await F.fan(cards);
     const fitted = reach();
     await F.fan(cards, { scale: 0.6 });
