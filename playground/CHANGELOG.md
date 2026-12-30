@@ -2,6 +2,14 @@
 
 What changed in each version of the foilpack playground, newest first. The playground has its own version number. Each entry says which version of foilpack it draws with.
 
+## Unreleased
+
+Draws with foilpack 0.10.0.
+
+### Changed
+
+- On a wide screen the stage fills the window's height, with the controls beside it, and the pack is shown at the library's own size. A card you tap comes forward large enough to read, on phones too.
+
 ## 0.10.0 - 2026-12-30
 
 Draws with foilpack 0.10.0.

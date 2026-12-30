@@ -120,3 +120,25 @@ test("the customization demo opens a design from its address and keeps the addre
   await page.getByRole("button", { name: "Dark page", exact: true }).click();
   await expect.poll(() => page.evaluate(() => location.hash)).toBe("");
 });
+
+test("the customization demo shows the pack and a chosen card large, beside the controls when there is room", async ({ page }) => {
+  for (const [width, height] of [[1440, 900], [390, 844]]) {
+    await page.setViewportSize({ width, height });
+    await page.goto("/customize.html");
+    await page.waitForSelector("canvas");
+    const stage = (await page.locator(".view").boundingBox())!;
+    const panel = (await page.locator(".panel").boundingBox())!;
+    if (width > 900) {
+      expect(stage.height).toBeGreaterThan(height * 0.8);
+      expect(panel.x).toBeGreaterThanOrEqual(stage.x + stage.width);
+    } else expect(panel.y).toBeGreaterThanOrEqual(stage.y + stage.height);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    await page.getByRole("button", { name: "Open", exact: true }).click();
+    const card = page.locator(".tap").nth(2);
+    await page.waitForFunction(() => document.querySelector("[data-pk-open]") !== null);
+    await expect(card).toBeVisible();
+    await card.evaluate((b: HTMLButtonElement) => b.click());
+    await expect.poll(async () => (await card.boundingBox())!.width).toBeGreaterThan(width > 900 ? 330 : 220);
+    await expect.poll(async () => (await card.boundingBox())!.height).toBeLessThan(stage.height);
+  }
+});
