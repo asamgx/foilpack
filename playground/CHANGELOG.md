@@ -9,6 +9,8 @@ Draws with foilpack 0.10.0.
 ### Changed
 
 - On a wide screen the stage fills the window's height, with the controls beside it, and the pack is shown at the library's own size. A card you tap comes forward large enough to read, on phones too.
+- Styles are picked from small pictures of their packs.
+- Layout, foil, tear, shape, motion, light, moves and the code examples are together under Fine control, which starts closed and says how many of its settings are changed.
 - Messages say what happened in plain words instead of naming callbacks.
 
 ### Fixed

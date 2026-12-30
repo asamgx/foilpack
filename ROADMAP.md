@@ -39,7 +39,7 @@ What is left, in the order it is planned. The order comes from using the publish
 **Step 1: the first impression.**
 
 - [x] A large stage beside the controls on a wide screen. In a window of 1440 by 900 a card brought forward was about 105 by 147 pixels, too small to read what is being edited; it is now about 410 by 580.
-- [ ] Styles picked from small pictures instead of names, and the settings most people want kept apart from the fine ones. With every section open the page is 8,500 pixels long.
+- [x] Styles picked from small pictures instead of names, and the settings most people want kept apart from the fine ones, which are folded away under Fine control. The pictures show the flat print, without the foil's light.
 - [x] Messages in plain words. The first one says how to open the pack.
 - [x] The first keyboard edit under Cards or Tear is kept. It was lost when the edit also moved the stage.
 - [x] Fan, pile, grid and turning all cards open a sealed pack first.
