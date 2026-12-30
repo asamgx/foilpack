@@ -19,7 +19,8 @@ import movesSource from "./examples/moves.ts?raw";
 import movesPlain from "./examples/moves.ts?plain";
 import { CARDS, MARK, PICTURES, sceneMask } from "./sample";
 import { drawFlat, picture, printed, resolved, samePrint } from "./probe";
-import { fromAddress, fromFile, toAddress, toFile, type Backdrop, type Changes } from "./address";
+import { fromAddress, fromFile, toAddress, toFile, type Backdrop, type Changes, type Shared } from "./address";
+import { begin, change, redo, undo, type Design } from "./history";
 import { writeCode, type Piece } from "./write";
 import type { Card, Look } from "./looks";
 import "./customize.css";
@@ -51,7 +52,7 @@ const EXAMPLES: Record<string, { what: string; source: string }> = {
 const NICE: Record<string, string> = { "Style's own": "As the style", holo: "Rainbow", film: "Thin film", ltr: "Left to right", rtl: "Right to left", auto: "Follow the page" };
 const nice = (o: string) => NICE[o] ?? o[0].toUpperCase() + o.slice(1);
 
-const Settings = createContext<{ set: Changes; put: (k: string, v: string | number | boolean | undefined) => void }>({ set: {}, put: () => {} });
+const Settings = createContext<{ set: Changes; put: (k: string, v: string | number | boolean | undefined, going?: boolean) => void }>({ set: {}, put: () => {} });
 
 function group<T>(set: Changes, prefix: string): T | undefined {
   const out: Record<string, unknown> = {};
@@ -98,7 +99,7 @@ function Num({ k, label, min, max, step, def }: { k: string; label: string; min:
   return (
     <div className={`num${on ? " set" : ""}${off ? " off" : ""}`} {...row}>
       <label htmlFor={k}>{label}</label>
-      <input id={k} type="range" min={min} max={max} step={st} value={v} disabled={off} aria-describedby={describedBy} onChange={(e) => put(k, Number(e.target.value))} />
+      <input id={k} type="range" min={min} max={max} step={st} value={v} disabled={off} aria-describedby={describedBy} onChange={(e) => put(k, Number(e.target.value), true)} />
       <output>{st >= 1 ? v : v.toFixed(2)}</output>
       {on ? <button type="button" className="undo" aria-label={`Reset ${label}`} onClick={() => put(k, undefined)}>×</button> : <span />}
       {told}
@@ -112,7 +113,7 @@ function Text({ k, label, def }: { k: string; label: string; def: string }) {
   return (
     <div className={`row${on ? " set" : ""}${off ? " off" : ""}`} {...row}>
       <label htmlFor={k}>{label}</label>
-      <input id={k} type="text" value={on ? String(set[k]) : def} disabled={off} aria-describedby={describedBy} onChange={(e) => put(k, e.target.value)} />
+      <input id={k} type="text" value={on ? String(set[k]) : def} disabled={off} aria-describedby={describedBy} onChange={(e) => put(k, e.target.value, true)} />
       {on ? <button type="button" className="undo" aria-label={`Reset ${label}`} onClick={() => put(k, undefined)}>×</button> : <span />}
       {told}
     </div>
@@ -125,7 +126,7 @@ function Colour({ k, label, def }: { k: string; label: string; def: string }) {
   return (
     <div className={`row${on ? " set" : ""}${off ? " off" : ""}`} {...row}>
       <label htmlFor={k}>{label}</label>
-      <input id={k} type="color" value={on ? String(set[k]) : def} disabled={off} aria-describedby={describedBy} onChange={(e) => put(k, e.target.value)} />
+      <input id={k} type="color" value={on ? String(set[k]) : def} disabled={off} aria-describedby={describedBy} onChange={(e) => put(k, e.target.value, true)} />
       {on ? <button type="button" className="undo" aria-label={`Reset ${label}`} onClick={() => put(k, undefined)}>×</button> : <span />}
       {told}
     </div>
@@ -236,6 +237,12 @@ function Print({ design, theme, light }: { design: PackDesign; theme: Theme | un
     </>
   );
 }
+
+const Arrow = ({ flip }: { flip?: boolean }) => (
+  <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" style={flip ? { transform: "scaleX(-1)" } : undefined}>
+    <path d="M6.5 3.5 3 7l3.5 3.5M3 7h7.5a4 4 0 0 1 0 8H7" />
+  </svg>
+);
 
 function Meter() {
   const out = useRef<HTMLSpanElement>(null);
@@ -370,21 +377,23 @@ const HOW = "Tear the pack along its top, or tap it.";
 function App() {
   const stage = useRef<StageHandle>(null);
   const [first] = useState(() => fromAddress(location.hash));
-  const [set, setSet] = useState<Changes>(first.set);
-  const put = (k: string, v: Value) => setSet((old) => changedBy(old, k, v));
+  const [steps, setSteps] = useState(() => begin({ ...first, example: first.example in EXAMPLES ? first.example : "None", upload: {} }));
+  const { set, look, page, example, upload } = steps.now;
+  const edit = (to: (now: Design) => Partial<Design>, going?: string) => {
+    const at = performance.now();
+    setSteps((h) => change(h, { ...h.now, ...to(h.now) }, at, going));
+  };
+  const put = (k: string, v: Value, going?: boolean) => edit((d) => ({ set: changedBy(d.set, k, v) }), going ? k : undefined);
+  const bring = (s: Shared) => edit(() => ({ ...s, example: s.example in EXAMPLES ? s.example : "None" }));
   const has = (k: string) => k in set;
   const str = (k: string) => (k in set ? String(set[k]) : undefined);
   const num = (k: string) => (k in set ? (set[k] as number) : undefined);
 
-  const [look, setLook] = useState(first.look);
-  const [page, setPage] = useState(first.page);
-  const [example, setExample] = useState(first.example in EXAMPLES ? first.example : "None");
   const [slot, setSlot] = useState<(typeof SLOTS)[number]>("title");
   const [said, setSaid] = useState(HOW);
   const [shown, setShown] = useState(-1);
   const [extra, setExtra] = useState<Look[]>([]);
   const [fonts, setFonts] = useState(false);
-  const [upload, setUpload] = useState<Record<string, string>>({});
   const [selected, setSelected] = useState("Style");
   const [phase, setPhase] = useState<"sealed" | "torn" | "cards">("sealed");
   const [linked, setLinked] = useState(false);
@@ -413,15 +422,21 @@ function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [address]);
   useEffect(() => {
-    const read = () => {
-      const s = fromAddress(location.hash);
-      setSet(s.set);
-      setLook(s.look);
-      setPage(s.page);
-      setExample(s.example in EXAMPLES ? s.example : "None");
+    const read = () => bring(fromAddress(location.hash));
+    const keys = (e: KeyboardEvent) => {
+      if (!(e.metaKey || e.ctrlKey) || e.altKey) return;
+      const key = e.key.toLowerCase();
+      if (key !== "z" && !(key === "y" && e.ctrlKey)) return;
+      e.preventDefault();
+      setSteps(key === "y" || e.shiftKey ? redo : undo);
     };
     addEventListener("hashchange", read);
-    return () => removeEventListener("hashchange", read);
+    addEventListener("keydown", keys);
+    return () => {
+      removeEventListener("hashchange", read);
+      removeEventListener("keydown", keys);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const copyLink = () => {
     keepAddress();
@@ -702,8 +717,9 @@ function App() {
   const pickFile = (k: string) => (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    setUpload((u) => ({ ...u, [k]: URL.createObjectURL(file) }));
-    put(k, "Your picture");
+    const address = URL.createObjectURL(file);
+    e.target.value = "";
+    edit((d) => ({ set: { ...d.set, [k]: "Your picture" }, upload: { ...d.upload, [k]: address } }));
   };
 
   const code = useMemo(() => {
@@ -729,10 +745,7 @@ function App() {
     const read = fromFile(text);
     if (!read) return setFileSaid("That is not a foilpack design file. Nothing was changed.");
     if (!LOOKS.some((l) => l.label === read.look)) return setFileSaid(`This design uses the style "${read.look}", which this playground does not have. Nothing was changed.`);
-    setSet(read.set);
-    setLook(read.look);
-    setPage(read.page);
-    setExample(read.example in EXAMPLES ? read.example : "None");
+    bring(read);
     setFileSaid("Design opened.");
   };
   const saveFile = () => {
@@ -827,6 +840,10 @@ function App() {
             ))}
           </Stage>
           <p className="said" aria-live="polite">{said}</p>
+          <div className="back" role="group" aria-label="Undo and redo">
+            <button type="button" aria-label="Undo" title="Undo" disabled={!steps.past.length} onClick={() => setSteps(undo)}><Arrow /></button>
+            <button type="button" aria-label="Redo" title="Redo" disabled={!steps.next.length} onClick={() => setSteps(redo)}><Arrow flip /></button>
+          </div>
           <div className="actions over">{actions}</div>
           <div className="play">
             {phase === "cards" ? (
@@ -855,7 +872,7 @@ function App() {
             <fieldset className="styles">
               <legend>Start from</legend>
               {LOOKS.map((l) => (
-                <button key={l.label} type="button" className="style" aria-pressed={l.label === look} onClick={() => setLook(l.label)}>
+                <button key={l.label} type="button" className="style" aria-pressed={l.label === look} onClick={() => edit(() => ({ look: l.label }))}>
                   <Thumb look={l} light={lit} />
                   {l.label}
                 </button>
@@ -991,7 +1008,7 @@ function App() {
                 <fieldset className="backdrops">
                   <legend>The colour behind the pack</legend>
                   {(Object.keys(BACKDROPS) as Backdrop[]).map((b) => (
-                    <button key={b} type="button" aria-pressed={b === page} onClick={() => setPage(b)}>
+                    <button key={b} type="button" aria-pressed={b === page} onClick={() => edit(() => ({ page: b }))}>
                       <i style={{ background: `linear-gradient(${BACKDROPS[b].near}, ${BACKDROPS[b].far})` }} />
                       {BACKDROPS[b].name}
                     </button>
@@ -1072,7 +1089,7 @@ function App() {
             <fieldset className="choice">
               <legend>Example</legend>
               {Object.keys(EXAMPLES).map((e) => (
-                <button key={e} type="button" aria-pressed={e === example} onClick={() => setExample(e)}>{e}</button>
+                <button key={e} type="button" aria-pressed={e === example} onClick={() => edit(() => ({ example: e }))}>{e}</button>
               ))}
             </fieldset>
             {example === "None" ? null : (
@@ -1129,7 +1146,7 @@ function App() {
           </Part>
 
           <div className="foot">
-            {changed ? <p className="note">{changed} setting{changed === 1 ? "" : "s"} changed <button type="button" className="undo" onClick={() => setSet({})}>Reset all</button></p> : null}
+            {changed ? <p className="note">{changed} setting{changed === 1 ? "" : "s"} changed <button type="button" className="undo" onClick={() => edit(() => ({ set: {} }))}>Reset all</button></p> : null}
             <div className="actions">{actions}</div>
           </div>
         </section>

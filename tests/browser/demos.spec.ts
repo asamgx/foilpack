@@ -272,3 +272,63 @@ test("a card brought forward turns over when tapped, and turns back when tapped 
   await card.click();
   await expect.poll(turned).toBeGreaterThan(0.9);
 });
+
+test("undo and redo go through every kind of change, by button and by keyboard", async ({ page }) => {
+  await start(page);
+  const back = page.getByRole("button", { name: "Undo", exact: true });
+  const again = page.getByRole("button", { name: "Redo", exact: true });
+  const hash = () => page.evaluate(() => location.hash);
+  await expect(back).toBeDisabled();
+  await expect(again).toBeDisabled();
+  await style(page, "Paper");
+  await part(page, "Backdrop");
+  await settings(page).getByRole("button", { name: "Moss" }).click();
+  await part(page, "Words");
+  const title = page.locator('[id="words.title"]');
+  await title.selectText();
+  await title.pressSequentially("Hey");
+  await expect.poll(hash).toBe("#look=Paper&page=moss&words.title=Hey");
+  await page.getByRole("button", { name: "Reset all" }).click();
+  await expect(title).toHaveValue("Unwrapped");
+
+  await back.click();
+  await expect(title).toHaveValue("Hey");
+  await title.press("Control+z");
+  await expect(title).toHaveValue("Unwrapped");
+  await expect.poll(hash).toBe("#look=Paper&page=moss");
+  await page.keyboard.press("Control+z");
+  await expect.poll(hash).toBe("#look=Paper");
+  await back.click();
+  await expect.poll(hash).toBe("");
+  await expect(back).toBeDisabled();
+
+  await again.click();
+  await page.keyboard.press("Control+Shift+z");
+  await page.keyboard.press("Control+y");
+  await expect.poll(hash).toBe("#look=Paper&page=moss&words.title=Hey");
+});
+
+test("undo brings back the picture that was chosen before", async ({ page }) => {
+  await start(page);
+  await part(page, "Logo and picture");
+  const choose = (color: string) =>
+    settings(page).locator('input[type="file"]').setInputFiles({ name: `${color}.svg`, mimeType: "image/svg+xml", buffer: Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="50" height="80"><rect width="50" height="80" fill="${color}"/></svg>`) });
+  const back = page.getByRole("button", { name: "Undo", exact: true });
+  await choose("red");
+  const own = settings(page).getByRole("button", { name: "Your picture" });
+  await expect(own).toHaveAttribute("aria-pressed", "true");
+  await part(page, "Words");
+  const middle = () => page.locator(".print canvas").evaluate((c: HTMLCanvasElement) => [...c.getContext("2d")!.getImageData(c.width / 2, c.height * 0.15, 1, 1).data].slice(0, 3));
+  const wide = (page.viewportSize()?.width ?? 0) > 900;
+  if (wide) await expect.poll(async () => (await middle())[0]).toBeGreaterThan(80);
+  await part(page, "Logo and picture");
+  await choose("blue");
+  await part(page, "Words");
+  if (wide) await expect.poll(async () => (await middle())[2]).toBeGreaterThan(80);
+  await back.click();
+  if (wide) await expect.poll(async () => (await middle())[0]).toBeGreaterThan(80);
+  await part(page, "Logo and picture");
+  await expect(own).toHaveAttribute("aria-pressed", "true");
+  await back.click();
+  await expect(own).toHaveCount(0);
+});
