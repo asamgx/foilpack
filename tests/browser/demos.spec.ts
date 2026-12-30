@@ -445,3 +445,22 @@ test("sealing the pack in the middle of its opening ends the show, and it can pl
   await page.getByRole("button", { name: "Cards out" }).click();
   await expect(said).toContainText("Open. Tap a card", { timeout: 20000 });
 });
+
+test("with reduced motion the walkout fades its clues in place, moves nothing and still ends", async ({ page }) => {
+  test.slow();
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await start(page, "#look=Eleven");
+  await page.getByRole("button", { name: "Open the pack" }).press("Enter");
+  const layer = page.locator("[data-walkout]");
+  await expect(layer).toBeAttached({ timeout: 60000 });
+  const moved = await layer.evaluate(async (l) => {
+    const seen = new Set<string>();
+    while (l.isConnected) {
+      for (const e of [l, ...l.children]) seen.add(getComputedStyle(e).transform);
+      await new Promise((r) => requestAnimationFrame(r));
+    }
+    return [...seen].filter((t) => t && t !== "none");
+  });
+  expect(moved).toEqual([]);
+  await expect(page.locator(".said")).toContainText("Open. Tap a card", { timeout: 30000 });
+});
