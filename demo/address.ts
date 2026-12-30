@@ -26,14 +26,40 @@ export function toAddress(s: Shared): string {
   return p.toString();
 }
 
+function keep(set: Changes, k: string, v: unknown) {
+  if (!KEY.test(k) || v === NOT_KEPT || Object.keys(set).length >= 200) return;
+  if (typeof v === "string" ? v.length <= 400 : typeof v === "boolean" || (typeof v === "number" && Number.isFinite(v))) set[Object.hasOwn(MOVED, k) ? MOVED[k] : k] = v as Changes[string];
+}
+const pageFrom = (v: unknown) => (typeof v === "string" && Object.hasOwn(PAGES, v) ? PAGES[v] : START.page);
+
 export function fromAddress(hash: string): Shared {
   const out: Shared = { ...START, set: {} };
-  let kept = 0;
   for (const [k, v] of new URLSearchParams(hash.replace(/^#/, ""))) {
     if (k === "look") out.look = v.slice(0, 60);
-    else if (k === "page") out.page = Object.hasOwn(PAGES, v) ? PAGES[v] : START.page;
+    else if (k === "page") out.page = pageFrom(v);
     else if (k === "example") out.example = v.slice(0, 60);
-    else if (KEY.test(k) && v.length <= 400 && v !== NOT_KEPT && kept++ < 200) out.set[Object.hasOwn(MOVED, k) ? MOVED[k] : k] = v.startsWith("'") ? v.slice(1) : NUMBER.test(v) ? Number(v) : v;
+    else keep(out.set, k, v.startsWith("'") ? v.slice(1) : NUMBER.test(v) ? Number(v) : v);
   }
+  return out;
+}
+
+export function toFile(s: Shared): string {
+  const settings = Object.fromEntries(Object.entries(s.set).filter(([, v]) => v !== NOT_KEPT));
+  return JSON.stringify({ foilpackDesign: 1, look: s.look, page: s.page, example: s.example, settings }, null, 2) + "\n";
+}
+
+export function fromFile(text: string): Shared | undefined {
+  let read: unknown;
+  try {
+    read = JSON.parse(text);
+  } catch {
+    return undefined;
+  }
+  if (typeof read !== "object" || read === null || !("foilpackDesign" in read) || read.foilpackDesign !== 1) return undefined;
+  const { look, page, example, settings } = read as Record<string, unknown>;
+  const out: Shared = { ...START, page: pageFrom(page), set: {} };
+  if (typeof look === "string") out.look = look.slice(0, 60);
+  if (typeof example === "string") out.example = example.slice(0, 60);
+  if (typeof settings === "object" && settings !== null) for (const [k, v] of Object.entries(settings)) keep(out.set, k, v);
   return out;
 }

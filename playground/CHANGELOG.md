@@ -2,6 +2,19 @@
 
 What changed in each version of the foilpack playground, newest first. The playground has its own version number. Each entry says which version of foilpack it draws with.
 
+## Unreleased
+
+Draws with foilpack 0.10.1.
+
+### Added
+
+- The code runs as copied, for React or as plain JavaScript: with its imports, every card with its words and picture, what happens when the pack opens and a card is tapped, and the source of any example it uses. A picture chosen from your device is written as a path for you to fill in.
+- A design can be saved as a file and opened again, or copied and pasted.
+
+### Fixed
+
+- A card that shows its back can be tapped to turn it again. Before, only its front could be tapped.
+
 ## 0.11.0 - 2026-12-30
 
 Draws with foilpack 0.10.1.

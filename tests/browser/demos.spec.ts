@@ -243,7 +243,7 @@ test("clicking a word on the flat print goes to its field", async ({ page }) => 
 
 test("the playground shows a different picture for every style, and opens the fine settings a link has changed", async ({ page }) => {
   await start(page, "#creases.ribs=1.5&words.title=Hello");
-  const same = await page.locator(".style").evaluateAll((all) => {
+  const same = () => page.locator(".style").evaluateAll((all) => {
     const seen = new Map<string, string>();
     const twins: string[] = [];
     for (const b of all) {
@@ -254,8 +254,21 @@ test("the playground shows a different picture for every style, and opens the fi
     }
     return twins;
   });
-  expect(same).toEqual(["Default = Flagship"]);
+  await expect.poll(same).toEqual(["Default = Flagship"]);
   await page.getByRole("navigation", { name: "Parts of the design" }).getByRole("button", { name: /^Foil/ }).click();
   await expect(page.locator('[id="creases.ribs"]')).toBeVisible();
   await expect(page.locator('[id="finish.metal"]')).toBeHidden();
+});
+
+test("a card brought forward turns over when tapped, and turns back when tapped again", async ({ page }) => {
+  await start(page);
+  await part(page, "Summit");
+  await opened(page);
+  const card = page.locator(".tap").nth(2);
+  const turned = () => card.evaluate((e) => Math.cos(Number(/rotateY\(([-\d.]+)rad/.exec(e.parentElement!.style.transform)![1])));
+  await expect.poll(async () => (await card.boundingBox())!.width).toBeGreaterThan(150);
+  await card.click();
+  await expect.poll(turned).toBeLessThan(-0.9);
+  await card.click();
+  await expect.poll(turned).toBeGreaterThan(0.9);
 });

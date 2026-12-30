@@ -1,8 +1,9 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import { fileURLToPath } from "node:url";
-import { cpSync, existsSync, readdirSync } from "node:fs";
+import { cpSync, existsSync, readFileSync, readdirSync } from "node:fs";
 import { PORT } from "../port";
+import { plainJs } from "./plain";
 
 const siteLook = fileURLToPath(new URL("../reference/site-look/", import.meta.url));
 const copySiteLook = {
@@ -14,6 +15,15 @@ const copySiteLook = {
   },
 };
 
+const plainSource = {
+  name: "plain-source",
+  enforce: "pre" as const,
+  load(id: string) {
+    if (!id.endsWith("?plain")) return null;
+    return `export default ${JSON.stringify(plainJs(readFileSync(id.slice(0, -6), "utf8")))}`;
+  },
+};
+
 const page = (n: string) => fileURLToPath(new URL(`./${n}.html`, import.meta.url));
 const PAGES = ["index", "customize", "card", "styles", "stage", "film", "tune"];
 
@@ -22,7 +32,7 @@ export default defineConfig(({ mode }) => {
   return {
     base: "./",
     server: { port: PORT },
-    plugins: packaged ? [react()] : [react(), copySiteLook],
+    plugins: packaged ? [plainSource, react()] : [plainSource, react(), copySiteLook],
     build: packaged
       ? { outDir: fileURLToPath(new URL("../playground/site/", import.meta.url)), emptyOutDir: true, rollupOptions: { input: { customize: page("customize") } } }
       : { rollupOptions: { input: Object.fromEntries(PAGES.map((n) => [n, page(n)])) } },
