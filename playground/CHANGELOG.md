@@ -2,6 +2,14 @@
 
 What changed in each version of the foilpack playground, newest first. The playground has its own version number. Each entry says which version of foilpack it draws with.
 
+## Unreleased
+
+Draws with foilpack 0.13.0.
+
+### Added
+
+- "Copy for an AI", next to "Copy the code": the code with what an AI assistant needs to know to use it, the pictures and font it needs, and where the guides are.
+
 ## 0.14.0 - 2026-12-31
 
 Draws with foilpack 0.13.0.

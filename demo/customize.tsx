@@ -26,6 +26,7 @@ import { writeCode, type Piece } from "./write";
 import type { Card, Look } from "./looks";
 import logo from "./logo.svg";
 import { DESIGNS } from "../designs";
+import { briefFor } from "./brief";
 import "../designs/fonts/fonts.css";
 import "./customize.css";
 
@@ -466,6 +467,7 @@ function App() {
   const [form, setForm] = useState<keyof typeof FORMS>("react");
   const [fileSaid, setFileSaid] = useState("");
   const [copied, setCopied] = useState(false);
+  const [briefed, setBriefed] = useState(false);
   const [held, setHeld] = useState<number | undefined>();
   const [loadedPictures, setLoadedPictures] = useState(0);
   const opened = useRef(false);
@@ -504,6 +506,13 @@ function App() {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+  const copyBrief = () => {
+    if (form === "file") return;
+    keepAddress();
+    const ready = DESIGNS.find((d) => d.label === look);
+    const text = briefFor({ name: ready?.label ?? L.label, code, kind: form, version: VERSION, hash: location.hash, folder: ready?.theme.name, files: Object.keys(ready?.files ?? {}), font: ready?.font });
+    navigator.clipboard?.writeText(text).then(() => (setBriefed(true), setTimeout(() => setBriefed(false), 1500)), () => {});
+  };
   const copyLink = () => {
     keepAddress();
     const left = Object.values(set).includes("Your picture") ? " A picture chosen from this device is not part of it." : "";
@@ -1214,7 +1223,7 @@ function App() {
               >
                 {copied ? "Copied" : form === "file" ? "Copy the design" : "Copy the code"}
               </button>
-              {form === "file" ? <button type="button" onClick={saveFile}>Save as a file</button> : null}
+              {form === "file" ? <button type="button" onClick={saveFile}>Save as a file</button> : <button type="button" onClick={copyBrief}>{briefed ? "Copied" : "Copy for an AI"}</button>}
             </div>
             {L.files && form !== "file" ? (
               <p className="note">
@@ -1236,7 +1245,7 @@ function App() {
                 <p className="note" role="status">{fileSaid}</p>
               </>
             ) : (
-              <p className="note">Copy it into a file of its own. It needs npm install @asamgx/foilpack.</p>
+              <p className="note">Copy it into a file of its own. It needs npm install @asamgx/foilpack. "Copy for an AI" adds what an AI assistant needs to know to use it, and where the guides are.</p>
             )}
           </Part>
 
