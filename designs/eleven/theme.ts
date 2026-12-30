@@ -1,4 +1,4 @@
-import { cover, defineTheme, flagship, surfaceFor, type FrameDraw, type PackDesign } from "@asamgx/foilpack";
+import { RARITIES, cover, defineTheme, fan, flagship, revealAll, surfaceFor, type CardContent, type FrameDraw, type PackDesign, type RevealOptions, type StageCardHandle } from "@asamgx/foilpack";
 
 type Ctx = CanvasRenderingContext2D;
 type Face = Parameters<FrameDraw>[1];
@@ -234,5 +234,101 @@ export const eleven = defineTheme(flagship, {
   pack: { pattern: ground, glow: "#ff5a3c", stamp: "title", lot: false },
   frame: front,
   back,
-  card: { finish: { metal: 0.04, holo: 0, coat: 0.4, rough: 0.16 }, holoPattern: "lines", texture: "none", corner: 0.05, edge: "#ffd05a", byRarity: {} },
+  card: { finish: { metal: 0.04, holo: 0, coat: 0.4, rough: 0.16 }, holoPattern: "lines", texture: "none", corner: 0.05, edge: "#ffd05a", byRarity: { uncommon: { glowColor: "#dfe8f2" }, rare: { glowColor: "#ffc83d" }, epic: { glowColor: "#ffc83d" }, legendary: { glowColor: "#9a6bff" } } },
 });
+
+const BEAT = 950;
+
+function clue(size: number, tall: number, draw: (ctx: Ctx) => void) {
+  const canvas = document.createElement("canvas"), sharp = Math.min(2, window.devicePixelRatio || 1);
+  canvas.width = size * sharp;
+  canvas.height = size * tall * sharp;
+  canvas.style.cssText = `width:${size}px;height:${size * tall}px`;
+  const ctx = canvas.getContext("2d")!;
+  ctx.scale(sharp, sharp);
+  draw(ctx);
+  const shine = ctx.createLinearGradient(0, 0, size, size * tall);
+  shine.addColorStop(0.2, "rgba(255,255,255,0)");
+  shine.addColorStop(0.42, "rgba(255,255,255,.42)");
+  shine.addColorStop(0.5, "rgba(255,255,255,0)");
+  ctx.globalCompositeOperation = "source-atop";
+  ctx.fillStyle = shine;
+  ctx.fillRect(0, 0, size, size * tall);
+  return canvas;
+}
+
+function buildUp(host: HTMLElement, card: HTMLElement, content: CardContent, grade: Grade, calm: boolean) {
+  const size = Math.min(host.clientWidth, host.clientHeight) * 0.42, club = clubOf(content.text);
+  const flat = { layer: "color" as const, surface: surfaceFor("color") };
+  const box = host.getBoundingClientRect(), at = card.getBoundingClientRect(), drop = at.top + at.height / 2 - box.top - box.height / 2;
+  const layer = document.createElement("div");
+  layer.setAttribute("aria-hidden", "true");
+  layer.dataset.walkout = "";
+  layer.style.cssText = "position:absolute;inset:0;overflow:hidden;pointer-events:none";
+  const part = (css: string, inside?: HTMLElement) => {
+    const el = document.createElement("div");
+    el.style.cssText = `position:absolute;inset:0;display:grid;place-items:center;${css}`;
+    if (inside) el.append(inside);
+    layer.append(el);
+    return el;
+  };
+  const edges = "linear-gradient(90deg,transparent,#000 5%,#000 95%,transparent),linear-gradient(transparent,#000 5%,#000 95%,transparent)";
+  part(`background:${grade.dark};mask-image:${edges};mask-composite:intersect;-webkit-mask-image:${edges};-webkit-mask-composite:source-in`);
+  const rays = part(`inset:calc(-30% + ${drop}px) -30% calc(-30% - ${drop}px);background:repeating-conic-gradient(${grade.light}55 0 5deg,transparent 5deg 15deg);-webkit-mask-image:radial-gradient(closest-side,#000,transparent 62%);mask-image:radial-gradient(closest-side,#000,transparent 62%)`);
+  if (!calm) rays.animate([{ transform: "rotate(0)" }, { transform: "rotate(40deg)" }], { duration: BEAT * 4 });
+
+  const words = document.createElement("div");
+  words.textContent = content.kicker ?? "";
+  words.style.cssText = `font:700 ${size * 0.95}px/1 ${FONT};color:${grade.metal};text-shadow:0 ${size * 0.03}px ${size * 0.12}px rgba(0,0,0,.6)`;
+  const clues = [
+    clue(size * 1.25, 0.66, (ctx) => flag(ctx, { ...flat, width: size, height: size } as Face, club, 0, 0, size * 1.25)),
+    words,
+    clue(size, 1.24, (ctx) => crest(ctx, flat, club, grade.metal, size * 0.05, size * 0.03, size * 0.9)),
+  ];
+  clues.forEach((el, i) => {
+    const last = i === clues.length - 1, big = calm ? "none" : "scale(1.7)", small = calm ? "none" : "scale(.9)";
+    const shown = part(`opacity:0;top:${drop}px;bottom:${-drop}px`, el);
+    shown.animate(
+      [{ opacity: 0, transform: big, easing: "cubic-bezier(.2,.9,.3,1)" }, { opacity: 1, transform: "none", offset: 0.28 }, { opacity: 1, transform: "none", offset: 0.82 }, last ? { opacity: 1, transform: "none" } : { opacity: 0, transform: small }],
+      { delay: i * BEAT, duration: BEAT, fill: last ? "forwards" : "none" },
+    );
+  });
+  host.append(layer);
+  layer.animate([{ opacity: 0 }, { opacity: 1 }], 220);
+  return () => {
+    const gone = layer.animate([{ opacity: 1, transform: "none" }, { opacity: 0, transform: calm ? "none" : "scale(1.25)" }], { duration: 420, fill: "forwards" });
+    gone.onfinish = () => layer.remove();
+  };
+}
+
+export async function walkout(cards: readonly StageCardHandle[], { contents, signal, end, onMoment }: { contents: readonly (CardContent | undefined)[] } & Pick<RevealOptions, "signal" | "end" | "onMoment">): Promise<boolean> {
+  if (!cards.length) return true;
+  const level = (c: StageCardHandle) => Math.max(0, (RARITIES as readonly string[]).indexOf(c.rarity));
+  const inOrder = [...cards].sort((a, b) => level(a) - level(b)), star = inOrder[inOrder.length - 1];
+  const host = star.overlay.parentElement!.parentElement!, skip = new AbortController();
+  const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let clear: (() => void) | undefined;
+  const drop = () => (clear?.(), (clear = undefined));
+  const stop = () => skip.abort();
+  const tapped = (e: Event) => (e.stopPropagation(), stop());
+  host.addEventListener("click", tapped, true);
+  signal?.addEventListener("abort", stop);
+  if (signal?.aborted) stop();
+  skip.signal.addEventListener("abort", drop);
+  try {
+    return await revealAll(inOrder, {
+      signal: skip.signal,
+      byRarity: { rare: { hold: 900 }, [star.rarity]: level(star) >= 3 ? { hold: BEAT * 3.1, stay: 2000 } : {} },
+      onMoment: (m) => {
+        if (m.card === star && m.level >= 3 && m.type === "hold") clear = buildUp(host, star.overlay, contents[cards.indexOf(star)] ?? {}, GRADES[m.level], calm);
+        if (m.type === "turn") drop();
+        onMoment?.(m);
+      },
+      end: () => (end ?? fan)(cards),
+    });
+  } finally {
+    drop();
+    host.removeEventListener("click", tapped, true);
+    signal?.removeEventListener("abort", stop);
+  }
+}

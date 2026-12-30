@@ -1,6 +1,6 @@
 import { StrictMode, createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
-import { DEFAULT_ASPECT, DEFAULT_COLORS, DEFAULT_FIT, DEFAULT_FOIL, DEFAULT_INK, DEFAULT_LAYOUT, Stage, StageCard, VERSION, arcade, chrome, classic, deal, defineTheme, fan, finishOf, flagship, flip, paper, pile, playful, present, reveal, rise, stack, surfaceFor, ticket, themeFor, ticketLime, ticketViolet, RARITIES } from "@asamgx/foilpack";
+import { DEFAULT_ASPECT, DEFAULT_COLORS, DEFAULT_FIT, DEFAULT_FOIL, DEFAULT_INK, DEFAULT_LAYOUT, Stage, StageCard, VERSION, arcade, chrome, classic, deal, defineTheme, fan, finishOf, flagship, flip, paper, pile, playful, present, reveal, revealAll, rise, stack, surfaceFor, ticket, themeFor, ticketLime, ticketViolet, RARITIES } from "@asamgx/foilpack";
 import type { CardContent, CardPose, MoveOptions, PackDesign, StageCardHandle, StageCardOptions, StageHandle, StageOptions, Theme } from "@asamgx/foilpack";
 import { dotGround } from "./examples/ground";
 import groundSource from "./examples/ground.ts?raw";
@@ -412,7 +412,7 @@ const PARTS: { name: string; scene?: Scene; keys: RegExp }[] = [
   { name: "Foil", scene: "sealed", keys: /^(finish|creases\.|seed$)/ },
   { name: "Tear", scene: "torn", keys: /^(tear|control$|openThreshold$|open$|dropOnOpen$)/ },
   { name: "Shape", scene: "sealed", keys: /^(shape\.|aspect$|fit$)/ },
-  { name: "Motion", keys: /^(motion\.|reducedMotion$|idle$|hint$|interactive$|paused$|hidden$)/ },
+  { name: "Motion", keys: /^(opening$|motion\.|reducedMotion$|idle$|hint$|interactive$|paused$|hidden$)/ },
   { name: "Light", keys: /^light\./ },
   { name: "Backdrop", keys: /^$/ },
 ];
@@ -472,6 +472,8 @@ function App() {
   const [loadedPictures, setLoadedPictures] = useState(0);
   const opened = useRef(false);
   const risen = useRef(false);
+  const showing = useRef<AbortController | undefined>(undefined);
+  const [playing, setPlaying] = useState(false);
   const opening = useRef(0);
   const lastLayOut = useRef<"fan" | "wide" | "pile" | "grid">("fan");
   const onceOpen = useRef<(() => unknown) | null>(null);
@@ -743,9 +745,31 @@ function App() {
     const spring = L.turn ?? (move.stiffness || move.damping ? move : undefined);
     return spring ? c.to({ rotY: (Math.round(c.pose.rotY / Math.PI) + 1) * Math.PI }, spring) : flip(c);
   };
+  const openings = ["Fan", "One at a time", ...(L.opening ? [L.opening.label] : [])];
+  const wanted = str("opening");
+  const howItOpens = wanted && openings.includes(wanted) ? wanted : openings[2] ?? "Fan";
+  const showOff = async (still: () => boolean) => {
+    const skip = (showing.current = new AbortController());
+    const view = document.querySelector(".view")!;
+    const stop = (e: Event) => (e.stopPropagation(), skip.abort());
+    view.addEventListener("click", stop, true);
+    setSaid("Tap to skip ahead.");
+    setPlaying(true);
+    const options = { signal: skip.signal, end: () => (onceOpen.current || !still() ? true : layOut("fan")) };
+    await (howItOpens === "One at a time" ? revealAll(cards(), options) : L.opening!.run(cards(), { contents: deck.map((d) => d.content), ...options }));
+    view.removeEventListener("click", stop, true);
+    if (showing.current !== skip) return;
+    showing.current = undefined;
+    setPlaying(false);
+  };
+  const playOpening = () => {
+    sealAgain();
+    setTimeout(() => stage.current?.open(), 350);
+  };
   const withCards = (run: () => unknown) => {
     if (risen.current) return void run();
     onceOpen.current = run;
+    showing.current?.abort();
     setHeld(undefined);
     if (!opened.current) stage.current?.open();
   };
@@ -777,6 +801,7 @@ function App() {
   };
   const sealAgain = (message = HOW) => {
     onceOpen.current = null;
+    showing.current?.abort();
     risen.current = false;
     opening.current++;
     setShown(-1);
@@ -812,6 +837,7 @@ function App() {
         pieces: PIECES,
         faces: own.size ? FACES : undefined,
         layOut: example === "Own move" ? CAROUSEL : undefined,
+        opening: example === "Own move" || howItOpens === "Fan" ? undefined : howItOpens === "One at a time" ? "revealAll" : L.opening!.name,
         stagger: num("move.stagger"),
         spring: move,
         comesForward: str("move.bring") === "reveal" ? "reveal" : "present",
@@ -911,12 +937,15 @@ function App() {
               opened.current = true;
               setHeld(undefined);
               setPhase("cards");
-              setSaid("Open. Tap a card to bring it forward, tap again to turn it.");
-              await rise(cards(), L.rise);
+              const alone = howItOpens !== "Fan" && !onceOpen.current;
+              if (alone) await showOff(() => mine === opening.current);
+              else await rise(cards(), L.rise);
               if (mine !== opening.current) return;
+              setSaid("Open. Tap a card to bring it forward, tap again to turn it.");
               risen.current = true;
               const next = onceOpen.current;
               onceOpen.current = null;
+              if (alone && !next) return;
               await (next ? next() : layOut("fan"));
             }}
             onContext={(ok) => setSaid(ok ? "Graphics are back." : "This browser cannot draw the pack in 3D right now, so it shows a flat picture and no cards.")}
@@ -934,7 +963,7 @@ function App() {
           </div>
           <div className="actions over">{actions}</div>
           <div className="play">
-            {phase === "cards" ? (
+            {phase === "cards" && !playing ? (
               <div className={shown < 0 ? "moves" : "moves near"} role="group" aria-label="Lay the cards out">
                 <button type="button" onClick={() => withCards(() => layOut("fan"))}>Fan</button>
                 <button type="button" onClick={() => withCards(() => layOut("wide"))}>Wide fan</button>
@@ -1071,6 +1100,8 @@ function App() {
           </Part>
 
           <Part name="Motion">
+            <Pick k="opening" label="When the pack opens" options={openings} def={openings[2] ?? "Fan"} note={howItOpens === "Fan" ? "The cards fan out together." : howItOpens === "One at a time" ? "Common cards come quickly. Rarer ones wait face down while light grows behind them." : L.opening!.what} />
+            <button type="button" className="go" onClick={playOpening}>Play the opening</button>
             <Num k="motion.tilt" label="Tilt towards the pointer" min={0} max={2} def={1} />
             <Num k="motion.sway" label="Sway" min={0} max={2} def={1} />
             <Num k="motion.float" label="Float" min={0} max={2} def={1} />
