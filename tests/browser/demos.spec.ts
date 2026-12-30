@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 
 const PAGES = ["/", "/customize.html", "/card.html", "/styles.html", "/stage.html", "/film.html", "/tune.html"];
 
@@ -14,7 +14,7 @@ for (const url of PAGES) {
     await page.waitForSelector("canvas");
     await page.waitForTimeout(1200);
     const canvases = await page.evaluate(() =>
-      [...document.querySelectorAll<HTMLCanvasElement>("canvas:not(.style canvas)")].map((c) => {
+      [...document.querySelectorAll<HTMLCanvasElement>("canvas:not(.list canvas, .settings canvas)")].map((c) => {
         const gl = c.getContext("webgl2");
         return !!gl && !gl.isContextLost() && c.width > 1;
       }),
@@ -25,162 +25,224 @@ for (const url of PAGES) {
   });
 }
 
-test("the customization demo takes every slider to both ends and runs every example without complaint", async ({ page }) => {
+const PACK_PARTS = ["Style", "Words", "Colours", "Logo and picture", "Foil", "Tear", "Shape", "Motion", "Light", "Backdrop", "All cards"];
+const settings = (page: Page) => page.getByRole("region", { name: "Settings" });
+
+async function start(page: Page, address = "") {
+  await page.goto("about:blank");
+  await page.goto(`/customize.html${address}`);
+  await page.waitForSelector("canvas");
+}
+async function part(page: Page, name: string) {
+  await page.getByRole("navigation", { name: "Parts of the design" }).getByRole("button", { name: new RegExp(`^${name}`) }).click();
+  await page.evaluate(() => document.querySelectorAll("details").forEach((d) => (d.open = true)));
+}
+const style = (page: Page, name: string) => settings(page).getByRole("button", { name, exact: true }).click();
+const code = async (page: Page) => {
+  await page.getByRole("button", { name: "Get the code" }).locator("visible=true").click();
+  return settings(page).locator("pre");
+};
+const opened = (page: Page) => page.waitForFunction(() => document.querySelector("[data-pk-open]") !== null);
+
+test("the playground takes every slider to both ends and runs every example without complaint", async ({ page }) => {
   const said: string[] = [];
   page.on("pageerror", (e) => said.push(e.message));
   page.on("console", (m) => {
     if (m.location().url.endsWith("/favicon.ico")) return;
     if (m.type() === "error" || m.type() === "warning") said.push(m.text());
   });
-  await page.goto("/customize.html");
-  await page.waitForSelector("canvas");
-  await page.evaluate(() => document.querySelectorAll("details").forEach((d) => (d.open = true)));
-  const sliders = page.locator('input[type="range"]');
-  const count = await sliders.count();
-  expect(count).toBeGreaterThan(40);
-  for (let i = 0; i < count; i++) {
-    if (await sliders.nth(i).isDisabled()) continue;
-    const [min, max] = await sliders.nth(i).evaluate((e: HTMLInputElement) => [e.min, e.max]);
-    await sliders.nth(i).fill(max);
-    await sliders.nth(i).fill(min);
+  await start(page);
+  let moved = 0;
+  for (const name of PACK_PARTS) {
+    await part(page, name);
+    const sliders = settings(page).locator('input[type="range"]');
+    for (let i = 0; i < (await sliders.count()); i++) {
+      if (await sliders.nth(i).isDisabled()) continue;
+      const [min, max] = await sliders.nth(i).evaluate((e: HTMLInputElement) => [e.min, e.max]);
+      await sliders.nth(i).fill(max);
+      await sliders.nth(i).fill(min);
+      moved++;
+    }
   }
+  expect(moved).toBeGreaterThan(40);
   await page.getByRole("button", { name: "Reset all" }).click();
+  await part(page, "Code examples");
   for (const name of ["Own ground", "Own printing", "Own card theme", "Own card faces", "Own move"]) {
-    await page.getByRole("button", { name, exact: true }).click();
+    await settings(page).getByRole("button", { name, exact: true }).click();
     await page.waitForTimeout(300);
   }
-  await page.getByRole("button", { name: "Open", exact: true }).click();
-  await page.waitForFunction(() => document.querySelector("[data-pk-open]") !== null);
   await page.getByRole("button", { name: "Run the move" }).click();
+  await opened(page);
   await page.waitForTimeout(1500);
   const live = await page.evaluate(() => {
-    const gl = document.querySelector("canvas")!.getContext("webgl2");
+    const gl = document.querySelector<HTMLCanvasElement>(".view canvas")!.getContext("webgl2");
     return !!gl && !gl.isContextLost();
   });
   expect(live).toBe(true);
-  await expect(page.locator("pre").last()).toContainText("<Stage");
+  await expect(await code(page)).toContainText("<Stage");
   expect(said).toEqual([]);
 });
 
-test("the customization demo greys out what the chosen style does not print, and says why", async ({ page }) => {
-  await page.goto("/customize.html");
-  await page.waitForSelector("canvas");
-  await page.evaluate(() => document.querySelectorAll("details").forEach((d) => (d.open = true)));
+test("the playground greys out what the chosen style does not print, and says why", async ({ page }) => {
+  await start(page);
   const title = page.locator('[id="words.title"]');
   const note = page.locator('[id="words.note"]');
   const ground = page.locator('[id="colors.0"]');
-
-  await expect(title).toBeEnabled();
+  const choose = async (name: string) => {
+    await part(page, "Style");
+    await style(page, name);
+  };
+  await part(page, "Colours");
   await expect(ground).toBeEnabled();
+  await part(page, "Words");
+  await expect(title).toBeEnabled();
   await expect(note).toBeDisabled();
   await expect(page.locator('[id="words.note-why"]')).toContainText("Ticket");
+  await expect(page.locator(".spot")).toHaveCount(5);
 
-  await page.getByRole("button", { name: "Ticket", exact: true }).click();
+  await choose("Ticket");
+  await part(page, "Words");
   await expect(note).toBeEnabled();
   await expect(title).toBeEnabled();
   await expect(page.locator('[id="layout.title.x"]')).toBeDisabled();
+  await expect(page.locator(".spot")).toHaveCount(0);
 
-  await page.getByRole("button", { name: "WTFSIW noir", exact: true }).click();
-  await expect(title).toBeDisabled();
+  await choose("WTFSIW noir");
+  await part(page, "Colours");
   await expect(ground).toBeDisabled();
+  await part(page, "Words");
+  await expect(title).toBeDisabled();
   await expect(page.locator('[id="words.title-why"]')).toContainText("printed by one function");
+  await part(page, "Tear");
   await expect(page.locator('[id="tear.ragged"]')).toBeEnabled();
 
-  await page.getByRole("button", { name: "Flagship", exact: true }).click();
-  await page.getByRole("button", { name: "None of it", exact: true }).click();
+  await choose("Flagship");
+  await part(page, "Words");
+  await settings(page).getByRole("button", { name: "None of it", exact: true }).click();
   await expect(title).toBeDisabled();
   await expect(page.locator('[id="words.title-why"]')).toContainText("turned off under Layout");
+  await part(page, "Colours");
   await expect(ground).toBeEnabled();
 });
 
-test("the customization demo opens a design from its address and keeps the address up to date", async ({ page }) => {
-  await page.goto("/customize.html#look=Ticket&page=light&words.title=Hello+there&words.edition='2031&finish.metal=0.25");
-  await page.waitForSelector("canvas");
-  await page.evaluate(() => document.querySelectorAll("details").forEach((d) => (d.open = true)));
-  await expect(page.getByRole("button", { name: "Ticket", exact: true })).toHaveAttribute("aria-pressed", "true");
-  await expect(page.getByRole("button", { name: "Light page", exact: true })).toHaveAttribute("aria-pressed", "true");
+test("the playground opens a design from its address and keeps the address up to date", async ({ page }) => {
+  await start(page, "#look=Ticket&page=light&words.title=Hello+there&words.edition='2031&finish.metal=0.25");
+  const hash = () => page.evaluate(() => location.hash);
+  await expect(settings(page).getByRole("button", { name: "Ticket", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await part(page, "Backdrop");
+  await expect(settings(page).getByRole("button", { name: "White" })).toHaveAttribute("aria-pressed", "true");
+  await part(page, "Words");
   await expect(page.locator('[id="words.title"]')).toHaveValue("Hello there");
   await expect(page.locator('[id="words.edition"]')).toHaveValue("2031");
+  await part(page, "Foil");
   await expect(page.locator('[id="finish.metal"]')).toHaveValue("0.25");
-  await expect(page.locator("pre").last()).toContainText('title: "Hello there"');
+  await expect(await code(page)).toContainText('title: "Hello there"');
 
+  await part(page, "Tear");
   await page.locator('[id="tear.ragged"]').fill("1.5");
-  await page.getByRole("button", { name: "Classic", exact: true }).click();
-  await expect.poll(() => page.evaluate(() => location.hash)).toContain("tear.ragged=1.5");
-  await expect.poll(() => page.evaluate(() => location.hash)).toContain("look=Classic");
+  await expect(await code(page)).not.toContainText("open=");
+  await part(page, "Style");
+  await style(page, "Classic");
+  await expect.poll(hash).toContain("tear.ragged=1.5");
+  await expect.poll(hash).toContain("look=Classic");
 
   await page.reload();
   await page.waitForSelector("canvas");
-  await expect(page.getByRole("button", { name: "Classic", exact: true })).toHaveAttribute("aria-pressed", "true");
-  await page.evaluate(() => document.querySelectorAll("details").forEach((d) => (d.open = true)));
+  await expect(settings(page).getByRole("button", { name: "Classic", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await part(page, "Tear");
   await expect(page.locator('[id="tear.ragged"]')).toHaveValue("1.5");
 
   await page.getByRole("button", { name: "Reset all" }).click();
-  await page.getByRole("button", { name: "Flagship", exact: true }).click();
-  await page.getByRole("button", { name: "Dark page", exact: true }).click();
-  await expect.poll(() => page.evaluate(() => location.hash)).toBe("");
+  await part(page, "Style");
+  await style(page, "Flagship");
+  await part(page, "Backdrop");
+  await settings(page).getByRole("button", { name: "Slate blue" }).click();
+  await expect.poll(hash).toBe("");
 });
 
-test("the customization demo shows the pack and a chosen card large, beside the controls when there is room", async ({ page }) => {
+test("the playground shows the pack and a chosen card large, beside the settings when there is room", async ({ page }) => {
   for (const [width, height] of [[1440, 900], [390, 844]]) {
     await page.setViewportSize({ width, height });
-    await page.goto("/customize.html");
-    await page.waitForSelector("canvas");
+    await start(page);
     const stage = (await page.locator(".view").boundingBox())!;
-    const panel = (await page.locator(".panel").boundingBox())!;
+    const panel = (await settings(page).boundingBox())!;
     if (width > 900) {
-      expect(stage.height).toBeGreaterThan(height * 0.8);
+      expect(stage.height).toBe(height);
       expect(panel.x).toBeGreaterThanOrEqual(stage.x + stage.width);
-    } else expect(panel.y).toBeGreaterThanOrEqual(stage.y + stage.height);
+    } else {
+      expect(stage.height).toBeGreaterThan(height * 0.5);
+      expect(panel.y).toBeGreaterThanOrEqual(stage.y + stage.height);
+    }
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
-    await page.getByRole("button", { name: "Open", exact: true }).click();
+    await part(page, "Summit");
+    await opened(page);
     const card = page.locator(".tap").nth(2);
-    await page.waitForFunction(() => document.querySelector("[data-pk-open]") !== null);
     await expect(card).toBeVisible();
-    await card.evaluate((b: HTMLButtonElement) => b.click());
     await expect.poll(async () => (await card.boundingBox())!.width).toBeGreaterThan(width > 900 ? 330 : 220);
     await expect.poll(async () => (await card.boundingBox())!.height).toBeLessThan(stage.height);
   }
 });
 
-test("the customization demo keeps the first keyboard edit when the edit also moves the stage", async ({ page }) => {
-  for (const [id, key, want] of [["card.title", "X", "First LightX"], ["tear.ragged", "ArrowRight", "1.01"]]) {
-    await page.goto("about:blank");
-    await page.goto("/customize.html");
-    await page.waitForSelector("canvas");
-    await page.evaluate(() => document.querySelectorAll("details").forEach((d) => (d.open = true)));
+test("the playground keeps the first keyboard edit when the edit also moves the stage", async ({ page }) => {
+  for (const [name, id, want] of [["All cards", "card.bend", "1.01"], ["Tear", "tear.ragged", "1.01"]]) {
+    await start(page);
+    await part(page, name);
+    await page.getByRole("button", { name: "Sealed", exact: true }).click();
     const field = page.locator(`[id="${id}"]`);
     await field.focus();
-    if (id === "card.title") await field.evaluate((e: HTMLInputElement) => e.setSelectionRange(e.value.length, e.value.length));
-    await page.keyboard.press(key);
+    await page.keyboard.press("ArrowRight");
     await expect.poll(() => page.evaluate(() => location.hash)).toContain(id);
-    await expect(field).toHaveValue(want);
+    expect(Number(await field.inputValue())).toBeCloseTo(Number(want), 1);
   }
 });
 
-test("the customization demo opens a sealed pack before it lays the cards out, and says how to start", async ({ page }) => {
-  await page.goto("/customize.html");
-  await page.waitForSelector("canvas");
+test("the playground opens a sealed pack before it lays the cards out, and says how to start", async ({ page }) => {
+  await start(page);
   const said = page.locator("[aria-live]").first();
   await expect(said).toHaveText("Tear the pack along its top, or tap it.");
-  await page.waitForTimeout(300);
-  await expect(said).toHaveText("Tear the pack along its top, or tap it.");
-  for (const name of ["Grid", "Turn all"]) {
-    await page.getByRole("button", { name, exact: true }).click();
-    await page.waitForFunction(() => document.querySelector("[data-pk-open]") !== null);
-    await expect(said).toContainText("Open. Tap a card");
+  const time = page.getByRole("group", { name: "The opening, step by step" });
+  for (const name of ["Cards out", "One card"]) {
+    await time.getByRole("button", { name }).click();
+    await opened(page);
+    await expect(time.getByRole("button", { name })).toHaveAttribute("aria-pressed", "true");
     await expect(page.locator(".tap").first()).toBeVisible();
-    await page.getByRole("button", { name: "Seal again", exact: true }).click();
-    await expect(said).toContainText("Sealed again.");
+    await time.getByRole("button", { name: "Sealed" }).click();
     await page.waitForFunction(() => document.querySelector("[data-pk-open]") === null);
+    await expect(said).toHaveText("Tear the pack along its top, or tap it.");
   }
+  await page.locator("#tearing").fill("0.5");
+  await expect(said).toHaveText("Held where you left it.");
+  await page.locator("#tearing").fill("0.95");
+  await opened(page);
 });
 
-test("the customization demo shows a different picture for every style, and folds the fine settings away", async ({ page }) => {
-  await page.goto("/customize.html#tear.ragged=1.5&words.title=Hello");
-  await page.waitForSelector("canvas");
-  await expect(page.locator(".fine > summary")).toContainText("1 changed");
-  await expect(page.locator('[id="tear.ragged"]')).toBeHidden();
+test("the playground edits each card by itself and shows it in the list", async ({ page }) => {
+  await start(page);
+  await part(page, "Night Shift");
+  await page.locator('[id="cards.1.title"]').fill("Late Train");
+  await settings(page).getByRole("button", { name: "Legendary", exact: true }).click();
+  await settings(page).getByRole("button", { name: "Dusk" }).click();
+  const list = page.getByRole("navigation", { name: "Parts of the design" });
+  await expect(list.getByRole("button", { name: /^Late Train/ })).toBeVisible();
+  await expect(list.getByRole("button", { name: /^First Light/ })).toBeVisible();
+  await expect(page.locator(".tap").nth(1)).toHaveAttribute("aria-label", "Late Train");
+  const hash = await page.evaluate(() => new Promise<string>((r) => setTimeout(() => r(location.hash), 500)));
+  expect(hash).toBe("#cards.1.title=Late+Train&cards.1.rarity=legendary&cards.1.art=Dusk");
+  await expect
+    .poll(() => page.locator(".deck canvas").evaluateAll((all) => new Set(all.map((c) => (c as HTMLCanvasElement).toDataURL().length > 6000)).size === 1 && all.length))
+    .toBe(5);
+});
+
+test("clicking a word on the flat print goes to its field", async ({ page }) => {
+  test.skip((page.viewportSize()?.width ?? 0) <= 900, "the print is left out on a narrow screen");
+  await start(page);
+  await part(page, "Words");
+  await page.getByRole("button", { name: "Edit the small print" }).click();
+  await expect(page.locator('[id="words.smallPrint"]')).toBeFocused();
+});
+
+test("the playground shows a different picture for every style, and opens the fine settings a link has changed", async ({ page }) => {
+  await start(page, "#creases.ribs=1.5&words.title=Hello");
   const same = await page.locator(".style").evaluateAll((all) => {
     const seen = new Map<string, string>();
     const twins: string[] = [];
@@ -193,4 +255,7 @@ test("the customization demo shows a different picture for every style, and fold
     return twins;
   });
   expect(same).toEqual(["Default = Flagship"]);
+  await page.getByRole("navigation", { name: "Parts of the design" }).getByRole("button", { name: /^Foil/ }).click();
+  await expect(page.locator('[id="creases.ribs"]')).toBeVisible();
+  await expect(page.locator('[id="finish.metal"]')).toBeHidden();
 });

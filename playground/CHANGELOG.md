@@ -6,16 +6,26 @@ What changed in each version of the foilpack playground, newest first. The playg
 
 Draws with foilpack 0.10.0.
 
+### Added
+
+- Every card can be edited by itself: its name, the line above it, its text, its rarity and its picture. The cards are listed with small pictures of them.
+- The flat print is shown beside the words of the pack, and a click on a word goes to its field. Styles that print the whole pack themselves have no words to click.
+- A line under the pack goes through the opening: sealed, torn as far as you drag it, cards out, one card.
+- Five colours to put behind the pack: slate blue, clay rose, moss, white and black.
+
 ### Changed
 
-- On a wide screen the stage fills the window's height, with the controls beside it, and the pack is shown at the library's own size. A card you tap comes forward large enough to read, on phones too.
-- Styles are picked from small pictures of their packs.
-- Layout, foil, tear, shape, motion, light, moves and the code examples are together under Fine control, which starts closed and says how many of its settings are changed.
+- A new layout. The parts of the design are listed on the left, the pack is in the middle, and the settings of the chosen part are on the right. On a narrow screen the settings are under the pack and the parts are a row at the bottom. Less common settings are folded away inside the part they belong to.
+- The playground opens on slate blue instead of a dark page. Links made before still open: a light page becomes white, a dark one slate blue, and the words of the first card stay on the first card.
+- The pack is shown at the library's own size, and a card you tap comes forward large enough to read, on phones too.
+- Styles are picked from small pictures of their packs, and materials from samples.
+- The interface is set in Instrument Sans, which comes with the package (29 KB, SIL Open Font License, text included).
 - The cardAspect control goes from 0.5 to 2.4, so cards can be wider than they are tall.
 - Messages say what happened in plain words instead of naming callbacks.
 
 ### Fixed
 
+- The code no longer holds the `open` value the playground uses to show the tear.
 - The first keyboard edit under Cards or Tear was lost when it also moved the stage.
 - Fan, Wide fan, Pile, Grid and Turn all open a sealed pack first, instead of laying the cards out in front of it.
 

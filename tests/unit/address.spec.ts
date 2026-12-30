@@ -4,7 +4,7 @@ import { START, fromAddress, toAddress, type Shared } from "../../demo/address";
 test("playground settings survive a trip through the page address with their types", () => {
   const s: Shared = {
     look: "Ticket lime",
-    page: "Light page",
+    page: "moss",
     example: "Own ground",
     set: { "words.title": "Hello there & more", "words.edition": "2026", "words.lot": "", "words.note": "'quoted'", "colors.0": "#ff00aa", "finish.metal": 0.35, count: 12, "light.angle": -40, stamp: "both" },
   };
@@ -21,17 +21,23 @@ test("nothing changed gives an empty address, and an empty address gives the sta
 });
 
 test("a picture chosen from the device is left out of the address", () => {
-  expect(toAddress({ ...START, set: { art: "Your picture", "card.art": "Your picture", seed: 4 } })).toBe("seed=4");
+  expect(toAddress({ ...START, set: { art: "Your picture", "cards.2.art": "Your picture", seed: 4 } })).toBe("seed=4");
 });
 
 test("an address cannot bring in odd keys, huge values or endless settings", () => {
   const many = Array.from({ length: 400 }, (_, i) => `k${i}=1`).join("&");
   const got = fromAddress(`#__proto__=1&a%20b=1&${"x".repeat(50)}=1&big=${"y".repeat(500)}&page=sideways&ok=2&${many}`);
-  expect(got.page).toBe("Dark page");
+  expect(got.page).toBe("slate");
   expect(got.set.ok).toBe(2);
   expect("a b" in got.set).toBe(false);
   expect("big" in got.set).toBe(false);
   expect(Object.keys(got.set)).not.toContain("__proto__");
   expect(Object.keys(got.set).length).toBeLessThanOrEqual(200);
   expect(({} as Record<string, unknown>).polluted).toBeUndefined();
+});
+
+test("links made before the playground was redesigned still open", () => {
+  const got = fromAddress("#look=Ticket&page=light&card.title=First&card.text=Hello&card.rarity=rare");
+  expect(got.page).toBe("white");
+  expect(got.set).toEqual({ "cards.0.title": "First", "cards.0.text": "Hello", "card.rarity": "rare" });
 });
