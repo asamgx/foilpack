@@ -66,6 +66,7 @@ export function Hand({ titles }: { titles: string[] }) {
               const card = stage.current!.cards[i];
               if (shown === i) return void flip(card);
               setShown(i);
+              card.overlay.style.backfaceVisibility = "visible";
               void present(card);
             }}
           />
@@ -76,7 +77,7 @@ export function Hand({ titles }: { titles: string[] }) {
 }
 ```
 
-`present` brings a card to the middle, in front of the rest. `flip` turns it over. Both return a promise that resolves when the card arrives.
+`present` brings a card to the middle, in front of the rest. `flip` turns it over. The browser hides a card's HTML while its back is showing, so that words do not appear mirrored, and hidden HTML takes no taps. The `backfaceVisibility` line keeps the button there, so a second tap turns the card back. Use it only when the HTML on the card is invisible, as this button is. Both return a promise that resolves when the card arrives.
 
 ## Put HTML on a card
 
