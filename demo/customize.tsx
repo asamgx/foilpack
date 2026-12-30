@@ -792,7 +792,7 @@ function App() {
           <Pick k="card.interactive" label="interactive: lean towards a mouse" options={["On", "Off"]} />
           <Pick k="card.lazy" label="lazy: not painted until load()" options={["Off", "On"]} />
           <Num k="cardWidth" label="cardWidth" min={0.5} max={1} def={0.86} />
-          <Num k="cardAspect" label="cardAspect" min={1} max={1.8} def={1.4} />
+          <Num k="cardAspect" label="cardAspect" min={0.5} max={2.4} def={1.4} />
           <Num k="cardResolution" label="cardResolution" min={256} max={1024} step={128} def={512} />
         </Section>
 
