@@ -83,11 +83,11 @@ export interface CardOptions {
   corner?: number;
   /** Height divided by width, 0.5 to 2.4. Below 1 the card is wider than it is tall. Default 1.4 (5:7). */
   aspect?: number;
-  /** Share of the element's height the card takes up. Default 0.8. */
+  /** Share of the element's height the card takes up, 0.2 to 1. Default 0.8. */
   fit?: number;
   /** Same seed, same rainbow patches and texture. Default 1. */
   seed?: number;
-  /** Width in pixels the art is drawn at. Default: sized to how large the card is shown. */
+  /** Width in pixels the art is drawn at, 64 to 4096. Default: sized to how large the card is shown. */
   resolution?: number;
   /** Show the back. Changing it turns the card over. */
   flipped?: boolean;
@@ -195,10 +195,10 @@ const float CAM = ${CAMERA};
 in vec2 a_uv;
 uniform vec2 u_size;
 uniform vec3 u_rot, u_pos;
-uniform float u_layer, u_bend, u_canvasAR, u_viewH;
+uniform float u_layer, u_bend, u_canvasAR, u_viewH, u_grow;
 out vec2 v_uv; out vec3 v_p; out vec3 v_n; out vec3 v_t; out vec3 v_b; out vec3 v_ng;
 void main(){
-  vec2 c = a_uv-.5;
+  vec2 c = (a_uv-.5)*u_grow;
   vec3 p = vec3(c*u_size, u_layer-u_bend*4.*c.x*c.x);
   vec3 t = vec3(u_size.x, 0., -u_bend*8.*c.x);
   vec3 b = vec3(0., u_size.y, 0.);
@@ -208,7 +208,7 @@ void main(){
   vec3 wp = r*p+u_pos;
 // why: the lacquer reflects with a stronger bow than the card is drawn with, so a lamp crosses the face as a band. With the true shape a turning card flashes white all over.
   vec3 bow = vec3(u_size.x, 0., -u_bend*8.*c.x*${SHEEN_BOW});
-  v_uv = a_uv; v_p = wp; v_t = r*t; v_b = r*b; v_n = r*normalize(cross(t, b)); v_ng = r*normalize(cross(bow, b));
+  v_uv = c+.5; v_p = wp; v_t = r*t; v_b = r*b; v_n = r*normalize(cross(t, b)); v_ng = r*normalize(cross(bow, b));
   float w = CAM-wp.z;
   gl_Position = vec4(wp.x/(u_viewH*u_canvasAR)*CAM, wp.y/u_viewH*CAM, -wp.z*.4*w, w);
 }`;
@@ -219,13 +219,25 @@ const float CAM = ${CAMERA};
 uniform sampler2D u_art, u_mask, u_bake;
 uniform vec2 u_size;
 uniform vec3 u_edge;
-uniform float u_corner, u_metal, u_holo, u_coat, u_rough, u_edgePass, u_back, u_shadow, u_alpha;
+uniform float u_corner, u_metal, u_holo, u_coat, u_rough, u_edgePass, u_back, u_shadow, u_alpha, u_viewH, u_canvasAR;
 in vec2 v_uv; in vec3 v_p; in vec3 v_n; in vec3 v_t; in vec3 v_b; in vec3 v_ng;
 out vec4 o;
 ${STUDIO}
 void main(){
   vec2 q = abs(v_uv-.5)*u_size-(u_size*.5-u_corner);
   float sd = length(max(q, 0.))+min(max(q.x, q.y), 0.)-u_corner;
+  if (u_edgePass > 2.5) {
+    vec2 at = abs(v_p.xy*CAM/(CAM-v_p.z)/vec2(u_viewH*u_canvasAR, u_viewH));
+    float room = (1.-smoothstep(.72, 1., at.x))*(1.-smoothstep(.72, 1., at.y));
+    vec2 r = (v_uv-.5)*vec2(u_size.x, u_size.y)/(u_size.x*vec2(.6, .22+.36*u_size.y/u_size.x));
+    float g = 1.3*exp(-dot(r, r)*1.2)*(1.-smoothstep(1.5, 2.3, length((v_uv-.5)*2.)))*u_shadow*room;
+    vec3 tint = mix(pow(u_edge, vec3(1.35)), vec3(1.), .55*smoothstep(.9, 2.4, g));
+    vec3 lit = 1.-exp(-tint*g*1.5);
+    lit = max(lit+(fract(sin(dot(gl_FragCoord.xy, vec2(12.99, 78.23)))*43758.5)-.5)/170.*step(.002, g), 0.);
+// why: a colour brighter than its alpha wraps round to its opposite on an iPhone.
+    o = vec4(lit, max(lit.r, max(lit.g, lit.b)));
+    return;
+  }
   if (u_edgePass > 1.5) {
     o = vec4(0., 0., 0., (1.-smoothstep(-.1*u_size.x, .01*u_size.x, sd))*u_shadow);
     return;
@@ -292,6 +304,9 @@ export interface CardDraw {
   edge: [number, number, number];
   /** Strength of the shadow under the card, 0 for none. */
   shadow: number;
+  /** Strength of the light behind the card, 0 for none, and its colour. */
+  glow: number;
+  light: [number, number, number];
   /** Thickness, as a multiple of the usual. */
   thick: number;
   /** The studio lights turned round the card, in radians. */
@@ -415,9 +430,24 @@ export class CardLayer {
 // why: there is no depth buffer, so everything is drawn back to front: shadow, edge slices, then the face.
     const showsBack = Math.cos(d.rotX) * Math.cos(d.rotY) < 0;
     gl.disable(gl.CULL_FACE);
+    gl.uniform1f(u.u_grow, 1);
+    if (d.glow > 0.002) {
+      gl.uniform1f(u.u_grow, 2.5);
+      gl.uniform1f(u.u_edgePass, 3);
+      gl.uniform1f(u.u_shadow, d.glow);
+      gl.uniform1f(u.u_layer, 0);
+      gl.uniform1f(u.u_bend, 0);
+      gl.uniform3f(u.u_rot, 0, 0, d.rotZ);
+      gl.uniform3f(u.u_edge, d.light[0], d.light[1], d.light[2]);
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      gl.uniform1f(u.u_grow, 1);
+      gl.uniform1f(u.u_bend, d.bend * W);
+      gl.uniform3f(u.u_rot, d.rotX, d.rotY, d.rotZ);
+      gl.uniform3f(u.u_edge, d.edge[0], d.edge[1], d.edge[2]);
+    }
     if (d.shadow > 0) {
       gl.uniform1f(u.u_edgePass, 2);
-      gl.uniform1f(u.u_shadow, d.shadow);
+      gl.uniform1f(u.u_shadow, d.shadow * (1 - Math.min(1, d.glow)));
       gl.uniform1f(u.u_layer, -0.05 * W);
       gl.uniform3f(u.u_pos, d.x + Math.sin(d.rotY) * 0.03 * W, d.y - 0.05 * W, d.z);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
@@ -543,8 +573,9 @@ export function parseColor(probe: HTMLElement, value: string): [number, number, 
 export const cardAspect = (value?: number, name = "Card aspect") => within(name, value, 0.5, 2.4, 1.4);
 
 /** Styles for the card's elements, shared by the React component and `mountCard`. */
-export function cardStyles(ratio?: number, fit = 0.8) {
+export function cardStyles(ratio?: number, size?: number) {
   const aspect = cardAspect(ratio);
+  const fit = within("fit", size, 0.2, 1, 0.8);
   return {
     host: {
       position: "relative",
@@ -567,6 +598,8 @@ export function cardStyles(ratio?: number, fit = 0.8) {
   } as const;
 }
 
+const GLOWS = ["#ffffff", "#5fd6a8", "#3d9bff", "#8f5bff", "#ffab3d"];
+
 /** What a card is made of: the prop if given, else the theme's setting for this rarity, else the theme's default. */
 export function cardLook(opts: CardOptions) {
   const s = opts.theme?.card;
@@ -578,6 +611,7 @@ export function cardLook(opts: CardOptions) {
     textureDepth: within("textureDepth", opts.textureDepth ?? by?.textureDepth ?? s?.textureDepth, 0, 3, 1),
     edge: opts.edge ?? by?.edge ?? s?.edge ?? opts.theme?.foil ?? "#e9c877",
     corner: opts.corner ?? by?.corner ?? s?.corner ?? 0.045,
+    glowColor: by?.glowColor ?? s?.glowColor ?? GLOWS[rarityLevel(opts.content?.rarity)],
   };
 }
 
@@ -649,7 +683,7 @@ export function createCard(els: CardElements, initial: CardOptions = {}): CardHa
   let pageLight = pageIsLight(host);
   let opts: CardOptions = { ...initial, theme: themeFor(given, wantsLight(initial.scheme, pageLight)) };
   const aspect = () => cardAspect(opts.aspect);
-  const fit = () => opts.fit ?? 0.8;
+  const fit = () => within("fit", opts.fit, 0.2, 1, 0.8);
 
   let gl: WebGL2RenderingContext | null = null;
   let layer: CardLayer | null = null;
@@ -697,7 +731,7 @@ export function createCard(els: CardElements, initial: CardOptions = {}): CardHa
   const finish = () => cardFinish(opts);
 
   function artWidth() {
-    if (opts.resolution) return opts.resolution;
+    if (opts.resolution !== undefined) return Math.round(within("resolution", opts.resolution, 64, 4096, 512));
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     const shown = ((cssH * fit()) / aspect()) * dpr;
     return clamp(Math.ceil((shown * 1.15) / 128) * 128, 512, 1024);
@@ -750,7 +784,7 @@ export function createCard(els: CardElements, initial: CardOptions = {}): CardHa
 
   let edgeKey = "";
   let edgeRgb: [number, number, number] = [0.8, 0.6, 0.2];
-  const drawArgs: CardDraw = { rotX: 0, rotY: 0, rotZ: 0, width: 1, x: 0, y: 0, z: 0, aspect: 1.4, corner: 0.045, bend: 0.012, viewH: 1, canvasAR: 1, metal: 0, holo: 0, coat: 1, rough: 0.15, edge: edgeRgb, shadow: 0.34, thick: 1, lightAngle: 0, exposure: 1, alpha: 1 };
+  const drawArgs: CardDraw = { rotX: 0, rotY: 0, rotZ: 0, width: 1, x: 0, y: 0, z: 0, aspect: 1.4, corner: 0.045, bend: 0.012, viewH: 1, canvasAR: 1, metal: 0, holo: 0, coat: 1, rough: 0.15, edge: edgeRgb, shadow: 0.34, glow: 0, light: edgeRgb, thick: 1, lightAngle: 0, exposure: 1, alpha: 1 };
 
   function draw(rotX: number, rotY: number) {
     if (!gl || !layer || !front || !back || !ready) return;

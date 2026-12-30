@@ -1,5 +1,6 @@
 import { CARD_TEXTURES, CardLayer, HOLO_PATTERNS, cardAspect, cardFinish, cardLook, paintCardFaces, parseColor, shadowOf, type CardDraw, type CardOptions, type Face } from "./card";
 import { within } from "./limits";
+import { RARITIES, rarityLevel } from "./theme";
 import { pageIsLight, themeFor, wantsLight } from "./scheme";
 import { CAMERA } from "./glsl";
 import { clipOf, newPlaced, onCard, placeCard, without, type Placed } from "./cover";
@@ -32,6 +33,8 @@ export interface CardPose {
   scale: number;
   /** 1 while the card sits in the pack and moves with it, 0 when it is free. */
   inPack: number;
+  /** Strength of the coloured light behind the card, 0 to 2. 0 is none. It stays until you change it. */
+  glow: number;
 }
 
 /** How a card gets to where `to()` sends it. */
@@ -59,6 +62,8 @@ export type StageCardOptions = Pick<CardOptions, "theme" | "content" | "art" | "
    * Links and buttons of your own on the card keep their own clicks.
    */
   onTap?: (card: StageCard) => void;
+  /** Colour of the light behind the card, shown where its `glow` is above 0. Any CSS color. Default: the theme's, or one for its rarity. */
+  glowColor?: string;
   /** What a screen reader calls the card when it has `onTap`. Default: the title in `content`. */
   label?: string;
   /**
@@ -79,6 +84,8 @@ export interface StageCard {
   readonly pose: Readonly<CardPose>;
   /** Stacking order. Higher is in front; below 0 is behind the pack's front. */
   readonly order: number;
+  /** The rarity in the card's `content`, in lower case, or "common". */
+  readonly rarity: string;
   /**
    * How much the stage shows, in the units poses use (the pack is 1 wide): the width and
    * height in view at z 0, and the width (`card`) and height (`tall`) of a card at scale 1.
@@ -105,11 +112,11 @@ export interface StageCard {
 
 /** Every setting of a stage: all of a pack's, plus the size and resolution of its cards. */
 export interface StageOptions extends PackOptions {
-  /** Width of a card. The pack is 1 wide. Default 0.86. */
+  /** Width of a card, 0.2 to 2. The pack is 1 wide. Default 0.86. */
   cardWidth?: number;
   /** Height divided by width of a card, 0.5 to 2.4. Below 1 the cards are wider than they are tall. Default 1.4. */
   cardAspect?: number;
-  /** Width in pixels that card art is drawn at. Default 512, or 384 on small screens. */
+  /** Width in pixels that card art is drawn at, 64 to 2048. Default 512, or 384 on small screens. */
   cardResolution?: number;
   /** Called with false when WebGL is missing or its context is lost, and true when it comes back. */
   onContext?: (ok: boolean) => void;
@@ -136,8 +143,8 @@ const FADE_MS = 220;
 const CLIP_MS = 66;
 const LEAN_STEP = 0.06;
 const COVER_GROW = 2.5;
-const N = 8;
-const KEYS = ["x", "y", "z", "rotX", "rotY", "rotZ", "scale", "inPack"] as const;
+const N = 9;
+const KEYS = ["x", "y", "z", "rotX", "rotY", "rotZ", "scale", "inPack", "glow"] as const;
 
 interface Item {
   opts: StageCardOptions;
@@ -176,6 +183,8 @@ interface Item {
   clip: string;
   edge: [number, number, number];
   edgeKey: string;
+  light: [number, number, number];
+  lightKey: string;
   api: StageCard;
 }
 
@@ -198,7 +207,7 @@ export function createStage(els: StageElements, initial: StageOptions = {}): Sta
 
   const packAspect = () => opts.aspect ?? DEFAULT_ASPECT;
   const fit = () => opts.fit ?? DEFAULT_FIT;
-  const cardW = () => opts.cardWidth ?? 0.86;
+  const cardW = () => within("cardWidth", opts.cardWidth, 0.2, 2, 0.86);
   const cardA = () => cardAspect(opts.cardAspect, "cardAspect");
   const motion = typeof matchMedia === "function" ? matchMedia("(prefers-reduced-motion: reduce)") : null;
   const still = () => (opts.reducedMotion === "auto" || opts.reducedMotion === undefined ? !!motion?.matches : opts.reducedMotion);
@@ -259,7 +268,7 @@ export function createStage(els: StageElements, initial: StageOptions = {}): Sta
     el.src = src;
   }
   function resolution() {
-    return opts.cardResolution ?? (Math.min(window.innerWidth, window.innerHeight) < 500 ? 384 : 512);
+    return Math.round(within("cardResolution", opts.cardResolution, 64, 2048, Math.min(window.innerWidth, window.innerHeight) < 500 ? 384 : 512));
   }
   function backKeyOf(it: Item) {
     const o = merged(it);
@@ -414,7 +423,7 @@ export function createStage(els: StageElements, initial: StageOptions = {}): Sta
     return busy;
   }
 
-  const d: CardDraw = { rotX: 0, rotY: 0, rotZ: 0, width: 1, x: 0, y: 0, z: 0, aspect: 1.4, corner: 0.045, bend: 0.012, viewH: 1, canvasAR: 1, metal: 0, holo: 0, coat: 1, rough: 0.15, edge: [0.8, 0.6, 0.2], shadow: 0, thick: 1, lightAngle: 0, exposure: 1, alpha: 1 };
+  const d: CardDraw = { rotX: 0, rotY: 0, rotZ: 0, width: 1, x: 0, y: 0, z: 0, aspect: 1.4, corner: 0.045, bend: 0.012, viewH: 1, canvasAR: 1, metal: 0, holo: 0, coat: 1, rough: 0.15, edge: [0.8, 0.6, 0.2], shadow: 0, glow: 0, light: [1, 1, 1], thick: 1, lightAngle: 0, exposure: 1, alpha: 1 };
 
   function drawCards(behindPack: boolean) {
     if (!layer || !layer.ready()) return;
@@ -464,6 +473,15 @@ export function createStage(els: StageElements, initial: StageOptions = {}): Sta
         it.edgeKey = L.edge;
         it.edge = parseColor(probe, L.edge);
       }
+      d.glow = Math.min(2, Math.max(0, it.cur[8]));
+      if (d.glow > 0) {
+        const c = it.opts.glowColor ?? L.glowColor;
+        if (c !== it.lightKey) {
+          it.lightKey = c;
+          it.light = parseColor(probe, c);
+        }
+        d.light = it.light;
+      }
       const [metal, holo, coat, rough] = cardFinish(o);
       d.x = x;
       d.y = y;
@@ -489,7 +507,7 @@ export function createStage(els: StageElements, initial: StageOptions = {}): Sta
       d.alpha = 1;
       if (under) {
         layer.draw(under, under, d);
-        d.shadow = 0;
+        d.shadow = d.glow = 0;
         d.alpha = fade * fade * (3 - 2 * fade);
       }
       layer.draw(face, backs.get(it.backKey) ?? face, d);
@@ -642,9 +660,9 @@ export function createStage(els: StageElements, initial: StageOptions = {}): Sta
     Object.assign(el.style, { position: "absolute", left: "50%", top: "50%", transformOrigin: "50% 50%", backfaceVisibility: "hidden", WebkitBackfaceVisibility: "hidden", opacity: "0", pointerEvents: "none", willChange: "transform" });
     const it: Item = {
       opts: { ...options },
-      cur: new Float64Array([0, 0, 0, 0, 0, 0, 1, 1]),
+      cur: new Float64Array([0, 0, 0, 0, 0, 0, 1, 1, 0]),
       vel: new Float64Array(N),
-      goal: new Float64Array([0, 0, 0, 0, 0, 0, 1, 1]),
+      goal: new Float64Array([0, 0, 0, 0, 0, 0, 1, 1, 0]),
       k: 170,
       c: 26,
       order: -1 - items.length,
@@ -677,6 +695,8 @@ export function createStage(els: StageElements, initial: StageOptions = {}): Sta
       clip: "",
       edge: [0.8, 0.6, 0.2],
       edgeKey: "",
+      light: [1, 1, 1],
+      lightKey: "",
       api: null as unknown as StageCard,
     };
     const pose = {} as CardPose;
@@ -740,6 +760,9 @@ export function createStage(els: StageElements, initial: StageOptions = {}): Sta
       pose,
       get order() {
         return it.order;
+      },
+      get rarity() {
+        return RARITIES[rarityLevel(it.opts.content?.rarity)];
       },
       get room() {
         const height = packAspect() / fit();
@@ -904,7 +927,7 @@ const all = (ps: Promise<boolean>[]) => Promise.all(ps).then((r) => r.every(Bool
 
 /** Puts cards inside the pack as a stack, first card on top. Call before the pack is opened. */
 export function stack(cards: readonly StageCard[]) {
-  cards.forEach((c, i) => c.set({ x: 0, y: -0.1, z: -0.012 - i * 0.004, rotX: 0, rotY: 0, rotZ: 0, scale: 1, inPack: 1 }, -1 - i));
+  cards.forEach((c, i) => c.set({ x: 0, y: -0.1, z: -0.012 - i * 0.004, rotX: 0, rotY: 0, rotZ: 0, scale: 1, inPack: 1, glow: 0 }, -1 - i));
 }
 
 /** Lifts the stack so it stands out of the opened pack. */

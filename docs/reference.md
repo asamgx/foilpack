@@ -110,9 +110,23 @@ export function Stories({ cards }: { cards: Story[] }) {
 ```
 
 - Distances are in pack widths with the pack's middle at the origin: x right, y up, z towards the viewer. Angles in radians.
-- A card has `pose` (`x, y, z, rotX, rotY, rotZ, scale, inPack`) and `order`. Higher order is in front; below 0 is behind the pack's front. `inPack` is 1 while the card sits in the pack and moves with it.
+- A card has `pose` (`x, y, z, rotX, rotY, rotZ, scale, inPack, glow`) and `order`. Higher order is in front; below 0 is behind the pack's front. `inPack` is 1 while the card sits in the pack and moves with it.
+- `glow` is a coloured light behind the card, 0 to 2, and moves on the spring like the rest. Its colour is the card's `glowColor`, else the theme's (`card.glowColor`, or by rarity), else one for the card's rarity. It is drawn on the page around the card and fades out before the edge of the stage.
 - `card.set(pose, order?)` jumps. `card.to(pose, { stiffness, damping, delay, order })` moves on a spring from the current position and speed, and resolves `true` when it arrives or `false` if another `to` or `set` took over. With reduced motion it jumps and resolves `true`.
 - Ready-made moves, all built on `to` and all optional: `stack`, `rise`, `fan`, `deal`, `pile`, `present`, `reveal`, `flip`. Read them in `src/core/stage.ts`; they are a few lines each.
+- `revealAll(cards, options)` shows the cards one at a time, common ones quickly and rare ones slowly, then fans them. It resolves `true` at the end and `false` if another move took over one of the cards.
+  - `byRarity`: per rarity, `hold` (milliseconds face down while the light grows), `stay` (milliseconds face up), `glow` (0 to 2) and `turns` (extra full turns). The usual values:
+
+    | Rarity | `hold` | `stay` | `glow` | `turns` |
+    |---|---|---|---|---|
+    | common | 0 | 420 | 0 | 0 |
+    | uncommon | 0 | 560 | 0.35 | 0 |
+    | rare | 550 | 900 | 0.7 | 0 |
+    | epic | 850 | 1200 | 1 | 0 |
+    | legendary | 1300 | 1700 | 1.4 | 1 |
+
+  - `onMoment({ type, card, index, rarity, level })` is called at `lift`, `hold`, `turn`, `show` and `land`. `hold` and `turn` come only for a card that waits.
+  - `next(card, index)` returns a promise to wait for in place of `stay`. `end(cards)` replaces the fan. Aborting `signal` skips to the end.
 - New cards start stacked inside the pack. `stage.open()` opens it without a drag.
 - A `StageCard` takes the stage's `theme` unless it has its own. Changing the stage's `theme` or `design` repaints without a remount.
 - `StageCard`'s ref is the card. Its children are real HTML over the card, turned with it, hidden while the card is in the pack, and they take pointer events in stacking order. `interactive` makes the card lean to the pointer over it.

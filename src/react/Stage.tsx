@@ -124,7 +124,7 @@ export const StageCard = forwardRef<StageCardHandle, StageCardProps>(function St
     if (first.current) return void (first.current = false);
     card?.update(given());
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [options.theme, options.content ? JSON.stringify(options.content) : "", options.art, options.artMask, options.frame, options.front?.color, options.front?.mask, options.back?.color, options.back?.mask, typeof f === "object" ? JSON.stringify(f) : f, options.holoPattern, options.texture, options.textureDepth, options.edge, options.corner, options.seed, options.interactive, options.shadow, options.thickness, options.bend, options.lazy, !options.onTap, options.label]);
+  }, [options.theme, options.content ? JSON.stringify(options.content) : "", options.art, options.artMask, options.frame, options.front?.color, options.front?.mask, options.back?.color, options.back?.mask, typeof f === "object" ? JSON.stringify(f) : f, options.holoPattern, options.texture, options.textureDepth, options.edge, options.glowColor, options.corner, options.seed, options.interactive, options.shadow, options.thickness, options.bend, options.lazy, !options.onTap, options.label]);
 
   useImperativeHandle(ref, () => card as StageCardHandle, [card]);
   useEffect(() => {

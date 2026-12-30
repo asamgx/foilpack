@@ -78,6 +78,8 @@ export interface CardLook {
   edge?: string;
   /** Corner radius, as a share of the card's width. */
   corner?: number;
+  /** Colour of the light behind a card on a stage, where its `glow` is above 0. Default: one for each rarity. */
+  glowColor?: string;
 }
 
 /** A matching look for a pack and its cards. Make your own from an existing one with `defineTheme`. */

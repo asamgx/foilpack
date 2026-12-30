@@ -73,6 +73,59 @@ export function Hand({ titles }: { titles: string[] }) {
 
 `present` brings a card to the middle, in front of the rest. `flip` turns it over. Both return a promise that resolves when the card arrives. A screen reader calls the card by the title in its `content`; give `label` to use other words.
 
+## Make the rare cards an event
+
+`revealAll` shows the cards one at a time. Common cards come quickly. A rare one waits face down while light grows behind it, then turns over. It goes by the `rarity` in each card's `content`, and shows the cards in the order given, so put the best one last.
+
+```tsx
+import { useRef } from "react";
+import { Stage, StageCard, flagship, revealAll, type StageHandle } from "@asamgx/foilpack";
+
+type Pull = { title: string; rarity: "common" | "uncommon" | "rare" | "epic" | "legendary" };
+
+export function Drop({ pulls }: { pulls: Pull[] }) {
+  const stage = useRef<StageHandle>(null);
+  return (
+    <Stage ref={stage} theme={flagship} style={{ width: "100%", height: 640 }} onOpen={() => void revealAll(stage.current!.cards)}>
+      {pulls.map((content) => (
+        <StageCard key={content.title} content={content} />
+      ))}
+    </Stage>
+  );
+}
+```
+
+Everything in it can be changed: how long each rarity waits and stays, how strong its light is, and what happens at the end. The [reference](reference.md) lists the usual values. Let people skip it: abort the `signal` you pass, and the cards go straight to the end.
+
+## Add sound and vibration
+
+foilpack plays no sound. It tells you when things happen: `onTearStart`, `onTear`, `onTearEnd` and `onOpen` on the pack, and `onMoment` in `revealAll`.
+
+```ts
+import { mountStage, revealAll, stack } from "@asamgx/foilpack/core";
+
+const sounds = { tear: new Audio("/tear.mp3"), card: new Audio("/card.mp3"), rare: new Audio("/rare.mp3") };
+const play = (sound: HTMLAudioElement) => {
+  sound.currentTime = 0;
+  void sound.play().catch(() => {});
+};
+
+const stage = mountStage(document.getElementById("stage")!, {
+  onTearStart: () => play(sounds.tear),
+  onOpen: () =>
+    void revealAll(stage.cards, {
+      onMoment: ({ type, level }) => {
+        if (type === "lift") play(sounds.card);
+        if (type === "turn") play(sounds.rare);
+        if (type === "land") navigator.vibrate?.(level >= 2 ? [30, 40, 60] : 10);
+      },
+    }),
+});
+stack([stage.addCard({ content: { title: "Low Tide" } }), stage.addCard({ content: { title: "Encore", rarity: "legendary" } })]);
+```
+
+Browsers allow sound only after the visitor has touched or clicked the page, which tearing the pack does. Safari on the iPhone has no `navigator.vibrate`, so nothing happens there. Give people a way to turn the sound off.
+
 ## Put HTML on a card
 
 HTML on a card turns with the card and is hidden while the card is in the pack. Where another card lies over it, the HTML is cut away to match, so it does not show through. The cut follows the cards with a short lag while they fly, and its edge is straight where a card's corner is round. The stage does this by setting `clip-path` on the element that holds your HTML, so put a clip of your own on something inside it. The card on top is marked `data-pk-top`, if you want HTML only there.

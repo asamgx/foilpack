@@ -89,7 +89,7 @@ Apart from WTFSIW's, these are our own designs in the manner of each kind. None 
 - [x] Pleats and teeth change so little at phone size that their settings seem to do nothing. Pleats were nearly invisible at any size: their strength was a fraction of the creases', and the calm band that keeps the small words readable sat on top of them. Teeth were always cut to one depth, so few teeth made a shallow wave. Still true: teeth are the pack's outline, so a dark pack on a dark page hides them.
 - [x] A card at rest uses more of the main thread than it needs to. It now costs about half, and nothing at all with `idle` off. What is left is the cost of drawing thirty frames a second.
 - [x] HTML placed on a card shows through a card lying over it, so visible HTML is best kept to the top card. Each card's HTML is now cut to the part no other card covers. Known limits: the cut lags by up to 66 ms while cards fly, is straight across a covering card's round corners, and is not redone when HTML is added to a card that is already lying still under another.
-- [ ] `cardWidth` and `cardResolution` on a stage, and `fit` and `resolution` on a `Card`, have no range yet.
+- [x] `cardWidth` and `cardResolution` on a stage, and `fit` and `resolution` on a `Card`, are kept within a range.
 - [x] A card showing its back takes taps: `onTap` makes the card a button on both sides.
 - [ ] `design.note` is only printed by the ticket theme.
 - [ ] In one app, moving from 0.2 to 0.7 added 2.3 KB to a pack-only bundle where our own measurement predicted less. The difference is not explained yet.
@@ -99,8 +99,8 @@ Apart from WTFSIW's, these are our own designs in the manner of each kind. None 
 ## 5. More reveal moments
 
 - [ ] Drag and flick cards on the stage.
-- [ ] Reveals that differ by rarity.
-- [ ] Hooks for sound and for haptics.
+- [x] Reveals that differ by rarity: `revealAll`.
+- [x] Hooks for sound and for haptics: `onMoment`. The library plays nothing itself.
 - [ ] PNG export for a card on a stage.
 - [ ] A recording of a whole opening, as a video file.
 

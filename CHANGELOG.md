@@ -6,6 +6,24 @@ The playground is a package of its own with its own version; from here on its ch
 
 On npm as `@asamgx/foilpack` from 0.7.8. Versions before that were local builds and were never published. 0.8.0 and 0.9.0 were tagged but not published either: what they changed first reached npm in 0.9.1.
 
+## 0.12.0 - 2026-12-30
+
+### Added
+
+- `revealAll`: shows the cards of an opened pack one at a time. Common cards come quickly; rarer ones wait face down while light grows behind them, then turn over. Every rarity's timing and light can be changed, and it can be skipped.
+- `onMoment` in `revealAll` says when a card lifts, waits, turns, shows and lands, for sound and vibration.
+- `glow` in a card's pose, with `glowColor` on cards and themes: a soft coloured light behind a card.
+- `rarity` on a stage's card.
+
+### Fixed
+
+- `cardWidth` and `cardResolution` on a stage, and `fit` and `resolution` on a card, are kept within a working range, with a warning. They were used as given.
+
+### Documentation
+
+- The packs on the front page open with `revealAll`.
+- Recipes for making rare cards an event, and for sound and vibration.
+
 ## 0.11.0 - 2026-12-30
 
 ### Added
