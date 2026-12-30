@@ -314,3 +314,25 @@ test("HTML on a card is hidden where another card lies over it, and comes back w
   });
   expect(after).toEqual(["", "", ""]);
 });
+
+test("a card's shape is kept in range on a stage and on its own, and can be wider than tall", async ({ page, seen }) => {
+  const r = await page.evaluate(async () => {
+    const ratio = (el: HTMLElement) => +(el.offsetHeight / el.offsetWidth).toFixed(1);
+    const out: [number, number][] = [];
+    for (const asked of [0.6, 0, -2, NaN, 99]) {
+      const stage = F.mountStage(T.host(300, 520), { theme: F.flagship, hidden: true, idle: false, cardAspect: asked });
+      const onStage = stage.addCard({});
+      onStage.set({ inPack: 0 });
+      const card = F.mountCard(T.host(300, 520), { theme: F.flagship, aspect: asked, fit: 0.3 });
+      await T.frames(5);
+      out.push([ratio(onStage.overlay), ratio(card.overlay)]);
+      stage.destroy();
+      card.destroy();
+    }
+    return out;
+  });
+  expect(r).toEqual([[0.6, 0.6], [0.5, 0.5], [0.5, 0.5], [1.4, 1.4], [2.4, 2.4]]);
+  expect(seen.errors()).toEqual([]);
+  expect(seen.warnings().filter((m) => m.includes("cardAspect"))).toHaveLength(1);
+  expect(seen.warnings().filter((m) => m.includes("Card aspect"))).toHaveLength(1);
+});
