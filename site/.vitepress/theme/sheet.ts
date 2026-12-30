@@ -2,10 +2,8 @@ import {
   arcade, chrome, cover, defineTheme, flagship, flip, mountPack, mountStage, paper, ticket,
   type CardTexture, type HoloPattern, type PackFinish, type StageCard, type StageCardOptions,
 } from "@asamgx/foilpack/core";
-import { LOGO, MONO, image, relicBack } from "./sets";
+import { LOGO, MONO, relicBack } from "./sets";
 import { INKS, ROWS, nest, type Settings } from "./variety";
-
-type Pictures = Record<string, HTMLImageElement>;
 
 const bare = defineTheme(flagship, {
   name: "bare",
@@ -34,33 +32,74 @@ function tinted(shape: HTMLImageElement, color: string) {
   return c;
 }
 
-const PICTURE = { theme: "bloom", holoPattern: "gate", texture: "flux", finish: "field", artMask: "eye", corner: "core" } as const;
+type Option = (typeof ROWS)[number]["option"];
+
+/** Each row's picture, and the two colours its cards wear until it arrives. */
+const PICTURE: Record<Option, [name: string, from: string, to: string]> = {
+  theme: ["bloom", "#c9c8f0", "#8f7fd6"],
+  holoPattern: ["gate", "#2a1250", "#e8715f"],
+  texture: ["flux", "#ff5a1f", "#d3103c"],
+  finish: ["field", "#3fc7b0", "#062a55"],
+  artMask: ["eye", "#0d5a4c", "#04110f"],
+  corner: ["core", "#2456c9", "#050a18"],
+};
 const MASKS: Record<string, string> = { metal: "#ff0000", holo: "#00ff00", raised: "#0000ff" };
 
-function options(option: (typeof ROWS)[number]["option"], value: string, p: Pictures): StageCardOptions {
-  const art = p[PICTURE[option]];
-  const foil = p[`${PICTURE[option]}-foil`];
+function plain(from: string, to: string) {
+  const c = document.createElement("canvas");
+  c.width = 50;
+  c.height = 70;
+  const ctx = c.getContext("2d")!;
+  const g = ctx.createLinearGradient(0, 0, 0, 70);
+  g.addColorStop(0, from);
+  g.addColorStop(1, to);
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 50, 70);
+  return c;
+}
+
+const pictures = new Map<string, Promise<HTMLImageElement>>();
+function picture(name: string) {
+  if (!pictures.has(name)) {
+    const img = new Image();
+    img.src = `/cards/${name}.webp`;
+    const got = img.decode().then(() => img);
+    got.catch(() => pictures.delete(name));
+    pictures.set(name, got);
+  }
+  return pictures.get(name)!;
+}
+
+async function print(card: StageCard, option: Option, value: string) {
+  const [name] = PICTURE[option];
+  const tint = option === "artMask" ? MASKS[value] : undefined;
+  const mask = tint ? picture("eye-shape").then((shape) => tinted(shape, tint)) : ["theme", "holoPattern", "corner"].includes(option) ? picture(`${name}-foil`) : undefined;
+  mask?.catch(() => {});
+  card.update({ art: await picture(name) });
+  if (mask) card.update({ artMask: await mask });
+}
+
+function setting(option: Option, value: string): StageCardOptions {
   switch (option) {
-    case "theme": return { theme: THEMES[value as keyof typeof THEMES], content, art, artMask: foil };
-    case "holoPattern": return { art, artMask: foil, finish: "holo", holoPattern: value as HoloPattern };
-    case "texture": return { art, finish: "metal", texture: value as CardTexture };
-    case "finish": return { art, finish: value as PackFinish };
-    case "artMask": return { art, ...(MASKS[value] && { artMask: tinted(p["eye-shape"], MASKS[value]) }) };
-    case "corner": return { art, artMask: foil, corner: Number(value) };
+    case "theme": return { theme: THEMES[value as keyof typeof THEMES], content };
+    case "holoPattern": return { finish: "holo", holoPattern: value as HoloPattern };
+    case "texture": return { finish: "metal", texture: value as CardTexture };
+    case "finish": return { finish: value as PackFinish };
+    case "artMask": return {};
+    case "corner": return { corner: Number(value) };
   }
 }
 
-/** Lays out one card for every cell, all in one canvas. */
-export async function sheet(host: HTMLElement, cells: HTMLElement[], say: (picked: number, foot?: number) => void) {
-  const names = [...new Set(Object.values(PICTURE)), "bloom-foil", "gate-foil", "core-foil", "eye-shape"];
-  const pictures = Object.fromEntries(await Promise.all(names.map(async (n) => [n, await image(n)] as const)));
-  if (!host.isConnected) return;
+/** Lays out one card for every cell, all in one canvas. Pictures are printed on as they arrive. */
+export function sheet(host: HTMLElement, cells: HTMLElement[], say: (picked: number, foot?: number) => void) {
   const stage = mountStage(host, { hidden: true, interactive: false, idle: false, scheme: "dark", theme: bare, light: { angle: 30 }, fit: 0.8, cardWidth: 1, cardResolution: innerWidth < 600 ? 320 : 448 });
   const all = ROWS.flatMap((row) => row.values.map((value) => ({ row, value })));
   if (!stage.webgl)
     all.forEach(({ row }, i) => {
-      cells[i].style.background = `center / cover url(/cards/${PICTURE[row.option]}.webp)`;
+      cells[i].style.background = `center / cover url(/cards/${PICTURE[row.option][0]}.webp)`;
     });
+
+  const grounds = Object.fromEntries(Object.entries(PICTURE).map(([option, [, from, to]]) => [option, plain(from, to)]));
 
   let picked = -1;
   const dealt = new Set<number>();
@@ -97,7 +136,7 @@ export async function sheet(host: HTMLElement, cells: HTMLElement[], say: (picke
   }
 
   all.forEach(({ row, value }, i) => {
-    const card = stage.addCard({ ...options(row.option, value, pictures), interactive: true });
+    const card = stage.addCard({ ...setting(row.option, value), art: grounds[row.option], interactive: true });
     const button = document.createElement("button");
     button.type = "button";
     button.className = "pick";
@@ -133,6 +172,7 @@ export async function sheet(host: HTMLElement, cells: HTMLElement[], say: (picke
     const at = place(i);
     card.set({ ...at, y: at.y - 0.1, rotY: -1.4 }, i);
     void card.to(at, { stiffness: 80 });
+    print(card, all[i].row.option, all[i].value).catch(() => {});
   });
 
   return {
@@ -146,9 +186,8 @@ export async function sheet(host: HTMLElement, cells: HTMLElement[], say: (picke
 }
 
 /** The pack people change. */
-export async function bench(host: HTMLElement, start: Settings, say: (opened: boolean) => void) {
-  await document.fonts.load(`800 40px ${MONO}`);
-  if (!host.isConnected) return;
+export function bench(host: HTMLElement, start: Settings, say: (opened: boolean) => void) {
+  document.fonts.load(`500 40px ${MONO}`).catch(() => {});
   const dressed = (settings: Settings) => {
     const { design, ...rest } = nest(settings);
     const { name: _, ...ink } = INKS[design.colors];

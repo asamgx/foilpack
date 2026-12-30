@@ -23,7 +23,7 @@ export interface CardSet {
 const loaded = new Map<string, Pictures>();
 const loading = new Map<string, Promise<void>>();
 
-export function image(name: string) {
+function image(name: string) {
   const img = new Image();
   img.src = `/cards/${name}.webp`;
   return img.decode().then(() => img);

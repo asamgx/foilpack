@@ -14,13 +14,13 @@ const written = computed(() => code(now));
 const all = ROWS.flatMap((row) => row.values.map((value) => `${row.option}: ${Number.isNaN(+value) ? `"${value}"` : value}`));
 
 type Sheet = typeof import("./sheet");
-let laid: Awaited<ReturnType<Sheet["sheet"]>>;
-let made: Awaited<ReturnType<Sheet["bench"]>>;
+let laid: ReturnType<Sheet["sheet"]> | undefined;
+let made: ReturnType<Sheet["bench"]> | undefined;
 let gone = false;
 let near: IntersectionObserver | undefined;
 
 async function quiet() {
-  if (document.readyState !== "complete") await new Promise((r) => addEventListener("load", r, { once: true }));
+  if (document.readyState !== "complete") await new Promise((r) => (addEventListener("load", r, { once: true }), setTimeout(r, 1500)));
   await new Promise<void>((r) => (window.requestIdleCallback ? requestIdleCallback(() => r(), { timeout: 500 }) : setTimeout(r, 50)));
 }
 
@@ -32,8 +32,8 @@ onMounted(() => {
     await quiet();
     const { sheet, bench } = await import("./sheet");
     if (gone) return;
-    if (on.includes(canvas.value!)) laid = await sheet(canvas.value!, cells.value, (i, at = foot.value) => ((picked.value = i), (foot.value = at)));
-    if (on.includes(pack.value!)) made = await bench(pack.value!, now, (open) => (opened.value = open));
+    if (on.includes(canvas.value!)) laid = sheet(canvas.value!, cells.value, (i, at = foot.value) => ((picked.value = i), (foot.value = at)));
+    if (on.includes(pack.value!)) made = bench(pack.value!, now, (open) => (opened.value = open));
     if (gone) stop();
   }, { rootMargin: "100px" });
   near.observe(canvas.value!);
