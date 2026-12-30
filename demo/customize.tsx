@@ -1,6 +1,6 @@
 import { StrictMode, createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
-import { DEFAULT_COLORS, DEFAULT_FIT, DEFAULT_FOIL, DEFAULT_INK, DEFAULT_LAYOUT, Stage, StageCard, VERSION, arcade, chrome, classic, deal, defineTheme, fan, finishOf, flagship, flip, paper, pile, playful, present, reveal, rise, stack, ticket, ticketLime, ticketViolet } from "@asamgx/foilpack";
+import { DEFAULT_ASPECT, DEFAULT_COLORS, DEFAULT_FIT, DEFAULT_FOIL, DEFAULT_INK, DEFAULT_LAYOUT, Stage, StageCard, VERSION, arcade, chrome, classic, deal, defineTheme, fan, finishOf, flagship, flip, paper, pile, playful, present, reveal, rise, stack, surfaceFor, ticket, themeFor, ticketLime, ticketViolet, RARITIES } from "@asamgx/foilpack";
 import type { CardContent, CardPose, MoveOptions, PackDesign, StageCardHandle, StageCardOptions, StageHandle, StageOptions, Theme } from "@asamgx/foilpack";
 import { dotGround } from "./examples/ground";
 import groundSource from "./examples/ground.ts?raw";
@@ -14,7 +14,7 @@ import { carousel } from "./examples/moves";
 import movesSource from "./examples/moves.ts?raw";
 import { CARDS, MARK, PICTURES, sceneMask } from "./sample";
 import { drawFlat, picture, printed, resolved, samePrint } from "./probe";
-import { fromAddress, toAddress, type Changes } from "./address";
+import { fromAddress, toAddress, type Backdrop, type Changes } from "./address";
 import type { Card, Look } from "./looks";
 import "./customize.css";
 
@@ -41,6 +41,9 @@ const EXAMPLES: Record<string, { what: string; source: string }> = {
   "Own card faces": { what: "front and back given directly, with no theme and no frame.", source: facesSource },
   "Own move": { what: "card.to() and card.room: your own lay-out. Open the pack, then press Run the move.", source: movesSource },
 };
+
+const NICE: Record<string, string> = { "Style's own": "As the style", holo: "Rainbow", film: "Thin film", ltr: "Left to right", rtl: "Right to left", auto: "Follow the page" };
+const nice = (o: string) => NICE[o] ?? o[0].toUpperCase() + o.slice(1);
 
 const Settings = createContext<{ set: Changes; put: (k: string, v: string | number | boolean | undefined) => void }>({ set: {}, put: () => {} });
 
@@ -122,18 +125,18 @@ function Colour({ k, label, def }: { k: string; label: string; def: string }) {
     </div>
   );
 }
-function Pick({ k, label, options, note }: { k: string; label: string; options: readonly string[]; note?: ReactNode }) {
+function Pick({ k, label, options, note, def = options[0], chips }: { k: string; label: string; options: readonly string[]; note?: ReactNode; def?: string; chips?: boolean }) {
   const { set, put } = useContext(Settings);
   const { off, row, told, describedBy } = useWhy(k);
-  const now = k in set ? String(set[k]) : options[0];
+  const now = k in set ? String(set[k]) : def;
   return (
-    <fieldset className={off ? "off" : undefined} disabled={off} aria-describedby={describedBy} {...row}>
+    <fieldset className={`${chips ? "chips" : "choice"}${off ? " off" : ""}`} disabled={off} aria-describedby={describedBy} {...row}>
       <legend>{label}</legend>
-      {options.map((o, i) => (
-        <button key={o} type="button" aria-pressed={o === now} onClick={() => put(k, i === 0 ? undefined : o)}>{o}</button>
+      {options.map((o) => (
+        <button key={o} type="button" data-chip={chips ? o : undefined} aria-pressed={o === now} onClick={() => put(k, o === def ? undefined : o)}>{chips ? <i /> : null}{nice(o)}</button>
       ))}
       {told}
-      {note && !off ? <p className="note" style={{ flexBasis: "100%" }}>{note}</p> : null}
+      {note && !off ? <p className="note">{note}</p> : null}
     </fieldset>
   );
 }
@@ -151,14 +154,80 @@ function Thumb({ look, light }: { look: Look; light: boolean }) {
 type Scene = "sealed" | "torn" | "cards";
 const Show = createContext<(scene: Scene) => void>(() => {});
 
-function Section({ title, hint, open, scene, children }: { title: string; hint?: string; open?: boolean; scene?: Scene; children: ReactNode }) {
+const Selected = createContext("");
+function Part({ name, title = name, scene, children }: { name: string; title?: string; scene?: Scene; children: ReactNode }) {
+  const selected = useContext(Selected);
   const show = useContext(Show);
+  if (selected !== name) return null;
   const bring = () => scene && show(scene);
   return (
-    <details open={open}>
-      <summary><span>{title}{hint ? <small>{hint}</small> : null}</span></summary>
-      <div className="body" onInputCapture={bring} onClickCapture={bring}>{children}</div>
+    <div className="part" onInputCapture={bring} onClickCapture={bring}>
+      <h2>{title}</h2>
+      {children}
+    </div>
+  );
+}
+
+function More({ label, keys, children }: { label: string; keys: RegExp; children: ReactNode }) {
+  const { set } = useContext(Settings);
+  const changed = Object.keys(set).filter((k) => keys.test(k)).length;
+  const [open] = useState(changed > 0);
+  return (
+    <details className="more" open={open}>
+      <summary><span>{label}</span>{changed ? <small>{changed} changed</small> : null}</summary>
+      <div className="part">{children}</div>
     </details>
+  );
+}
+
+function CardThumb({ theme, light, content, art, face }: { theme: Theme; light: boolean; content: CardContent; art: Card["art"]; face: StageCardOptions["front"] }) {
+  const at = useRef<HTMLCanvasElement>(null);
+  const [loaded, setLoaded] = useState(0);
+  const words = JSON.stringify(content);
+  useEffect(() => {
+    const canvas = at.current!;
+    const width = (canvas.width = 136);
+    const height = (canvas.height = 190);
+    const ctx = canvas.getContext("2d")!;
+    const own = face?.color;
+    if (typeof own === "function") return void (own as unknown as (c: CanvasRenderingContext2D, i: { width: number; height: number }) => void)(ctx, { width, height });
+    const t = themeFor(theme, light);
+    const colors = [0, 1, 2, 3].map((i) => t.colors[i] ?? t.colors[0]) as [string, string, string, string];
+    t.frame(ctx, { width, height, layer: "color", colors, ink: t.ink, foil: t.foil, font: t.fontFamily ?? "Helvetica Neue, Arial, sans-serif", mono: t.monoFamily ?? "ui-monospace, Menlo, monospace", content, art: picture(art, () => setLoaded((n) => n + 1)), hasArt: !!art, rarity: Math.max(0, RARITIES.indexOf(content.rarity ?? "common")), surface: surfaceFor("color") });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [theme, light, words, art, face, loaded]);
+  return <canvas ref={at} aria-hidden="true" />;
+}
+
+const PRINT = 210;
+const ON_PRINT = ["title", "kicker", "edition", "smallPrint", "lot"] as const;
+const SAID = { title: "title", kicker: "top left line", edition: "top right line", smallPrint: "small print", lot: "lot number" };
+function Print({ design, theme, light }: { design: PackDesign; theme: Theme | undefined; light: boolean }) {
+  const at = useRef<HTMLCanvasElement>(null);
+  const [loaded, setLoaded] = useState(0);
+  useEffect(() => {
+    const again = () => setLoaded((n) => n + 1);
+    drawFlat(at.current!, design, theme, light, PRINT * Math.min(2, window.devicePixelRatio || 1), { art: picture(design.art, again), artMask: null });
+  }, [design, theme, light, loaded]);
+  const layout = resolved(design, theme, light).draw ? false : design.layout;
+  const spots = layout === false ? [] : ON_PRINT.flatMap((k) => {
+    const moved = layout?.[k];
+    if (moved === false || (k === "lot" && design.lot === false)) return [];
+    const at = { ...DEFAULT_LAYOUT[k], ...moved };
+    const w = PRINT * (k === "title" ? 0.62 : 0.38);
+    const h = Math.max(22, at.size * PRINT * 1.8);
+    return [{ k, style: { width: w, height: h, left: at.x * PRINT - (at.align === "center" ? w / 2 : at.align === "right" ? w - 4 : 4), top: at.y * PRINT * DEFAULT_ASPECT - h * 0.68 } }];
+  });
+  return (
+    <>
+      <div className="print" style={{ width: PRINT }}>
+        <canvas ref={at} aria-hidden="true" />
+        {spots.map(({ k, style }) => (
+          <button key={k} type="button" className="spot" style={style} aria-label={`Edit the ${SAID[k]}`} onClick={() => document.getElementById(`words.${k}`)?.focus()} />
+        ))}
+      </div>
+      {spots.length ? <p className="note print-note">Click a word on the print to change it.</p> : null}
+    </>
   );
 }
 
@@ -185,22 +254,10 @@ function Meter() {
   return <span className="meter" ref={out}>measuring…</span>;
 }
 
-const WIDE = "(min-width: 900px) and (min-height: 480px)";
-function useWide() {
-  const [wide, setWide] = useState(() => matchMedia(WIDE).matches);
-  useEffect(() => {
-    const query = matchMedia(WIDE);
-    const read = () => setWide(query.matches);
-    query.addEventListener("change", read);
-    return () => query.removeEventListener("change", read);
-  }, []);
-  return wide;
-}
-
-const NEAR_WIDTH = 380;
+const NEAR_WIDTH = 440;
 function nearScale(c: StageCardHandle, tall: number, stageWidth: number) {
   const { width, height, card } = c.room;
-  return Math.min((height * 0.8) / (card * tall), (width * 0.86) / card, (NEAR_WIDTH * width) / (stageWidth * card));
+  return Math.min((height * 0.68) / (card * tall), (width * 0.86) / card, (NEAR_WIDTH * width) / (stageWidth * card));
 }
 
 function grid(count: number, room: { width: number; height: number; card: number }, tall: number): Partial<CardPose>[] {
@@ -230,9 +287,8 @@ const asProps = (o: Record<string, unknown>) =>
     .join("\n");
 
 const SLOTS = Object.keys(DEFAULT_LAYOUT) as (keyof typeof DEFAULT_LAYOUT)[];
-const RARITIES = ["common", "uncommon", "rare", "epic", "legendary"];
 const TITLES = ["First Light", "Night Shift", "Summit", "Low Tide", "Encore", "Long Road", "Home", "Detour", "Overtime", "Reset", "Second Wind", "Afterglow"];
-const SWATCHES = ["Ground", "Ground 2", "Accent", "Accent 2"];
+const SWATCHES = ["Ground", "Second ground", "Accent", "Second accent"];
 const WORDS = ["title", "kicker", "edition", "smallPrint", "note", "lot"];
 const LOGOS = ["Sample mark", "None"];
 const LOGO_MODES = ["stroke", "fill"];
@@ -272,7 +328,26 @@ function probes(s: Changes, slot: (typeof SLOTS)[number]): [string, Value[]][] {
   ];
 }
 const PRINTED = /^(words\.|logo|stamp$|fontFamily$|monoFamily$|colors\.|ink$|foil$|glow|pattern$|finish|art$|artMask$|layout|aspect$|seed$|control$)/;
-const FINE = /^(layout|creases\.|seed$|control$|tear|openThreshold$|open$|dropOnOpen$|shape\.|aspect$|fit$|motion\.|reducedMotion$|idle$|hint$|interactive$|paused$|hidden$|light\.|move\.)/;
+const PARTS: { name: string; scene?: Scene; keys: RegExp }[] = [
+  { name: "Style", keys: /^scheme$/ },
+  { name: "Words", scene: "sealed", keys: /^(words\.|fontFamily$|monoFamily$|label$|layout)/ },
+  { name: "Colours", scene: "sealed", keys: /^(colors\.|ink$|foil$|glow|pattern$)/ },
+  { name: "Logo and picture", scene: "sealed", keys: /^(logo|stamp$|art$|artMask$)/ },
+  { name: "Foil", scene: "sealed", keys: /^(finish|creases\.|seed$)/ },
+  { name: "Tear", scene: "torn", keys: /^(tear|control$|openThreshold$|open$|dropOnOpen$)/ },
+  { name: "Shape", scene: "sealed", keys: /^(shape\.|aspect$|fit$)/ },
+  { name: "Motion", keys: /^(motion\.|reducedMotion$|idle$|hint$|interactive$|paused$|hidden$)/ },
+  { name: "Light", keys: /^light\./ },
+  { name: "Backdrop", keys: /^$/ },
+];
+const BACKDROPS: Record<Backdrop, { name: string; near: string; far: string }> = {
+  slate: { name: "Slate blue", near: "#6f86a6", far: "#34475f" },
+  rose: { name: "Clay rose", near: "#c58d88", far: "#8a4f50" },
+  moss: { name: "Moss", near: "#7e9a83", far: "#3f5a49" },
+  white: { name: "White", near: "#ffffff", far: "#d3d8df" },
+  black: { name: "Black", near: "#33363d", far: "#0c0d10" },
+};
+const SAMPLES = ["Evening", "Night", "Dusk"];
 function whenIdle(step: (left: () => number) => void) {
   const budget = () => {
     const from = performance.now();
@@ -307,12 +382,17 @@ function App() {
   const [shown, setShown] = useState(-1);
   const [extra, setExtra] = useState<Look[]>([]);
   const [fonts, setFonts] = useState(false);
-  const [upload, setUpload] = useState<{ pack?: string; card?: string }>({});
+  const [upload, setUpload] = useState<Record<string, string>>({});
+  const [selected, setSelected] = useState("Style");
+  const [phase, setPhase] = useState<"sealed" | "torn" | "cards">("sealed");
+  const [linked, setLinked] = useState(false);
   const [copied, setCopied] = useState(false);
-  const [held, setHeld] = useState(false);
+  const [held, setHeld] = useState<number | undefined>();
   const [loadedPictures, setLoadedPictures] = useState(0);
   const opened = useRef(false);
-  const fanned = useRef(false);
+  const risen = useRef(false);
+  const opening = useRef(0);
+  const lastLayOut = useRef<"fan" | "wide" | "pile" | "grid">("fan");
   const onceOpen = useRef<(() => unknown) | null>(null);
 
   useEffect(() => {
@@ -342,26 +422,20 @@ function App() {
   const copyLink = () => {
     keepAddress();
     const left = Object.values(set).includes("Your picture") ? " A picture chosen from this device is not part of it." : "";
-    navigator.clipboard?.writeText(location.href).then(() => setSaid(`Link to this design copied.${left}`), () => setSaid("The link is in the address bar; it could not be copied from here."));
+    navigator.clipboard?.writeText(location.href).then(() => (setSaid(`Link to this design copied.${left}`), setLinked(true), setTimeout(() => setLinked(false), 1500)), () => setSaid("The link is in the address bar; it could not be copied from here."));
   };
 
   const LOOKS = useMemo(() => [...BUILT_IN, ...extra], [extra]);
   const L = LOOKS.find((l) => l.label === look) ?? BUILT_IN[1];
   const n = L.deck ? L.deck.length : (num("count") ?? 5);
   const cards = () => stage.current?.cards ?? [];
-  const previewFit = useWide() ? DEFAULT_FIT : 0.46;
 
+  const backdrop = BACKDROPS[page];
   const pageLight = useMemo(() => {
-    if (!L.page) return page === "Light page";
+    if (!L.page) return page === "white";
     const [r, g, b] = [1, 3, 5].map((i) => parseInt(L.page!.slice(i, i + 2), 16));
     return r * 0.3 + g * 0.6 + b * 0.1 > 140;
   }, [page, L]);
-  useEffect(() => {
-    const root = document.documentElement;
-    if (L.page) root.style.setProperty("--bg", L.page);
-    else root.style.removeProperty("--bg");
-    root.dataset.theme = pageLight ? "light" : "dark";
-  }, [pageLight, L]);
 
   const baseColours = L.theme?.colors ?? DEFAULT_COLORS;
   const designFrom = (set: Changes): PackDesign => {
@@ -390,7 +464,7 @@ function App() {
     if (numbers) d.finish = numbers;
     else if (has("finishName")) d.finish = str("finishName") as PackDesign["finish"];
     if (str("art") === "Sample picture") d.art = PICTURES[0];
-    if (str("art") === "Your picture" && upload.pack) d.art = upload.pack;
+    if (str("art") === "Your picture" && upload.art) d.art = upload.art;
     if (d.art && str("artMask") === "Sample foil") d.artMask = sceneMask;
     if (str("layout") === "None of it") d.layout = false;
     else {
@@ -409,7 +483,7 @@ function App() {
     return d;
   };
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const design = useMemo(() => designFrom(set), [set, L, n, upload.pack, example, fonts]);
+  const design = useMemo(() => designFrom(set), [set, L, n, upload.art, example, fonts]);
 
   const stageProps: Partial<StageOptions> = {
     theme: L.theme,
@@ -425,10 +499,10 @@ function App() {
     dropOnOpen: str("dropOnOpen") === "Wrapper stays" ? false : undefined,
     label: str("label"),
     seed: num("seed"),
-    open: num("open") ?? (held ? 0.55 : undefined),
+    open: num("open") ?? held,
     openThreshold: num("openThreshold"),
     aspect: num("aspect"),
-    fit: num("fit") ?? previewFit,
+    fit: num("fit") ?? DEFAULT_FIT,
     ...L.stage,
     cardWidth: num("cardWidth") ?? L.stage?.cardWidth,
     cardAspect: num("cardAspect") ?? L.stage?.cardAspect,
@@ -465,18 +539,20 @@ function App() {
       const base = CARDS[i % CARDS.length];
       const content: CardContent = {
         ...base,
-        title: i === 0 ? (str("card.title") ?? TITLES[0]) : TITLES[i],
-        kicker: i === 0 ? (str("card.kicker") ?? base.kicker) : base.kicker,
-        text: i === 0 ? (str("card.text") ?? base.text) : base.text,
+        title: str(`cards.${i}.title`) ?? TITLES[i],
+        kicker: str(`cards.${i}.kicker`) ?? base.kicker,
+        text: str(`cards.${i}.text`) ?? base.text,
         number: `${String(i + 1).padStart(2, "0")} / ${n}`,
-        rarity: rarity && rarity !== "Mixed" ? rarity : RARITIES[i % 5],
+        rarity: str(`cards.${i}.rarity`) ?? rarity ?? RARITIES[i % 5],
         logo: MARK,
       };
-      const art = picture === "No pictures" ? undefined : picture === "Your picture" && upload.card ? upload.card : PICTURES[i % PICTURES.length];
-      return { content, art, artMask: art && str("card.artMask") !== "Off" && picture !== "Your picture" && i % 3 === 0 ? sceneMask : undefined };
+      const own = str(`cards.${i}.art`);
+      const shared = picture === "No pictures" ? undefined : picture === "Your picture" && upload["card.art"] ? upload["card.art"] : PICTURES[i % PICTURES.length];
+      const art = own === "None" ? undefined : own === "Your picture" && upload[`cards.${i}.art`] ? upload[`cards.${i}.art`] : own && SAMPLES.includes(own) ? PICTURES[SAMPLES.indexOf(own)] : shared;
+      return { content, art, artMask: art && PICTURES.includes(art) && str("card.artMask") !== "Off" && i % 3 === 0 ? sceneMask : undefined };
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [n, L, set, upload.card]);
+  }, [n, L, set, upload]);
 
   const tall = num("cardAspect") ?? 1.4;
 
@@ -513,7 +589,7 @@ function App() {
       stopped = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [printedFrom, L, n, upload.pack, example, fonts, slot, lit, cardTheme, loadedPictures]);
+  }, [printedFrom, L, n, upload.art, example, fonts, slot, lit, cardTheme, loadedPictures]);
 
   const why = (k: string): string | undefined => {
     if (ignored.has(k)) {
@@ -541,50 +617,73 @@ function App() {
     if (idleOff && ["motion.sway", "motion.float", "hint"].includes(k)) return WHY.idleOff;
     if (fixedPack && ["hint", "openThreshold"].includes(k)) return WHY.fixedPack;
     if (orbit && ["motion.tilt", "openThreshold"].includes(k)) return WHY.orbit;
-    if (example === "Own card faces" && ["card.title", "card.kicker", "card.text", "card.art", "card.artMask"].includes(k)) return WHY.faces;
+    if (example === "Own card faces" && (/^cards\.\d+\./.test(k) || ["card.art", "card.artMask"].includes(k))) return WHY.faces;
     return undefined;
   };
   const move: MoveOptions = { stiffness: num("move.stiffness"), damping: num("move.damping") };
-  const layOut = async (how: "fan" | "wide" | "pile" | "grid" | "own") => {
+  const layOut = async (how: "fan" | "wide" | "pile" | "grid" | "own", stagger = num("move.stagger")) => {
     setShown(-1);
-    fanned.current = true;
+    if (how !== "own") lastLayOut.current = how;
     const room = cards()[0]?.room ?? { width: 2.6, height: 3.5, card: 0.86 };
-    if (how === "fan") await fan(cards(), { stagger: num("move.stagger") });
-    if (how === "wide") await fan(cards(), { spread: 1.5 / Math.max(1, n - 1), radius: room.width * 0.42, scale: Math.min(0.5, room.width * 0.17), y: 0.1, stagger: num("move.stagger") });
-    if (how === "pile") await pile(cards(), { scale: 0.5, stagger: num("move.stagger") });
-    if (how === "grid") await deal(cards(), grid(n, room, tall), { stagger: num("move.stagger") });
+    if (how === "fan") await fan(cards(), { stagger });
+    if (how === "wide") await fan(cards(), { spread: 1.5 / Math.max(1, n - 1), radius: room.width * 0.42, scale: Math.min(0.5, room.width * 0.17), y: 0.1, stagger });
+    if (how === "pile") await pile(cards(), { scale: 0.5, stagger });
+    if (how === "grid") await deal(cards(), grid(n, room, tall), { stagger });
     if (how === "own") await carousel(cards());
+  };
+  const bringForward = (i: number) => {
+    const c = cards()[i];
+    if (!c) return;
+    void layOut(lastLayOut.current, 0);
+    setShown(i);
+    const { title, rarity } = deck[i].content ?? {};
+    setSaid(`${title || `Card ${i + 1}`}${rarity ? `, ${rarity}` : ""}. Tap it to turn it over.`);
+    const scale = nearScale(c, stageProps.cardAspect ?? 1.4, document.querySelector(".view")!.clientWidth);
+    return str("move.bring") === "reveal" ? reveal(c, { scale, y: 0.06 }) : present(c, { scale, y: 0.06 });
   };
   const turnOver = (c: StageCardHandle) => {
     const spring = L.turn ?? (move.stiffness || move.damping ? move : undefined);
     return spring ? c.to({ rotY: (Math.round(c.pose.rotY / Math.PI) + 1) * Math.PI }, spring) : flip(c);
   };
   const withCards = (run: () => unknown) => {
-    if (opened.current) return void run();
+    if (risen.current) return void run();
     onceOpen.current = run;
-    setHeld(false);
-    stage.current?.open();
+    setHeld(undefined);
+    if (!opened.current) stage.current?.open();
   };
   const show = (scene: Scene) => void setTimeout(() => bringTo(scene));
   const bringTo = (scene: Scene) => {
     if (scene === "torn") {
       if (opened.current) sealAgain();
-      setHeld(true);
-      setSaid("Held half torn so tear settings show. Press Seal again to let go.");
-    } else if (held) {
-      setHeld(false);
+      setHeld((v) => v ?? 0.55);
+      setPhase("torn");
+      setSaid("Held half torn, so you can see the tear.");
     }
-    if (scene === "cards" && !opened.current) {
-      setHeld(false);
-      stage.current?.open();
-    }
-    if (scene === "sealed" && opened.current) sealAgain();
+    if (scene === "cards" && !opened.current) withCards(() => layOut(lastLayOut.current));
+    if (scene === "sealed" && (opened.current || held !== undefined)) sealAgain();
+  };
+  const pick = (part: string, scene?: Scene) => {
+    setSelected(part);
+    if (scene) bringTo(scene);
+  };
+  const pickCard = (i: number) => {
+    setSelected(`Card ${i}`);
+    if (shown !== i) withCards(() => bringForward(i));
+  };
+  const tearTo = (v: number) => {
+    if (v >= 0.95) return withCards(() => layOut(lastLayOut.current));
+    if (opened.current) sealAgain();
+    setHeld(v || undefined);
+    setPhase(v ? "torn" : "sealed");
+    setSaid(v ? "Held where you left it." : HOW);
   };
   const sealAgain = (message = HOW) => {
     onceOpen.current = null;
-    fanned.current = false;
+    risen.current = false;
+    opening.current++;
     setShown(-1);
-    setHeld(false);
+    setPhase("sealed");
+    setHeld(undefined);
     opened.current = false;
     stage.current?.reset();
     stack(cards());
@@ -596,20 +695,20 @@ function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [n]);
 
-  const pickFile = (which: "pack" | "card") => (e: React.ChangeEvent<HTMLInputElement>) => {
+  const pickFile = (k: string) => (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    setUpload((u) => ({ ...u, [which]: URL.createObjectURL(file) }));
-    put(which === "pack" ? "art" : "card.art", "Your picture");
+    setUpload((u) => ({ ...u, [k]: URL.createObjectURL(file) }));
+    put(k, "Your picture");
   };
 
   const code = useMemo(() => {
-    const { fit: _f, ...rest } = stageProps;
+    const { fit: _f, open: _o, ...rest } = stageProps;
     const shownDesign = { ...design };
     if (typeof shownDesign.art === "string" && shownDesign.art.length > 60) shownDesign.art = "/your-picture.jpg";
     if (typeof shownDesign.artMask === "string") shownDesign.artMask = "/your-picture-foil.png";
     const cardShown = Object.fromEntries(Object.entries(cardProps).filter(([, v]) => v !== undefined));
-    return `<Stage\n${asProps({ ...rest, fit: has("fit") ? num("fit") : undefined, design: shownDesign })}\n>\n  <StageCard\n${asProps({ theme: cardTheme, content: "{ title, kicker, number, rarity, text, facts }", art: "/card-picture.jpg", ...cardShown })
+    return `<Stage\n${asProps({ ...rest, open: num("open"), fit: has("fit") ? num("fit") : undefined, design: shownDesign })}\n>\n  <StageCard\n${asProps({ theme: cardTheme, content: "{ title, kicker, number, rarity, text, facts }", art: "/card-picture.jpg", ...cardShown })
       .split("\n")
       .map((l) => "  " + l)
       .join("\n")
@@ -618,304 +717,374 @@ function App() {
   }, [set, design, L, example]);
 
   const changed = Object.keys(set).length;
-  const fineChanged = Object.keys(set).filter((k) => FINE.test(k)).length + (example === "None" ? 0 : 1);
   const slotDefault = DEFAULT_LAYOUT[slot];
+  const cardAt = /^Card (\d+)$/.exec(selected);
+  const card = cardAt ? Math.min(Number(cardAt[1]), n - 1) : -1;
+  const nowAt = (part: string, keys: RegExp) => {
+    const k = Object.keys(set).filter((key) => keys.test(key)).length;
+    return part === "Style" ? look : k ? `${k} changed` : "";
+  };
+  const file = (k: string) => (
+    <label className={why(k) ? "file off" : "file"}>
+      Choose a picture from this device
+      <input type="file" accept="image/*" disabled={!!why(k)} onChange={pickFile(k)} />
+    </label>
+  );
+  const actions = (
+    <>
+      <button type="button" onClick={copyLink}>{linked ? "Copied" : "Copy link"}</button>
+      <button type="button" className="go" aria-pressed={selected === "Code"} onClick={() => pick("Code")}>Get the code</button>
+    </>
+  );
 
   return (
     <Settings.Provider value={{ set, put }}>
       <Show.Provider value={show}>
       <Why.Provider value={why}>
+      <Selected.Provider value={card >= 0 ? "Card" : selected}>
       <style>{ONCE}</style>
-      <div className="split">
-      <div className="top">
-        <Stage
-          ref={stage}
-          className="view"
-          {...stageProps}
-          design={design}
-          onTearStart={() => setSaid("Keep pulling across to tear it open.")}
-          onTearEnd={(will) => setSaid(will ? "Far enough: it opens by itself." : "Let go too early, so it closed again. Pull further across.")}
-          onOpen={async () => {
-            opened.current = true;
-            setSaid("Open. Tap a card to bring it forward, tap again to turn it.");
-            await rise(cards(), L.rise);
-            const next = onceOpen.current;
-            onceOpen.current = null;
-            await (next ? next() : layOut("fan"));
-          }}
-          onContext={(ok) => setSaid(ok ? "Graphics are back." : "This browser cannot draw the pack in 3D right now, so it shows a flat picture and no cards.")}
-        >
-          {deck.map((d, i) => (
-            <StageCard key={i} theme={cardTheme} content={d.content} art={d.art} artMask={d.artMask} {...cardProps} interactive={str("card.interactive") !== "Off"}>
-              <button
-                type="button"
-                className="tap"
-                aria-label={d.content?.title ?? `Card ${i + 1}`}
-                onClick={async () => {
-                  const c = cards()[i];
-                  if (shown === i) return void turnOver(c);
-                  setShown(i);
-                  setSaid(`${d.content?.title ?? "Card"}${d.content?.rarity ? `, ${d.content.rarity}` : ""}. Tap again to turn it over.`);
-                  const scale = nearScale(c, stageProps.cardAspect ?? 1.4, document.querySelector(".view")!.clientWidth);
-                  await (str("move.bring") === "reveal" ? reveal(c, { scale }) : present(c, { scale }));
-                }}
-              />
-            </StageCard>
-          ))}
-        </Stage>
-        <div className="bar">
-          <button type="button" className="go" onClick={() => stage.current?.open()}>Open</button>
-          <button type="button" onClick={() => sealAgain("Sealed again. Tear it along its top, or tap it.")}>Seal again</button>
-          <button type="button" onClick={() => withCards(() => layOut("fan"))}>Fan</button>
-          <button type="button" onClick={() => withCards(() => layOut("wide"))}>Wide fan</button>
-          <button type="button" onClick={() => withCards(() => layOut("pile"))}>Pile</button>
-          <button type="button" onClick={() => withCards(() => layOut("grid"))}>Grid</button>
-          <button type="button" onClick={() => withCards(async () => {
-            if (!fanned.current) await layOut("fan");
-            cards().forEach((c) => void turnOver(c));
-          })}>Turn all</button>
-          <Meter />
-        </div>
-      </div>
-
-      <div className="panel">
-        <h1>foilpack playground</h1>
-        <p className="note" aria-live="polite">{said}</p>
-        <p className="note" style={{ marginTop: 6 }}>
-          {changed ? `${changed} setting${changed === 1 ? "" : "s"} changed (shown in colour). ` : "Nothing changed yet: this is what the library does by itself. "}
-          {changed ? <button type="button" className="undo" onClick={() => setSet({})}>Reset all</button> : null}{" "}
-          <button type="button" className="undo" onClick={copyLink}>Copy link</button>
-        </p>
-        <p className="note" style={{ marginTop: 6 }}>The page address always holds this design, so a copied link opens it as it is now.</p>
-
-        <Section title="Style" hint={look} open>
-          <fieldset className="styles">
-            <legend>Start from</legend>
-            {LOOKS.map((l) => (
-              <button key={l.label} type="button" className="style" aria-pressed={l.label === look} onClick={() => setLook(l.label)}>
-                <Thumb look={l} light={lit} />
-                {l.label}
+      <div className="app" style={L.page ? { backgroundColor: L.page } : { backgroundColor: page === "white" ? "#eef0f3" : backdrop.far, backgroundImage: `radial-gradient(70% 80% at 48% 42%, ${backdrop.near}, ${backdrop.far})` }}>
+        <nav className="list" aria-label="Parts of the design">
+          <h1>foilpack</h1>
+          <div>
+            {PARTS.map(({ name, scene, keys }) => (
+              <button key={name} type="button" aria-pressed={selected === name} onClick={() => pick(name, scene)}>
+                {name}
+                <small>{name === "Backdrop" ? <i style={{ background: L.page ?? backdrop.near }} /> : nowAt(name, keys)}</small>
               </button>
             ))}
-            <p className="note" style={{ flexBasis: "100%" }}>{L.from}</p>
-          </fieldset>
-          {L.page ? null : (
-            <fieldset>
-              <legend>Page behind it</legend>
-              {(["Dark page", "Light page"] as const).map((p) => (
-                <button key={p} type="button" aria-pressed={p === page} onClick={() => setPage(p)}>{p}</button>
+          </div>
+          <h2>Cards inside</h2>
+          <div className="deck">
+            <button type="button" aria-pressed={selected === "All cards"} onClick={() => pick("All cards", "cards")}>All cards<small>{nowAt("All cards", /^(count$|card[A-Z.]|cardFinish|move\.)/)}</small></button>
+            {deck.map((d, i) => (
+              <button key={i} type="button" aria-pressed={card === i} onClick={() => pickCard(i)}>
+                <CardThumb theme={cardTheme} light={lit} content={d.content ?? {}} art={d.art} face={cardProps.front} />
+                <span>{d.content?.title || `Card ${i + 1}`}<small>{d.content?.rarity}</small></span>
+              </button>
+            ))}
+          </div>
+          <h2>For developers</h2>
+          <div>
+            <button type="button" aria-pressed={selected === "Code examples"} onClick={() => pick("Code examples")}>Code examples<small>{example === "None" ? "" : example}</small></button>
+          </div>
+          <p className="about"><Meter /><br />foilpack {VERSION}</p>
+        </nav>
+
+        <div className={pageLight ? "mid on-light" : "mid"}>
+          <Stage
+            ref={stage}
+            className="view"
+            {...stageProps}
+            design={design}
+            onTearStart={() => setSaid("Keep pulling across to tear it open.")}
+            onTearEnd={(will) => setSaid(will ? "Far enough: it opens by itself." : "Let go too early, so it closed again. Pull further across.")}
+            onOpen={async () => {
+              const mine = ++opening.current;
+              opened.current = true;
+              setHeld(undefined);
+              setPhase("cards");
+              setSaid("Open. Tap a card to bring it forward, tap again to turn it.");
+              await rise(cards(), L.rise);
+              if (mine !== opening.current) return;
+              risen.current = true;
+              const next = onceOpen.current;
+              onceOpen.current = null;
+              await (next ? next() : layOut("fan"));
+            }}
+            onContext={(ok) => setSaid(ok ? "Graphics are back." : "This browser cannot draw the pack in 3D right now, so it shows a flat picture and no cards.")}
+          >
+            {deck.map((d, i) => (
+              <StageCard key={i} theme={cardTheme} content={d.content} art={d.art} artMask={d.artMask} {...cardProps} interactive={str("card.interactive") !== "Off"}>
+                <button type="button" className="tap" aria-label={d.content?.title || `Card ${i + 1}`} onClick={() => (shown === i ? void turnOver(cards()[i]) : pickCard(i))} />
+              </StageCard>
+            ))}
+          </Stage>
+          <p className="said" aria-live="polite">{said}</p>
+          <div className="actions over">{actions}</div>
+          <div className="play">
+            {phase === "cards" ? (
+              <div className={shown < 0 ? "moves" : "moves near"} role="group" aria-label="Lay the cards out">
+                <button type="button" onClick={() => withCards(() => layOut("fan"))}>Fan</button>
+                <button type="button" onClick={() => withCards(() => layOut("wide"))}>Wide fan</button>
+                <button type="button" onClick={() => withCards(() => layOut("pile"))}>Pile</button>
+                <button type="button" onClick={() => withCards(() => layOut("grid"))}>Grid</button>
+                <button type="button" onClick={() => withCards(() => cards().forEach((c) => void turnOver(c)))}>Turn all</button>
+              </div>
+            ) : null}
+            <div className="time" role="group" aria-label="The opening, step by step">
+              <button type="button" aria-pressed={phase === "sealed"} onClick={() => sealAgain()}>Sealed</button>
+              <div className="tearing" data-on={phase === "torn"}>
+                <label htmlFor="tearing">Tear</label>
+                <input id="tearing" type="range" min={0} max={0.95} step={0.01} value={phase === "cards" ? 0.95 : (held ?? 0)} onChange={(e) => tearTo(Number(e.target.value))} />
+              </div>
+              <button type="button" aria-pressed={phase === "cards" && shown < 0} onClick={() => withCards(() => layOut(lastLayOut.current))}>Cards out</button>
+              <button type="button" aria-pressed={phase === "cards" && shown >= 0} onClick={() => pickCard(Math.max(0, card))}>One card</button>
+            </div>
+          </div>
+        </div>
+
+        <section className="settings" aria-label="Settings">
+          <Part name="Style">
+            <fieldset className="styles">
+              <legend>Start from</legend>
+              {LOOKS.map((l) => (
+                <button key={l.label} type="button" className="style" aria-pressed={l.label === look} onClick={() => setLook(l.label)}>
+                  <Thumb look={l} light={lit} />
+                  {l.label}
+                </button>
               ))}
             </fieldset>
-          )}
-          <Pick k="scheme" label="scheme" options={["auto", "dark", "light"]} note="auto: styles with a light look (Default, Flagship) use it on a light page." />
-        </Section>
+            {L.from === "Built in" ? null : <p className="note">{L.from}</p>}
+            <Pick k="scheme" label="Light or dark look" options={["auto", "dark", "light"]} note="Default and Flagship have a light look, used on a light page." />
+          </Part>
 
-        <Section title="Words on the pack" hint="design.title, kicker…" scene="sealed">
-          <Text k="words.title" label="title" def="Unwrapped" />
-          <Text k="words.kicker" label="kicker" def="Series 01" />
-          <Text k="words.edition" label="edition" def="2026" />
-          <Text k="words.smallPrint" label="smallPrint" def={`${n} stories inside`} />
-          <Text k="words.note" label="note" def="Tear here. One year in cards." />
-          <Text k="words.lot" label="lot" def="Lot 0001" />
-          <p className="note">An empty lot removes it.</p>
-          <Text k="fontFamily" label="fontFamily" def="Helvetica Neue, Arial, sans-serif" />
-          <Text k="monoFamily" label="monoFamily" def="ui-monospace, Menlo, monospace" />
-          <Text k="label" label="label (for screen readers)" def="Open the pack" />
-        </Section>
+          <Part name="Words" scene="sealed">
+            <Print design={design} theme={L.theme} light={lit} />
+            <Text k="words.title" label="Title" def="Unwrapped" />
+            <Text k="words.kicker" label="Top left" def="Series 01" />
+            <Text k="words.edition" label="Top right" def="2026" />
+            <Text k="words.smallPrint" label="Small print" def={`${n} stories inside`} />
+            <Text k="words.note" label="Note" def="Tear here. One year in cards." />
+            <Text k="words.lot" label="Lot number (empty removes it)" def="Lot 0001" />
+            <More label="Fonts and screen readers" keys={/^(fontFamily|monoFamily|label)$/}>
+              <Text k="fontFamily" label="Font" def="Helvetica Neue, Arial, sans-serif" />
+              <Text k="monoFamily" label="Font for small technical text" def="ui-monospace, Menlo, monospace" />
+              <Text k="label" label="What a screen reader calls the pack" def="Open the pack" />
+            </More>
+            <More label="Layout" keys={/^layout/}>
+              <Pick k="layout" label="The built-in pieces" options={LAYOUTS} />
+              <fieldset className="choice">
+                <legend>Piece to move</legend>
+                {SLOTS.map((s) => (
+                  <button key={s} type="button" aria-pressed={s === slot} onClick={() => setSlot(s)}>{s === "smallPrint" ? "Small print" : nice(s)}</button>
+                ))}
+              </fieldset>
+              <Pick key={slot + "o"} k={`layout.${slot}.off`} label="This piece" options={["Shown", "Removed"]} />
+              <Num key={slot + "x"} k={`layout.${slot}.x`} label="Across" min={0} max={1} def={slotDefault.x} />
+              <Num key={slot + "y"} k={`layout.${slot}.y`} label="Down" min={0} max={1} def={slotDefault.y} />
+              <Num key={slot + "s"} k={`layout.${slot}.size`} label="Size" min={0.01} max={slot === "mark" || slot === "rule" ? 1 : 0.3} def={slotDefault.size} />
+              <Pick key={slot + "a"} k={`layout.${slot}.align`} label="Aligned" options={ALIGNS} />
+              <p className="note">Positions are shares of the pack's width and height.</p>
+            </More>
+          </Part>
 
-        <Section title="Colours" hint="design.colors, ink, foil, glow" scene="sealed">
-          {SWATCHES.map((name, i) => (
-            <Colour key={i} k={`colors.${i}`} label={`colors[${i}] ${name}`} def={/^#[0-9a-f]{6}$/i.test(baseColours[i] ?? "") ? baseColours[i] : "#888888"} />
-          ))}
-          <Colour k="ink" label="ink" def={L.theme?.ink ?? DEFAULT_INK} />
-          <Colour k="foil" label="foil" def={L.theme?.foil ?? DEFAULT_FOIL} />
-          <div onInputCapture={() => show("torn")}><Colour k="glow.color" label="glow" def="#fff1c9" /></div>
-          <Pick k="glow" label="Light behind the pack as it opens" options={["On", "Off"]} />
-          <p className="note">colors[0] is the ground. colors[1] is the band, split or stripes of the ground pattern, so it shows once a pattern other than plain is chosen. colors[2] and colors[3] are used by the colour strip and by card frames. The glow shows while the pack is being torn. Colours you set are never swapped for the page's light or dark look.</p>
-        </Section>
+          <Part name="Colours" scene="sealed">
+            <div className="inks">
+              {SWATCHES.map((name, i) => (
+                <Colour key={i} k={`colors.${i}`} label={name} def={/^#[0-9a-f]{6}$/i.test(baseColours[i] ?? "") ? baseColours[i] : "#888888"} />
+              ))}
+              <Colour k="ink" label="Print" def={L.theme?.ink ?? DEFAULT_INK} />
+              <Colour k="foil" label="Metal" def={L.theme?.foil ?? DEFAULT_FOIL} />
+            </div>
+            <p className="note">The second ground shows with a band, split or stripes. The accents are used by the colour strip and the card frames. Colours you set stay the same on light and dark pages.</p>
+            <Pick k="pattern" label="Ground" options={PATTERNS} />
+            <More label="Light from inside the pack" keys={/^glow/}>
+              <Pick k="glow" label="As the pack opens" options={["On", "Off"]} />
+              <div className="inks" onInputCapture={() => show("torn")}><Colour k="glow.color" label="Glow" def="#fff1c9" /></div>
+            </More>
+          </Part>
 
-        <Section title="Mark, ground and picture" hint="logo, stamp, pattern, art" scene="sealed">
-          <Pick k="logo" label="logo" options={LOGOS} />
-          <Pick k="logo.mode" label="logo.mode" options={LOGO_MODES} />
-          <Num k="logo.strokeWidth" label="logo.strokeWidth" min={2} max={14} step={1} def={6} />
-          <Pick k="stamp" label="stamp: what is pressed in metal" options={STAMPS} />
-          <Pick k="pattern" label="pattern" options={PATTERNS} />
-          <Pick k="art" label="art: a picture across the pack" options={upload.pack ? [...ARTS, "Your picture"] : ARTS} />
-          <label className={why("art") ? "file off" : "file"} style={{ justifySelf: "start" }}>
-            Choose a picture from this device
-            <input type="file" accept="image/*" disabled={!!why("art")} onChange={pickFile("pack")} />
-          </label>
-          <Pick k="artMask" label="artMask: foil on the picture" options={MASKS} note="A mask says what the picture is made of: red is bare metal, green rainbow foil, blue raised." />
-        </Section>
+          <Part name="Logo and picture" scene="sealed">
+            <Pick k="logo" label="Logo" options={LOGOS} />
+            <Pick k="logo.mode" label="Drawn as" options={LOGO_MODES} />
+            <Num k="logo.strokeWidth" label="Line width" min={2} max={14} step={1} def={6} />
+            <Pick k="stamp" label="Pressed in metal" options={STAMPS} />
+            <Pick k="art" label="Picture across the pack" options={upload.art ? [...ARTS, "Your picture"] : ARTS} />
+            {file("art")}
+            <Pick k="artMask" label="Foil on the picture" options={MASKS} note="A mask picture says what each part is made of: red is bare metal, green rainbow foil, blue raised." />
+          </Part>
 
-        <Section title="Finish" hint="design.finish" scene="sealed">
-          <Pick k="finishName" label="By name" options={["Style's own", "metal", "holo", "gloss", "satin", "film"]} />
-          <p className="note">Or by numbers. Moving any of these takes over from the name.</p>
-          <Num k="finish.metal" label="metal" min={0} max={1} def={1} />
-          <Num k="finish.holo" label="holo" min={0} max={1} def={0} />
-          <Num k="finish.coat" label="coat" min={0} max={1} def={0.6} />
-          <Num k="finish.rough" label="rough" min={0} max={1} def={0.34} />
-        </Section>
+          <Part name="Foil" scene="sealed">
+            <Pick k="finishName" label="Material" chips options={["Style's own", "metal", "holo", "gloss", "satin", "film"]} />
+            <Num k="creases.amount" label="Creases" min={0} max={2} def={1} />
+            <Num k="creases.size" label="Size of the folds" min={0.5} max={2} def={1} />
+            <Num k="seed" label="Pattern of creases" min={1} max={60} step={1} def={1} />
+            <p className="note">Each number is a different set of creases and a different tear line.</p>
+            <More label="Mix your own material" keys={/^finish\./}>
+              <p className="note">Moving any of these takes over from the material above.</p>
+              <Num k="finish.metal" label="Metal" min={0} max={1} def={1} />
+              <Num k="finish.holo" label="Rainbow" min={0} max={1} def={0} />
+              <Num k="finish.coat" label="Lacquer" min={0} max={1} def={0.6} />
+              <Num k="finish.rough" label="Roughness" min={0} max={1} def={0.34} />
+            </More>
+            <More label="Sealed ends" keys={/^creases\.(pleats|ribs)$/}>
+              <Num k="creases.pleats" label="Pleats" min={0} max={2} def={1} />
+              <Num k="creases.ribs" label="Ribs" min={0} max={2} def={1} />
+            </More>
+          </Part>
 
-        <Section title="Cards" hint="StageCard, cardWidth…" scene="cards">
-          {L.deck ? <p className="note">This style brings its own five cards and words.</p> : (
-            <>
-              <Num k="count" label="How many" min={1} max={12} step={1} def={5} />
-              <Pick k="card.rarity" label="content.rarity" options={["Mixed", ...RARITIES]} />
-              <Text k="card.title" label="content.title (first card)" def={TITLES[0]} />
-              <Text k="card.kicker" label="content.kicker (first card)" def={CARDS[0].kicker ?? ""} />
-              <Text k="card.text" label="content.text (first card)" def={CARDS[0].text ?? ""} />
-              <Pick k="card.art" label="art" options={upload.card ? ["Sample pictures", "No pictures", "Your picture"] : ["Sample pictures", "No pictures"]} />
-              <label className="file" style={{ justifySelf: "start" }}>
-                Choose a picture from this device
-                <input type="file" accept="image/*" onChange={pickFile("card")} />
-              </label>
-              <Pick k="card.artMask" label="artMask: foil on some pictures" options={["On", "Off"]} />
-            </>
-          )}
-          <Pick k="card.finishName" label="finish, by name" options={["Style's own", "metal", "holo", "gloss", "satin"]} />
-          <p className="note">Or by numbers. Moving any of these takes over from the name.</p>
-          <Num k="cardFinish.metal" label="metal" min={0} max={1} def={0.1} />
-          <Num k="cardFinish.holo" label="holo" min={0} max={1} def={0} />
-          <Num k="cardFinish.coat" label="coat" min={0} max={1} def={1} />
-          <Num k="cardFinish.rough" label="rough" min={0} max={1} def={0.16} />
-          <Pick k="card.holoPattern" label="holoPattern" options={["Style's own", "plain", "ice", "lines", "dots"]} />
-          <Pick k="card.texture" label="texture" options={["Style's own", "none", "linen", "brushed", "etched"]} />
-          <Colour k="card.edge" label="edge" def={/^#[0-9a-f]{6}$/i.test(cardTheme.foil) ? cardTheme.foil : "#e9c877"} />
-          <Num k="card.corner" label="corner" min={0} max={0.12} def={0.045} />
-          <Num k="card.thickness" label="thickness" min={0} max={3} def={1} />
-          <Num k="card.bend" label="bend" min={0} max={3} def={L.card?.bend ?? 1} />
-          <Num k="card.shadow" label="shadow" min={0} max={1} def={0.5} />
-          <Pick k="card.shadowOff" label="shadow at all" options={["On", "Off"]} />
-          <p className="note">Shadows are dark, so they only show on a light page: switch the page under Style.</p>
-          <Num k="card.seed" label="seed" min={1} max={60} step={1} def={1} />
-          <Pick k="card.interactive" label="interactive: lean towards a mouse" options={["On", "Off"]} />
-          <Pick k="card.lazy" label="lazy: not painted until load()" options={["Off", "On"]} />
-          <Num k="cardWidth" label="cardWidth" min={0.5} max={1} def={0.86} />
-          <Num k="cardAspect" label="cardAspect" min={0.5} max={2.4} def={1.4} />
-          <Num k="cardResolution" label="cardResolution" min={256} max={1024} step={128} def={512} />
-        </Section>
+          <Part name="Tear" scene="torn">
+            <Num k="tear.at" label="Height of the tear" min={0.09} max={0.3} def={0.12} />
+            <Num k="tear.ragged" label="Raggedness" min={0} max={2} def={1} />
+            <Num k="tear.curl" label="Curl of the strip" min={0.5} max={2} def={1} />
+            <Pick k="tearDirection" label="Direction" options={["ltr", "rtl"]} />
+            <More label="How it opens" keys={/^(tear\.seconds|openThreshold|open|dropOnOpen|control)$/}>
+              <Num k="tear.seconds" label="Seconds when played by itself" min={0.4} max={3} def={0.95} />
+              <Num k="openThreshold" label="How far to pull before it opens" min={0.2} max={0.9} def={0.6} />
+              <Pick k="dropOnOpen" label="Once open" options={["Wrapper drops", "Wrapper stays"]} />
+              <Pick k="control" label="Dragging" options={["tear", "orbit"]} note="Orbit: dragging turns the pack right round, and a tap opens it." />
+              <Num k="open" label="Opened from code (the open option)" min={0} max={1} def={0} />
+            </More>
+          </Part>
 
-        <details className="fine">
-          <summary><span>Fine control<small>{fineChanged ? `${fineChanged} changed` : "layout, foil, tear, shape, motion, light"}</small></span></summary>
-        <Section title="Layout" hint="design.layout" scene="sealed">
-          <Pick k="layout" label="The built-in pieces" options={LAYOUTS} />
-          <fieldset>
-            <legend>Piece</legend>
-            {SLOTS.map((s) => (
-              <button key={s} type="button" aria-pressed={s === slot} onClick={() => setSlot(s)}>{s}</button>
-            ))}
-          </fieldset>
-          <Pick key={slot + "o"} k={`layout.${slot}.off`} label={slot} options={["Shown", "Removed"]} />
-          <Num key={slot + "x"} k={`layout.${slot}.x`} label="x" min={0} max={1} def={slotDefault.x} />
-          <Num key={slot + "y"} k={`layout.${slot}.y`} label="y" min={0} max={1} def={slotDefault.y} />
-          <Num key={slot + "s"} k={`layout.${slot}.size`} label="size" min={0.01} max={slot === "mark" || slot === "rule" ? 1 : 0.3} def={slotDefault.size} />
-          <Pick key={slot + "a"} k={`layout.${slot}.align`} label="align" options={ALIGNS} />
-          <p className="note">Positions are shares of the pack's width and height.</p>
-        </Section>
+          <Part name="Shape" scene="sealed">
+            <Num k="shape.puff" label="Puff" min={0} max={0.3} def={0.095} />
+            <Num k="shape.waist" label="Waist" min={0} max={0.15} def={0.045} />
+            <Num k="shape.teeth" label="Teeth" min={4} max={60} step={1} def={26} />
+            <Num k="shape.teethDepth" label="Depth of the teeth" min={0} max={2.5} def={1} />
+            <Num k="aspect" label="Height for its width" min={1} max={2.4} def={1.62} />
+            <Num k="fit" label="Size on the page" min={0.2} max={1} def={DEFAULT_FIT} />
+          </Part>
 
-        <Section title="Foil" hint="creases, seed" scene="sealed">
-          <Num k="creases.amount" label="creases.amount" min={0} max={2} def={1} />
-          <Num k="creases.size" label="creases.size" min={0.5} max={2} def={1} />
-          <Num k="creases.pleats" label="creases.pleats" min={0} max={2} def={1} />
-          <Num k="creases.ribs" label="creases.ribs" min={0} max={2} def={1} />
-          <p className="note">Pleats and ribs are fine detail at the two sealed ends. They are easier to see with fit turned up under Shape and size.</p>
-          <Num k="seed" label="seed" min={1} max={60} step={1} def={1} />
-          <p className="note">Each seed is a different set of creases and a different tear line.</p>
-        </Section>
+          <Part name="Motion">
+            <Num k="motion.tilt" label="Tilt towards the pointer" min={0} max={2} def={1} />
+            <Num k="motion.sway" label="Sway" min={0} max={2} def={1} />
+            <Num k="motion.float" label="Float" min={0} max={2} def={1} />
+            <Num k="motion.spring" label="Springiness" min={0.5} max={2} def={1} />
+            <Pick k="idle" label="Move when nobody touches it" options={["On", "Off"]} />
+            <Pick k="hint" label="Lift the corner now and then" options={["On", "Off"]} />
+            <More label="Behaviour" keys={/^(reducedMotion|interactive|paused|hidden)$/}>
+              <Pick k="reducedMotion" label="Reduced motion" options={["As the device asks", "Reduced", "Full"]} />
+              <Pick k="interactive" label="The visitor can tear it" options={["On", "Off"]} />
+              <Pick k="paused" label="Paused" options={["Off", "On"]} />
+              <Pick k="hidden" label="Show only the cards, no pack" options={["Off", "On"]} />
+            </More>
+          </Part>
 
-        <Section title="Tear" hint="tear, control, open" scene="torn">
-          <Pick k="control" label="control" options={["tear", "orbit"]} note="orbit: dragging turns the pack right round, a tap opens it." />
-          <Pick k="tearDirection" label="tearDirection" options={["ltr", "rtl"]} />
-          <Num k="tear.at" label="tear.at" min={0.09} max={0.3} def={0.12} />
-          <Num k="tear.ragged" label="tear.ragged" min={0} max={2} def={1} />
-          <Num k="tear.curl" label="tear.curl" min={0.5} max={2} def={1} />
-          <Num k="tear.seconds" label="tear.seconds" min={0.4} max={3} def={0.95} />
-          <Num k="openThreshold" label="openThreshold" min={0.2} max={0.9} def={0.6} />
-          <Num k="open" label="open (drive it yourself)" min={0} max={1} def={0} />
-          <Pick k="dropOnOpen" label="dropOnOpen" options={["Wrapper drops", "Wrapper stays"]} />
-        </Section>
+          <Part name="Light">
+            <p className="note">One light for the pack and every card.</p>
+            <Num k="light.angle" label="Direction, in degrees" min={-180} max={180} step={1} def={0} />
+            <Num k="light.exposure" label="Brightness" min={0.5} max={1.6} def={1} />
+            <div onInputCapture={() => show("torn")}><Num k="light.lip" label="Glow on the torn edge" min={0} max={2} def={1} /></div>
+          </Part>
 
-        <Section title="Shape and size" hint="shape, aspect, fit" scene="sealed">
-          <Num k="shape.puff" label="shape.puff" min={0} max={0.3} def={0.095} />
-          <Num k="shape.waist" label="shape.waist" min={0} max={0.15} def={0.045} />
-          <Num k="shape.teeth" label="shape.teeth" min={4} max={60} step={1} def={26} />
-          <Num k="shape.teethDepth" label="shape.teethDepth" min={0} max={2.5} def={1} />
-          <p className="note">Teeth are the pack's outline, so on a dark page a dark pack hides them: try the light page under Style.</p>
-          <Num k="aspect" label="aspect" min={1} max={2.4} def={1.62} />
-          <Num k="fit" label="fit" min={0.2} max={1} def={previewFit} />
-        </Section>
+          <Part name="Backdrop">
+            {L.page ? <p className="note">This style brings its own page colour.</p> : (
+              <>
+                <fieldset className="backdrops">
+                  <legend>The colour behind the pack</legend>
+                  {(Object.keys(BACKDROPS) as Backdrop[]).map((b) => (
+                    <button key={b} type="button" aria-pressed={b === page} onClick={() => setPage(b)}>
+                      <i style={{ background: `linear-gradient(${BACKDROPS[b].near}, ${BACKDROPS[b].far})` }} />
+                      {BACKDROPS[b].name}
+                    </button>
+                  ))}
+                </fieldset>
+                <p className="note">It is only for looking: it is kept in a link, and is not part of the code.</p>
+              </>
+            )}
+          </Part>
 
-        <Section title="Motion" hint="motion, idle, hint…">
-          <Num k="motion.tilt" label="motion.tilt" min={0} max={2} def={1} />
-          <Num k="motion.sway" label="motion.sway" min={0} max={2} def={1} />
-          <Num k="motion.float" label="motion.float" min={0} max={2} def={1} />
-          <Num k="motion.spring" label="motion.spring" min={0.5} max={2} def={1} />
-          <Pick k="reducedMotion" label="reducedMotion" options={["As the device asks", "Reduced", "Full"]} />
-          <Pick k="idle" label="idle" options={["On", "Off"]} />
-          <Pick k="hint" label="hint: the corner lifts now and then" options={["On", "Off"]} />
-          <Pick k="interactive" label="interactive" options={["On", "Off"]} note="Off: the visitor cannot tear it. open() and the Open button still work." />
-          <Pick k="paused" label="paused" options={["Off", "On"]} />
-          <Pick k="hidden" label="hidden: cards only, no pack" options={["Off", "On"]} />
-        </Section>
+          <Part name="All cards" scene="cards">
+            {L.deck ? <p className="note">This style brings its own five cards and words.</p> : (
+              <>
+                <Num k="count" label="How many" min={1} max={12} step={1} def={5} />
+                <Pick k="card.rarity" label="Rarity" options={["Mixed", ...RARITIES]} />
+                <Pick k="card.art" label="Pictures" options={upload["card.art"] ? ["Sample pictures", "No pictures", "Your picture"] : ["Sample pictures", "No pictures"]} />
+                {file("card.art")}
+                <Pick k="card.artMask" label="Foil on some pictures" options={["On", "Off"]} />
+              </>
+            )}
+            <Pick k="card.finishName" label="Material" chips options={["Style's own", "metal", "holo", "gloss", "satin"]} />
+            <Pick k="card.holoPattern" label="Rainbow pattern" options={["Style's own", "plain", "ice", "lines", "dots"]} />
+            <Pick k="card.texture" label="Texture" options={["Style's own", "none", "linen", "brushed", "etched"]} />
+            <More label="Mix your own material" keys={/^cardFinish\./}>
+              <p className="note">Moving any of these takes over from the material above.</p>
+              <Num k="cardFinish.metal" label="Metal" min={0} max={1} def={0.1} />
+              <Num k="cardFinish.holo" label="Rainbow" min={0} max={1} def={0} />
+              <Num k="cardFinish.coat" label="Lacquer" min={0} max={1} def={1} />
+              <Num k="cardFinish.rough" label="Roughness" min={0} max={1} def={0.16} />
+            </More>
+            <More label="Shape, edge and shadow" keys={/^(card\.(edge|corner|thickness|bend|shadow|shadowOff)|cardWidth|cardAspect)$/}>
+              <Num k="cardWidth" label="Width" min={0.5} max={1} def={0.86} />
+              <Num k="cardAspect" label="Height for its width" min={0.5} max={2.4} def={1.4} />
+              <Num k="card.corner" label="Round corners" min={0} max={0.12} def={0.045} />
+              <Num k="card.thickness" label="Thickness" min={0} max={3} def={1} />
+              <Num k="card.bend" label="Bend" min={0} max={3} def={L.card?.bend ?? 1} />
+              <div className="inks"><Colour k="card.edge" label="Edge" def={/^#[0-9a-f]{6}$/i.test(cardTheme.foil) ? cardTheme.foil : "#e9c877"} /></div>
+              <Pick k="card.shadowOff" label="Shadow" options={["On", "Off"]} />
+              <Num k="card.shadow" label="Strength of the shadow" min={0} max={1} def={0.5} />
+            </More>
+            <More label="Moves" keys={/^move\./}>
+              <Pick k="move.bring" label="A tapped card comes forward" options={["present", "reveal"]} note="Reveal turns it once right round on the way." />
+              <Num k="move.stagger" label="Time between cards, in ms" min={0} max={200} step={5} def={45} />
+              <Num k="move.stiffness" label="Stiffness when turning" min={30} max={400} step={5} def={110} />
+              <Num k="move.damping" label="Damping when turning" min={5} max={40} step={1} def={15} />
+            </More>
+            <More label="Behaviour" keys={/^(card\.(seed|interactive|lazy)|cardResolution)$/}>
+              <Pick k="card.interactive" label="Lean towards a mouse" options={["On", "Off"]} />
+              <Pick k="card.lazy" label="Wait to paint until load() is called" options={["Off", "On"]} />
+              <Num k="card.seed" label="Pattern of the surface" min={1} max={60} step={1} def={1} />
+              <Num k="cardResolution" label="Width of the picture, in pixels" min={256} max={1024} step={128} def={512} />
+            </More>
+          </Part>
 
-        <Section title="Light" hint="light">
-          <Num k="light.angle" label="light.angle" min={-180} max={180} step={1} def={0} />
-          <Num k="light.exposure" label="light.exposure" min={0.5} max={1.6} def={1} />
-          <div onInputCapture={() => show("torn")}><Num k="light.lip" label="light.lip" min={0} max={2} def={1} /></div>
-          <p className="note">One light for the pack and every card on the stage.</p>
-        </Section>
+          <Part key={card} name="Card" title={deck[card]?.content?.title || `Card ${card + 1}`}>
+            {L.deck ? <p className="note">This style brings its own cards, so their words and pictures cannot be changed here.</p> : (
+              <>
+                <Text k={`cards.${card}.title`} label="Name" def={TITLES[card]} />
+                <Text k={`cards.${card}.kicker`} label="Line above the name" def={CARDS[card % CARDS.length]?.kicker ?? ""} />
+                <Text k={`cards.${card}.text`} label="Text" def={CARDS[card % CARDS.length]?.text ?? ""} />
+                <Pick k={`cards.${card}.rarity`} label="Rarity" options={RARITIES} def={str("card.rarity") ?? RARITIES[card % 5]} />
+                <fieldset className="pictures" disabled={!!why(`cards.${card}.art`)}>
+                  <legend>Picture</legend>
+                  {SAMPLES.map((name, i) => (
+                    <button key={name} type="button" aria-label={name} aria-pressed={deck[card]?.art === PICTURES[i]} onClick={() => put(`cards.${card}.art`, name)}>
+                      <img alt="" src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(PICTURES[i])}`} />
+                    </button>
+                  ))}
+                  <button type="button" className="none" aria-pressed={deck[card]?.art === undefined} onClick={() => put(`cards.${card}.art`, "None")}>None</button>
+                </fieldset>
+                {file(`cards.${card}.art`)}
+              </>
+            )}
+          </Part>
 
-        <Section title="Moves" hint="fan, pile, deal, to()" scene="cards">
-          <p className="note">The buttons under the pack run fan(), pile(), deal() and flip(). These change how they feel.</p>
-          <Num k="move.stagger" label="stagger (ms)" min={0} max={200} step={5} def={45} />
-          <Num k="move.stiffness" label="stiffness (turning)" min={30} max={400} step={5} def={110} />
-          <Num k="move.damping" label="damping (turning)" min={5} max={40} step={1} def={15} />
-          <Pick k="move.bring" label="Tapping a card runs" options={["present", "reveal"]} />
-        </Section>
+          <Part name="Code examples">
+            <p className="note">Grounds, whole-pack printing, card frames, card faces and moves are functions you write. Pick one to see it running, with its source.</p>
+            <fieldset className="choice">
+              <legend>Example</legend>
+              {Object.keys(EXAMPLES).map((e) => (
+                <button key={e} type="button" aria-pressed={e === example} onClick={() => setExample(e)}>{e}</button>
+              ))}
+            </fieldset>
+            {example === "None" ? null : (
+              <>
+                <p className="note">{EXAMPLES[example].what}</p>
+                {example === "Own move" ? <button type="button" className="go" onClick={() => withCards(() => layOut("own"))}>Run the move</button> : null}
+                <pre>{EXAMPLES[example].source}</pre>
+              </>
+            )}
+            {PACKAGED ? null : (
+              <p className="links">
+                <a href="./card.html">Cards by themselves</a>
+                <a href="./styles.html">All styles side by side</a>
+                <a href="./tune.html">Sliders only</a>
+                <a href="./index.html">Pack only</a>
+              </p>
+            )}
+          </Part>
 
-        <Section title="Things that need your own code" hint={example === "None" ? "five examples" : example}>
-          <fieldset>
-            <legend>Example</legend>
-            {Object.keys(EXAMPLES).map((e) => (
-              <button key={e} type="button" aria-pressed={e === example} onClick={() => setExample(e)}>{e}</button>
-            ))}
-          </fieldset>
-          {example === "None" ? (
-            <p className="note">Grounds, whole-pack printing, card frames, card faces and moves are functions you write. Pick one to see it running above and its source here.</p>
-          ) : (
-            <>
-              <p className="note">{EXAMPLES[example].what}</p>
-              {example === "Own move" ? <button type="button" className="go" style={{ justifySelf: "start" }} onClick={() => withCards(() => layOut("own"))}>Run the move</button> : null}
-              <pre>{EXAMPLES[example].source}</pre>
-            </>
-          )}
-        </Section>
-        </details>
+          <Part name="Code">
+            <button
+              type="button"
+              className="go"
+              onClick={() => navigator.clipboard?.writeText(code).then(() => (setCopied(true), setTimeout(() => setCopied(false), 1500)), () => {})}
+            >
+              {copied ? "Copied" : "Copy the code"}
+            </button>
+            <pre>{code}</pre>
+            <p className="note">Only what you changed is listed. The words of each card are not written out yet. Functions are named, not printed; their source is under Code examples.</p>
+          </Part>
 
-        <Section title="Your settings as code" hint={changed ? `${changed} changed` : "defaults"}>
-          <button
-            type="button"
-            style={{ justifySelf: "start" }}
-            onClick={() => navigator.clipboard?.writeText(code).then(() => (setCopied(true), setTimeout(() => setCopied(false), 1500)), () => {})}
-          >
-            {copied ? "Copied" : "Copy"}
-          </button>
-          <pre>{code}</pre>
-          <p className="note">Only what you changed is listed. Functions are named, not printed; their source is in the examples above.</p>
-        </Section>
-
-        {PACKAGED ? null : (
-          <p className="links">
-            <a href="./card.html">Cards by themselves</a>
-            <a href="./styles.html">All styles side by side</a>
-            <a href="./tune.html">Sliders only</a>
-            <a href="./index.html">Pack only</a>
-          </p>
-        )}
-        <p className="note">foilpack {VERSION} · screen {window.innerWidth}×{window.innerHeight} at {window.devicePixelRatio}x</p>
+          <div className="foot">
+            {changed ? <p className="note">{changed} setting{changed === 1 ? "" : "s"} changed <button type="button" className="undo" onClick={() => setSet({})}>Reset all</button></p> : null}
+            <div className="actions">{actions}</div>
+          </div>
+        </section>
       </div>
-      </div>
+      </Selected.Provider>
       </Why.Provider>
       </Show.Provider>
     </Settings.Provider>

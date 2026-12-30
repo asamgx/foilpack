@@ -49,14 +49,14 @@ export function printed(design: PackDesign, on: PrintedWith): Uint8ClampedArray[
   return out;
 }
 
-export function drawFlat(to: HTMLCanvasElement, design: PackDesign, theme: Theme | undefined, light: boolean, width: number) {
+export function drawFlat(to: HTMLCanvasElement, design: PackDesign, theme: Theme | undefined, light: boolean, width: number, pictures: Pictures = { art: null, artMask: null }) {
   const w = Math.round(width);
   const h = Math.round(w * DEFAULT_ASPECT);
   to.width = w;
   to.height = h;
   const ctx = to.getContext("2d")!;
   const d = resolved(design, theme, light);
-  drawPackArt(ctx, w, h, d, "color", 1, "front", { art: null, artMask: null });
+  drawPackArt(ctx, w, h, d, "color", 1, "front", pictures);
   if (finishOf(d.finish).film && d.textLayer && d.draw) {
     ctx.save();
     d.draw(ctx, { width: w, height: h, crimp: h * CRIMP, colors: d.colors, ink: d.ink, foil: d.foil, design: d, seed: 1, layer: "text" });
@@ -75,19 +75,27 @@ export function samePrint(a: Uint8ClampedArray[], b: Uint8ClampedArray[]): boole
 }
 
 const loaded = new Map<string, HTMLImageElement | null>();
+const waiting = new Map<string, Set<() => void>>();
 
 export function picture(src: unknown, done: () => void): CanvasImageSource | null {
   if (!src) return null;
   if (typeof src !== "string") return src as CanvasImageSource;
   const hit = loaded.get(src);
-  if (hit !== undefined) return hit;
+  if (hit) return hit;
+  if (hit === null) {
+    waiting.get(src)?.add(done);
+    return null;
+  }
   loaded.set(src, null);
+  waiting.set(src, new Set([done]));
   const el = new Image();
   el.src = src.trimStart().startsWith("<") ? `data:image/svg+xml;charset=utf-8,${encodeURIComponent(src)}` : src;
   el.decode().then(
     () => {
       loaded.set(src, el);
-      done();
+      const all = waiting.get(src);
+      waiting.delete(src);
+      all?.forEach((tell) => tell());
     },
     () => {},
   );

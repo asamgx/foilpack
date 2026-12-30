@@ -39,15 +39,16 @@ What is left, in the order it is planned. The order comes from using the publish
 **Step 1: the first impression.**
 
 - [x] A large stage beside the controls on a wide screen. In a window of 1440 by 900 a card brought forward was about 105 by 147 pixels, too small to read what is being edited; it is now about 410 by 580.
-- [x] Styles picked from small pictures instead of names, and the settings most people want kept apart from the fine ones, which are folded away under Fine control. The pictures show the flat print, without the foil's light.
+- [x] Styles picked from small pictures instead of names, and the settings most people want kept apart from the fine ones, which are folded away. The pictures show the flat print, without the foil's light.
 - [x] Messages in plain words. The first one says how to open the pack.
 - [x] The first keyboard edit under Cards or Tear is kept. It was lost when the edit also moved the stage.
 - [x] Fan, pile, grid and turning all cards open a sealed pack first.
+- [x] A new interface, chosen from four mock-ups: the parts of the design on the left, the pack in the middle, the settings of one part on the right, a line under the pack that goes through the opening, a flat print whose words can be clicked, and five colours behind the pack. Not tried on a real phone yet.
 
 **Step 2: a design that can be taken away and brought back.**
 
-- [ ] The result written out for React, for plain JavaScript and as JSON, and the JSON read back in. The code must run as copied: today it has no imports, a placeholder for the card's words, no card count and no move settings, and after a tear setting is touched it holds the preview's `open={0.55}`.
-- [ ] Every card edited by itself: words, picture, rarity. Today only the first card's words can be changed.
+- [ ] The result written out for React, for plain JavaScript and as JSON, and the JSON read back in. The code must run as copied: today it has no imports, a placeholder for the card's words, no card count and no move settings.
+- [x] Every card edited by itself: words, picture, rarity. The numbers printed on a card cannot be changed yet, and the code does not write the cards out.
 - [ ] Undo and redo.
 - [ ] Designs saved by name on the device, with the pictures a link cannot hold.
 
