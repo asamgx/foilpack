@@ -229,7 +229,7 @@ Multipliers run from 0 (off) through 1 (the default).
 | `shape.teethDepth` | how deep the teeth cut, as a multiple of the usual; 0 is a straight edge | 0 to 2.5 | 1 |
 | `aspect` | height divided by width | 1 to 2.4 | 1.62 |
 | `fit` | share of the element's height the pack takes | 0.2 to 1 | 0.62 |
-| `cardAspect` on a stage, `aspect` on a `Card` | height of a card divided by its width; below 1 it is wider than tall. The built-in frames are laid out for 1.4: with every field filled in, shorter cards lose or overlap their lower words (`paper` already at 1.3). For those, print less on the card or draw your own frame | 0.5 to 2.4 | 1.4 |
+| `cardAspect` on a stage, `aspect` on a `Card` | height of a card divided by its width; below 1 it is wider than tall. The built-in frames fit every shape; on cards shorter than 1.4 their type shrinks with the height | 0.5 to 2.4 | 1.4 |
 | `motion.tilt` | how far it tilts to the pointer | 0 to 2 | 1 |
 | `motion.sway` | how far it sways while idle | 0 to 2 | 1 |
 | `motion.float` | how far it bobs while idle | 0 to 2 | 1 |

@@ -86,7 +86,6 @@ Apart from WTFSIW's, these are our own designs in the manner of each kind. None 
 - [x] A card at rest uses more of the main thread than it needs to. It now costs about half, and nothing at all with `idle` off. What is left is the cost of drawing thirty frames a second.
 - [x] HTML placed on a card shows through a card lying over it, so visible HTML is best kept to the top card. Each card's HTML is now cut to the part no other card covers. Known limits: the cut lags by up to 66 ms while cards fly, is straight across a covering card's round corners, and is not redone when HTML is added to a card that is already lying still under another.
 - [ ] `cardWidth` and `cardResolution` on a stage, and `fit` and `resolution` on a `Card`, have no range yet.
-- [ ] The built-in frames do not adapt to the card's shape. With every field filled in they fit at 1.4; on shorter cards the lower words are cut off or overlap.
 - [ ] `design.note` is only printed by the ticket theme.
 - [ ] In one app, moving from 0.2 to 0.7 added 2.3 KB to a pack-only bundle where our own measurement predicted less. The difference is not explained yet.
 - [ ] One test run hung once for several minutes and could not be reproduced in 36 repeats. The cause is unknown.
