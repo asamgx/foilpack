@@ -415,3 +415,33 @@ test("the text for an AI holds the code, the design's address and the files it n
   expect(text).toContain("/designs/tidehorn/tidehorn.webp");
   expect(text).not.toContain("localhost");
 });
+
+test("the football pack opens with a walkout for its best card, and a tap skips it", async ({ page }) => {
+  test.slow();
+  await start(page, "#look=Eleven");
+  const said = page.locator(".said");
+  await page.getByRole("button", { name: "Open the pack" }).press("Enter");
+  await expect(said).toHaveText("Tap to skip ahead.", { timeout: 20000 });
+  await expect(page.locator("[data-walkout]")).toBeAttached({ timeout: 60000 });
+  await page.locator(".view").click({ position: { x: 20, y: 200 } });
+  await expect(said).toContainText("Open. Tap a card", { timeout: 20000 });
+  await expect(page.locator("[data-walkout]")).toHaveCount(0);
+  await page.locator(".deck button").nth(2).click();
+  await expect(said).toContainText("Ilsa Brandvold");
+});
+
+test("sealing the pack in the middle of its opening ends the show, and it can play again", async ({ page }) => {
+  test.slow();
+  await start(page, "#look=Eleven&opening=One+at+a+time");
+  const said = page.locator(".said");
+  await part(page, "Motion");
+  await settings(page).getByRole("button", { name: "Play the opening" }).click();
+  await expect(said).toHaveText("Tap to skip ahead.", { timeout: 20000 });
+  await page.getByRole("button", { name: "Sealed", exact: true }).click();
+  await expect(said).toContainText("Tear the pack");
+  await expect(page.getByRole("button", { name: "Open the pack" })).toBeVisible();
+  await settings(page).getByRole("button", { name: "Play the opening" }).click();
+  await expect(said).toHaveText("Tap to skip ahead.", { timeout: 20000 });
+  await page.getByRole("button", { name: "Cards out" }).click();
+  await expect(said).toContainText("Open. Tap a card", { timeout: 20000 });
+});

@@ -1,3 +1,4 @@
+import type { Design } from "../designs";
 import type { MoveOptions, PackDesign, StageCardOptions, StageOptions, Theme } from "@asamgx/foilpack";
 
 export type Card = Pick<StageCardOptions, "content" | "art" | "artMask">;
@@ -15,4 +16,5 @@ export type Look = {
   card?: Partial<StageCardOptions>;
   rise?: { height?: number; stagger?: number };
   turn?: MoveOptions;
+  opening?: Design["opening"];
 };

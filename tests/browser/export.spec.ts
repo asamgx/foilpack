@@ -10,6 +10,7 @@ const DESIGNS: Record<string, string> = {
   "Relics, a ready-made design": "#look=Relics&words.title=Mine&cards.0.title=Renamed",
   "Machines, a ready-made design": "#look=Machines&cards.0.title=Renamed",
   "Eleven, a ready-made design": "#look=Eleven&cards.0.title=Renamed",
+  "a pack that shows its cards one at a time": "#look=Flagship&count=2&opening=One+at+a+time",
   "Ticket with a picture": "#look=Ticket+lime&art=Sample+picture&artMask=Sample+foil&move.bring=reveal&cards.0.art=None",
   "no theme": "#look=Default&logo=None&glow=Off",
   "an own ground": "#example=Own+ground",
@@ -60,7 +61,7 @@ async function run(page: Page, code: string, kind: "react" | "plain") {
 
 for (const [name, address] of Object.entries(DESIGNS))
   test(`the code for ${name} runs as copied, in React and without it`, async ({ page }) => {
-    test.slow(TAPPED.has(name));
+    test.slow(TAPPED.has(name) || address.startsWith("#look=Eleven"));
     const said: string[] = [];
     page.on("pageerror", (e) => said.push(e.message));
     page.on("console", (m) => {
@@ -79,6 +80,11 @@ for (const [name, address] of Object.entries(DESIGNS))
       await page.waitForFunction(() => document.querySelector("[data-pk-open]") !== null);
       const second = cards.nth(1);
       await expect(second).toBeVisible();
+      if (address.startsWith("#look=Eleven")) {
+        await expect(page.locator("[data-walkout]")).toBeAttached({ timeout: 60000 });
+        await page.mouse.click(5, 5);
+        await expect(page.locator("[data-walkout]")).toHaveCount(0);
+      }
       if (!TAPPED.has(name)) continue;
       await expect.poll(async () => (await settled(second)).scale, { timeout: 40000 }).toBeLessThan(0.8);
       let now = await settled(second);

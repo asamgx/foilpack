@@ -1,4 +1,4 @@
-import type { PackDesign, StageCardOptions, Theme } from "@asamgx/foilpack";
+import type { CardContent, PackDesign, RevealOptions, StageCardHandle, StageCardOptions, Theme } from "@asamgx/foilpack";
 
 /** A complete pack with its cards. */
 export interface Design {
@@ -13,6 +13,13 @@ export interface Design {
   deck: Pick<StageCardOptions, "content" | "art" | "artMask">[];
   /** The address of every picture it uses, by file name. */
   files?: Record<string, string>;
+  /** How its cards are shown when the pack opens, if not simply laid out. `run` is exported by its `theme.ts` under `name`. */
+  opening?: {
+    name: string;
+    label: string;
+    what: string;
+    run(cards: readonly StageCardHandle[], options: { contents: readonly (CardContent | undefined)[] } & Pick<RevealOptions, "signal" | "end">): Promise<boolean>;
+  };
   /** Its web font, from `fonts/`. */
   font: string;
 }

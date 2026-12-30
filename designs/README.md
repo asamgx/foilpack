@@ -13,7 +13,7 @@ To use one, open it in the [playground](https://foilpack.andrewsam.xyz/playgroun
 
 ## What is in a design
 
-- `theme.ts` draws the pack and the front and back of a card. It imports only from `@asamgx/foilpack`, so that it can be copied out whole. It exports one theme, named after its folder.
+- `theme.ts` draws the pack and the front and back of a card. It imports only from `@asamgx/foilpack`, so that it can be copied out whole. It exports one theme, named after its folder, and may export an opening for its pack, such as `walkout` in Eleven.
 - `index.ts` holds the words, the cards and the list of pictures.
 - `name.webp` is a picture, and `name-foil.webp` is its mask: red metal, green holo, blue raised.
 - `fonts/` has the web fonts the designs use and their licences.
