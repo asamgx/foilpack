@@ -22,11 +22,14 @@ export interface CardSet {
 export const arrived = new Map<string, Picture>();
 const loading = new Map<string, Promise<void>>();
 
+/** The address of a picture in `pictures/`, by its name. */
+export const pictureUrl = (name: string) => new URL(`./pictures/${name}.webp`, import.meta.url).href;
+
 /** Settles when the pictures are here or have failed. What is printed before that has no picture. */
 export const loadPictures = (names: string[]) => Promise.all(names.map((name) => {
   if (!loading.has(name)) {
     const img = new Image();
-    img.src = `/cards/${name}.webp`;
+    img.src = pictureUrl(name);
     loading.set(name, img.decode().then(() => void arrived.set(name, img), () => void loading.delete(name)));
   }
   return loading.get(name);

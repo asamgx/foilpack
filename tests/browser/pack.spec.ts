@@ -206,7 +206,7 @@ for (const kind of ["mountPack", "mountStage"] as const)
 
 test("every built-in style draws a pack and a card, switched in place", async ({ page, seen }) => {
   const names = await page.evaluate(async () => {
-    const themes = [F.flagship, F.classic, F.chrome, F.arcade, F.paper, F.playful, F.ticket, F.ticketLime, F.ticketViolet];
+    const themes = [F.flagship, F.classic, F.chrome, F.arcade, F.paper, F.playful, F.halftone, F.ticket, F.ticketLime, F.ticketViolet];
     const a = T.host(200, 250), b = T.host(200, 250);
     const pack = F.mountPack(a, { idle: false, design: { title: "Unwrapped", smallPrint: "12 inside", note: "A note" } });
     const card = F.mountCard(b, { theme: themes[0], idle: false, content: { title: "First light", kicker: "Milestone", number: "01 / 12", rarity: "legendary", text: "Some words.", facts: [{ label: "Year", value: "2026" }] } });
@@ -219,7 +219,7 @@ test("every built-in style draws a pack and a card, switched in place", async ({
     }
     return done;
   });
-  expect(names).toEqual(["flagship", "classic", "chrome", "arcade", "paper", "playful", "ticket", "ticket-lime", "ticket-violet"]);
+  expect(names).toEqual(["flagship", "classic", "chrome", "arcade", "paper", "playful", "halftone", "ticket", "ticket-lime", "ticket-violet"]);
   expect(seen.messages).toEqual([]);
 });
 
@@ -377,3 +377,22 @@ test("teeth are cut to the depth asked for, and fewer teeth are cut deeper", asy
   expect(depth.few).toBeGreaterThan(depth.usual * 1.6);
   expect(depth.many).toBeLessThan(depth.usual * 0.8);
 });
+
+for (const kind of ["mountPack", "mountStage"] as const)
+  test(`${kind}: the button stays the size of the pack when its shape or size changes`, async ({ page }) => {
+    const [before, after, alone] = await page.evaluate(async (kind) => {
+      const size = (host: HTMLElement) => {
+        const { width, height, top } = host.querySelector("button")!.getBoundingClientRect();
+        return [width, height, top - host.getBoundingClientRect().top].map(Math.round);
+      };
+      const host = T.host(600, 600), fresh = T.host(600, 600);
+      const pack = F[kind](host, { aspect: 1.62, idle: false });
+      const before = size(host);
+      pack.update({ aspect: 1, fit: 0.8 });
+      pack.update({ paused: false });
+      F[kind](fresh, { aspect: 1, fit: 0.8, idle: false });
+      return [before, size(host), size(fresh)];
+    }, kind);
+    expect(after).toEqual(alone);
+    expect(after).not.toEqual(before);
+  });

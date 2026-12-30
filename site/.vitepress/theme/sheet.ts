@@ -1,8 +1,8 @@
 import {
-  arcade, chrome, cover, defineTheme, flagship, flip, mountPack, mountStage, paper, ticket,
+  arcade, halftone, cover, defineTheme, flagship, flip, mountPack, mountStage, paper, ticket,
   type CardTexture, type HoloPattern, type PackFinish, type StageCard, type StageCardOptions,
 } from "@asamgx/foilpack/core";
-import { LOGO, MONO, arrived, loadFonts, loadPictures, relicBack } from "./sets";
+import { LOGO, MONO, arrived, loadFonts, loadPictures, pictureUrl, relicBack } from "../../../designs";
 import { INKS, ROWS, nest, type Settings } from "./variety";
 
 const bare = defineTheme(flagship, {
@@ -14,7 +14,7 @@ const bare = defineTheme(flagship, {
   card: { finish: "gloss", holoPattern: "plain", texture: "none", corner: 0.045, edge: "#f3c878", byRarity: {} },
 });
 
-const THEMES = { chrome, arcade, paper, ticket };
+const THEMES = { halftone, arcade, paper, ticket };
 const content = { title: "Glass Garden", kicker: "Machines", number: "03", rarity: "rare", facts: [{ label: "Petals", value: "62" }] };
 
 function tinted(shape: HTMLImageElement | HTMLCanvasElement, color: string) {
@@ -78,7 +78,7 @@ function setting(option: Option, value: string): StageCardOptions {
   switch (option) {
     case "theme": return { theme: THEMES[value as keyof typeof THEMES], content };
     case "holoPattern": return { finish: "holo", holoPattern: value as HoloPattern };
-    case "texture": return { finish: "satin", texture: value as CardTexture };
+    case "texture": return { finish: "satin", texture: value as CardTexture, textureDepth: 0.6 };
     case "finish": return { finish: value as PackFinish };
     case "artMask": return {};
     case "corner": return { corner: Number(value) };
@@ -92,7 +92,7 @@ export function sheet(host: HTMLElement, cells: HTMLElement[], say: (picked: num
   if (!stage.webgl) {
     stage.destroy();
     all.forEach(({ row, value }, i) => {
-      cells[i].style.background = `center / cover url(/cards/${PICTURE[row.option][0]}.webp)`;
+      cells[i].style.background = `center / cover url(${pictureUrl(PICTURE[row.option][0])})`;
       if (row.option === "corner") cells[i].style.borderRadius = `${+value * 100}% / ${(+value * 100) / 1.4}%`;
     });
     return { flat: true, destroy() {} };
@@ -208,13 +208,11 @@ export function bench(host: HTMLElement, start: Settings, say: (opened: boolean)
     };
   };
   const pack = mountPack(host, { ...dressed(start), scheme: "dark", idle: false, hint: false, fit: 0.74, label: "Open the pack", onOpen: () => say(true) });
-  const button = host.querySelector("button")!;
 
   return {
     show(settings: Settings, tearing: boolean) {
       say(false);
       pack.update({ ...dressed(settings), open: tearing ? 0.55 : 0 });
-      button.style.aspectRatio = `1 / ${settings.aspect}`;
     },
     seal() {
       say(false);

@@ -6,6 +6,24 @@ The playground is a package of its own with its own version; from here on its ch
 
 On npm as `@asamgx/foilpack` from 0.7.8. Versions before that were local builds and were never published. 0.8.0 and 0.9.0 were tagged but not published either: what they changed first reached npm in 0.9.1.
 
+## 0.11.0 - 2026-12-30
+
+### Added
+
+- `halftone`, a new built-in style: pictures that break up into printed dots, four bright inks, heavy lettering. It has a light look for light pages.
+- `onTap` on a card of a stage makes the whole card a button: a tap, a click, Enter or Space, on the front or the back. `label` names it for screen readers. The recipe for turning a card over no longer needs a button of your own.
+- `textureDepth` on cards and themes: how deep `texture` is pressed in, 0 to 3.
+
+### Fixed
+
+- `mountPack` and `mountStage`: changing `aspect` or `fit` with `update` resizes the area that can be dragged and clicked, the shadow and the glow. They stayed at the first size.
+- Cards of one theme with a different `texture` or `holoPattern` of their own no longer share the back of whichever was drawn first.
+
+### Documentation
+
+- The playground runs on the site, at https://foilpack.andrewsam.xyz/playground/.
+- The front page shows what the settings of a card and a pack do.
+
 ## 0.10.2 - 2026-12-30
 
 ### Fixed

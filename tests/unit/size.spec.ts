@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import { existsSync, readFileSync } from "node:fs";
 import { gzipSync } from "node:zlib";
 
-const BUDGET_KB = { "dist/index.js": 41.5, "dist/core.js": 39.5 };
+const BUDGET_KB = { "dist/index.js": 43, "dist/core.js": 41 };
 
 for (const [file, budget] of Object.entries(BUDGET_KB)) {
   test(`${file} stays under ${budget} KB gzipped`, () => {
@@ -22,7 +22,7 @@ const PARTS = {
   "the card's shaders": /u_edgePass/,
   "the pack's shaders": /u_creaseAmt/,
   "the stage": /data-pk-top/,
-  "the built-in styles": /ticket-lime|playful|arcade/,
+  "the built-in styles": /ticket-lime|playful|arcade|halftone/,
 };
 const CASES: [string, string, number, (keyof typeof PARTS)[]][] = [
   ["mountPack", "mountPack(document.body, {})", 18, ["the card's shaders", "the stage", "the built-in styles"]],

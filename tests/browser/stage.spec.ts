@@ -336,3 +336,57 @@ test("a card's shape is kept in range on a stage and on its own, and can be wide
   expect(seen.warnings().filter((m) => m.includes("cardAspect"))).toHaveLength(1);
   expect(seen.warnings().filter((m) => m.includes("Card aspect"))).toHaveLength(1);
 });
+
+test("a card with onTap takes taps and keys on both sides, and leaves its links alone", async ({ page, seen }) => {
+  await page.evaluate(async () => {
+    const stage = F.mountStage(T.host(500, 600), { theme: F.flagship, idle: false, reducedMotion: true });
+    const card = stage.addCard({ content: { title: "Night Shift" }, onTap: (c) => (T.events.push("tap"), void F.flip(c)) });
+    const link = document.createElement("a");
+    link.href = "#there";
+    link.textContent = "Read";
+    link.style.cssText = "position:absolute;left:10px;top:10px;width:60px;height:30px";
+    card.overlay.append(link);
+    stage.open();
+    await T.until(() => document.querySelector("[data-pk-open]") !== null);
+    card.set({ x: 0, y: 0, z: 0.2, inPack: 0 }, 5);
+    await T.wait(300);
+  });
+  const card = page.getByRole("button", { name: "Night Shift" });
+  const box = (await card.boundingBox())!;
+  const middle = [box.x + box.width / 2, box.y + box.height / 2] as const;
+  const taps = () => page.evaluate(() => T.events.filter((e) => e === "tap").length);
+  await page.mouse.click(...middle);
+  await expect.poll(taps).toBe(1);
+  await page.waitForTimeout(150);
+  await page.mouse.click(...middle);
+  await expect.poll(taps).toBe(2);
+  await page.waitForTimeout(150);
+  await card.press("Enter");
+  await expect.poll(taps).toBe(3);
+  await page.waitForTimeout(150);
+  await page.mouse.click(box.x + box.width - 40, box.y + 25);
+  await expect.poll(taps).toBe(4);
+  await page.waitForTimeout(150);
+  await page.mouse.click(box.x + 40, box.y + 25);
+  await expect.poll(() => page.evaluate(() => location.hash)).toBe("#there");
+  expect(await taps()).toBe(4);
+  expect(seen.errors()).toEqual([]);
+});
+
+test("onTap can be added, renamed and taken away, and is out of reach inside the pack", async ({ page }) => {
+  const r = await page.evaluate(async () => {
+    const host = T.host(500, 600);
+    const stage = F.mountStage(host, { theme: F.flagship, idle: false });
+    const card = stage.addCard({ content: { title: "One" } });
+    const button = () => host.querySelector<HTMLElement>("[data-pk-tap]");
+    const none = button() === null;
+    card.update({ onTap: () => {} });
+    await T.wait(200);
+    const sealed = getComputedStyle(button()!).visibility;
+    card.update({ label: "First card" });
+    const name = button()!.getAttribute("aria-label");
+    card.update({ onTap: undefined });
+    return { none, sealed, name, gone: button() === null };
+  });
+  expect(r).toEqual({ none: true, sealed: "hidden", name: "First card", gone: true });
+});

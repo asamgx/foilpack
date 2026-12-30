@@ -111,5 +111,6 @@ After it is merged, tag it `vX.Y.Z` and push the tag.
 | `tests/unit/` | Run in Node |
 | `tests/browser/` | Drive the library in Chromium and WebKit |
 | `docs/` | Guides and the reference |
+| `designs/` | Complete packs with their cards and pictures, used by the site and the playground. Not in the library's package |
 | `site/` | The documentation site (VitePress), a private package of its own. `prepare.mjs` copies `docs/`, the changelog and the roadmap into it and makes the API pages from doc comments, so edit those, never `site/content/` |
 | `reference/` | Another project's artwork, used by two demo pages |

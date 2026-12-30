@@ -72,6 +72,8 @@ export interface CardLook {
   holoPattern?: "plain" | "ice" | "lines" | "dots";
   /** A fine texture on the surface. */
   texture?: "none" | "linen" | "brushed" | "etched";
+  /** How deep `texture` is pressed in. A multiplier: 0 to 3, default 1. */
+  textureDepth?: number;
   /** Colour of the card's cut edge. Default: the theme's foil colour. */
   edge?: string;
   /** Corner radius, as a share of the card's width. */

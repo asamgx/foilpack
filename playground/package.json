@@ -1,6 +1,6 @@
 {
   "name": "@asamgx/foilpack-playground",
-  "version": "0.12.1",
+  "version": "0.12.2",
   "description": "The foilpack playground: design a foil card pack and its cards in the browser, then copy the settings as code.",
   "license": "MIT",
   "repository": {

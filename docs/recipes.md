@@ -37,15 +37,15 @@ export function grid(cards: readonly StageCardHandle[], columns: number) {
 
 ## Bring a card forward, then turn it over
 
-Anything inside a `StageCard` is real HTML laid over the card. A button that covers the card makes the whole card tappable and reachable by keyboard.
+`onTap` makes the whole card a button: it takes taps, clicks, Enter and Space, whichever side is showing.
 
 ```tsx
-import { useRef, useState } from "react";
+import { useRef } from "react";
 import { Stage, StageCard, fan, flagship, flip, present, rise, type StageHandle } from "@asamgx/foilpack";
 
 export function Hand({ titles }: { titles: string[] }) {
   const stage = useRef<StageHandle>(null);
-  const [shown, setShown] = useState(-1);
+  const shown = useRef("");
   return (
     <Stage
       ref={stage}
@@ -56,28 +56,22 @@ export function Hand({ titles }: { titles: string[] }) {
         await fan(stage.current!.cards);
       }}
     >
-      {titles.map((title, i) => (
-        <StageCard key={title} content={{ title }}>
-          <button
-            type="button"
-            aria-label={title}
-            style={{ position: "absolute", inset: 0, background: "none", border: 0 }}
-            onClick={() => {
-              const card = stage.current!.cards[i];
-              if (shown === i) return void flip(card);
-              setShown(i);
-              card.overlay.style.backfaceVisibility = "visible";
-              void present(card);
-            }}
-          />
-        </StageCard>
+      {titles.map((title) => (
+        <StageCard
+          key={title}
+          content={{ title }}
+          onTap={(card) => {
+            void (shown.current === title ? flip(card) : present(card));
+            shown.current = title;
+          }}
+        />
       ))}
     </Stage>
   );
 }
 ```
 
-`present` brings a card to the middle, in front of the rest. `flip` turns it over. The browser hides a card's HTML while its back is showing, so that words do not appear mirrored, and hidden HTML takes no taps. The `backfaceVisibility` line keeps the button there, so a second tap turns the card back. Use it only when the HTML on the card is invisible, as this button is. Both return a promise that resolves when the card arrives.
+`present` brings a card to the middle, in front of the rest. `flip` turns it over. Both return a promise that resolves when the card arrives. A screen reader calls the card by the title in its `content`; give `label` to use other words.
 
 ## Put HTML on a card
 

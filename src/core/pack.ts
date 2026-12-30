@@ -64,7 +64,9 @@ const smooth = (a: number, b: number, v: number) => {
 };
 
 /** Inline styles for each element, shared by the React component and `mountPack`. */
-export function packStyles(aspect = DEFAULT_ASPECT, fit = DEFAULT_FIT) {
+export function packStyles(aspect?: number, fit?: number) {
+  aspect = within("aspect", aspect, 1, 2.4, DEFAULT_ASPECT);
+  fit = within("fit", fit, 0.2, 1, DEFAULT_FIT);
   const top = `${((1 - fit) / 2) * 100}%`;
   const packBox = {
     position: "absolute",
@@ -119,6 +121,22 @@ export function packStyles(aspect = DEFAULT_ASPECT, fit = DEFAULT_FIT) {
       color: "inherit",
     },
   } as const;
+}
+
+/** Keeps the parts around the pack the size of the pack when `aspect` or `fit` changes. */
+export function fitting(els: Partial<Record<"shadow" | "glow" | "slot" | "button", HTMLElement>>, now: { aspect?: number; fit?: number }) {
+  let { aspect, fit } = now;
+  return (next: { aspect?: number; fit?: number }) => {
+    const was = `${aspect}|${fit}`;
+    if ("aspect" in next) aspect = next.aspect;
+    if ("fit" in next) fit = next.fit;
+    if (was === `${aspect}|${fit}`) return;
+    const css = packStyles(aspect, fit);
+    for (const [name, el] of Object.entries(els)) {
+      const { top, width, height, aspectRatio } = css[name as keyof typeof els] as Partial<CSSStyleDeclaration>;
+      Object.assign(el.style, { top, width: width ?? "", height: height ?? "", aspectRatio: aspectRatio ?? "" });
+    }
+  };
 }
 
 /** The numbers behind a finish, from its name or from the numbers given, each inside its limits. */
@@ -868,6 +886,7 @@ export function mountPack(host: HTMLElement, options: PackOptions = {}): PackHan
   const button = make("button", css.button);
   button.type = "button";
   const handle = createPack({ host, canvas, button, glow, shadow, slot }, options);
+  const refit = fitting({ shadow, glow, slot, button }, options);
 
   return {
     get webgl() {
@@ -875,7 +894,10 @@ export function mountPack(host: HTMLElement, options: PackOptions = {}): PackHan
     },
     open: handle.open,
     reset: handle.reset,
-    update: handle.update,
+    update(next) {
+      handle.update(next);
+      refit(next);
+    },
     redraw: handle.redraw,
     slot,
     destroy() {
