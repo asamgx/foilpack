@@ -142,3 +142,36 @@ test("the customization demo shows the pack and a chosen card large, beside the 
     await expect.poll(async () => (await card.boundingBox())!.height).toBeLessThan(stage.height);
   }
 });
+
+test("the customization demo keeps the first keyboard edit when the edit also moves the stage", async ({ page }) => {
+  for (const [id, key, want] of [["card.title", "X", "First LightX"], ["tear.ragged", "ArrowRight", "1.01"]]) {
+    await page.goto("about:blank");
+    await page.goto("/customize.html");
+    await page.waitForSelector("canvas");
+    await page.evaluate(() => document.querySelectorAll("details").forEach((d) => (d.open = true)));
+    const field = page.locator(`[id="${id}"]`);
+    await field.focus();
+    if (id === "card.title") await field.evaluate((e: HTMLInputElement) => e.setSelectionRange(e.value.length, e.value.length));
+    await page.keyboard.press(key);
+    await expect.poll(() => page.evaluate(() => location.hash)).toContain(id);
+    await expect(field).toHaveValue(want);
+  }
+});
+
+test("the customization demo opens a sealed pack before it lays the cards out, and says how to start", async ({ page }) => {
+  await page.goto("/customize.html");
+  await page.waitForSelector("canvas");
+  const said = page.locator("[aria-live]").first();
+  await expect(said).toHaveText("Tear the pack along its top, or tap it.");
+  await page.waitForTimeout(300);
+  await expect(said).toHaveText("Tear the pack along its top, or tap it.");
+  for (const name of ["Grid", "Turn all"]) {
+    await page.getByRole("button", { name, exact: true }).click();
+    await page.waitForFunction(() => document.querySelector("[data-pk-open]") !== null);
+    await expect(said).toContainText("Open. Tap a card");
+    await expect(page.locator(".tap").first()).toBeVisible();
+    await page.getByRole("button", { name: "Seal again", exact: true }).click();
+    await expect(said).toContainText("Sealed again.");
+    await page.waitForFunction(() => document.querySelector("[data-pk-open]") === null);
+  }
+});

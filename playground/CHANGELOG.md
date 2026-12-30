@@ -9,6 +9,12 @@ Draws with foilpack 0.10.0.
 ### Changed
 
 - On a wide screen the stage fills the window's height, with the controls beside it, and the pack is shown at the library's own size. A card you tap comes forward large enough to read, on phones too.
+- Messages say what happened in plain words instead of naming callbacks.
+
+### Fixed
+
+- The first keyboard edit under Cards or Tear was lost when it also moved the stage.
+- Fan, Wide fan, Pile, Grid and Turn all open a sealed pack first, instead of laying the cards out in front of it.
 
 ## 0.10.0 - 2026-12-30
 
