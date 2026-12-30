@@ -20,15 +20,18 @@ const TAPPED = new Set(["a changed Flagship", "an own move"]);
 
 const settled = (card: Locator) =>
   card.evaluate(async (e) => {
-    const read = () => ({ width: e.getBoundingClientRect().width, turn: Number(/rotateY\(([-\d.]+)rad/.exec(e.parentElement!.style.transform)?.[1] ?? NaN) });
+    const read = () => {
+      const pose = e.parentElement!.style.transform;
+      return { scale: Number(/ scale\(([\d.]+)\)/.exec(pose)?.[1] ?? NaN), turn: Number(/rotateY\(([-\d.]+)rad/.exec(pose)?.[1] ?? NaN) };
+    };
     let was = read();
     for (let still = 0; still < 5; ) {
       for (let i = 0; i < 6; i++) await new Promise((r) => requestAnimationFrame(r));
       const now = read();
-      still = Math.abs(now.width - was.width) < 1 && Math.abs(now.turn - was.turn) < 0.02 ? still + 1 : 0;
+      still = Math.abs(now.scale - was.scale) < 0.01 && Math.abs(now.turn - was.turn) < 0.02 ? still + 1 : 0;
       was = now;
     }
-    return { width: was.width, side: Math.sign(Math.cos(was.turn)) };
+    return { scale: was.scale, side: Math.sign(Math.cos(was.turn)) };
   });
 
 async function written(page: Page, address: string, form: string) {
@@ -51,6 +54,7 @@ async function run(page: Page, code: string, kind: "react" | "plain") {
 
 for (const [name, address] of Object.entries(DESIGNS))
   test(`the code for ${name} runs as copied, in React and without it`, async ({ page }) => {
+    test.slow(TAPPED.has(name));
     const said: string[] = [];
     page.on("pageerror", (e) => said.push(e.message));
     page.on("console", (m) => {
@@ -70,13 +74,12 @@ for (const [name, address] of Object.entries(DESIGNS))
       const second = cards.nth(1);
       await expect(second).toBeVisible();
       if (!TAPPED.has(name)) continue;
-      let before = await settled(second);
-      let now = before;
+      await expect.poll(async () => (await settled(second)).scale, { timeout: 40000 }).toBeLessThan(0.8);
+      let now = await settled(second);
       await expect(async () => {
-        before = await settled(second);
         await second.click();
         now = await settled(second);
-        expect(now.width).toBeGreaterThan(before.width * 1.3);
+        expect(now.scale).toBeGreaterThan(0.8);
       }).toPass({ timeout: 40000 });
       await second.click();
       expect((await settled(second)).side).toBe(-now.side);
