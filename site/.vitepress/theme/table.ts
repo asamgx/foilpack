@@ -35,6 +35,7 @@ export function table(host: HTMLElement, say: (hint: string, opened: boolean) =>
       say(`${title}. Press it again to turn it over`, true);
       void (rarity === "legendary" || rarity === "epic" ? reveal(card) : present(card));
     });
+    card.overlay.style.backfaceVisibility = "visible";
     card.overlay.append(button);
   });
   stack(stage.cards);
