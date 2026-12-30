@@ -8,7 +8,8 @@
     "preview": "vitepress preview"
   },
   "devDependencies": {
-    "@fontsource-variable/archivo": "^6.0.1",
+    "@fontsource-variable/martian-mono": "^6.0.3",
+    "@fontsource-variable/red-hat-text": "^6.0.1",
     "svelte": "^5.63.1",
     "typedoc": "^0.28.20",
     "typedoc-plugin-markdown": "^4.14.2",

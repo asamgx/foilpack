@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref } from "vue";
+import { TITLE_FONT } from "./halftone";
 import { table } from "./table";
 
 const INSTALL = "npm install @asamgx/foilpack";
@@ -8,14 +9,20 @@ const hint = ref("Drag across the top of the pack to tear it");
 const opened = ref(false);
 const copy = ref("Copy");
 let made: ReturnType<typeof table> | undefined;
+let left = false;
 
-onMounted(() => {
+onMounted(async () => {
+  await document.fonts.load(`800 40px ${TITLE_FONT}`).catch(() => {});
+  if (left) return;
   made = table(stage.value!, (text, open) => {
     hint.value = text;
     opened.value = open;
   });
 });
-onBeforeUnmount(() => made?.destroy());
+onBeforeUnmount(() => {
+  left = true;
+  made?.destroy();
+});
 
 async function copyInstall() {
   copy.value = await navigator.clipboard.writeText(INSTALL).then(() => "Copied", () => "Not copied");
@@ -72,7 +79,7 @@ const GUIDES = [
       <dl>
         <div><dt>Download, with cards and one style</dt><dd>29 kB</dd></div>
         <div><dt>From script start to first frame</dt><dd>45 ms</dd></div>
-        <div><dt>Main thread while opening</dt><dd>0.6 ms a frame</dd></div>
+        <div><dt>Main thread, for each frame while opening</dt><dd>0.6 ms</dd></div>
         <div><dt>Runtime dependencies</dt><dd>0</dd></div>
       </dl>
     </section>
@@ -95,6 +102,14 @@ const GUIDES = [
       <ul>
         <li v-for="[name, href, about] in GUIDES" :key="href"><a :href="href"><b>{{ name }}</b><span>{{ about }}</span></a></li>
       </ul>
+    </section>
+
+    <section class="last">
+      <div>
+        <h2>Made of pixels, torn by hand</h2>
+        <p class="actions"><a class="main" href="/guide/getting-started">Get started</a><a href="/playground">Try it in the playground</a></p>
+      </div>
+      <img src="/brand/dots.webp" alt="An opened pack and five cards, printed in dots of five colours" width="1000" height="1028" loading="lazy" />
     </section>
   </div>
 </template>

@@ -1,5 +1,6 @@
 import { fan, flagship, flip, mountStage, present, reveal, rise, stack } from "@asamgx/foilpack/core";
-import { CARDS, MARK } from "./styles";
+import { halftone } from "./halftone";
+import { CARDS } from "./styles";
 
 const TEAR = "Drag across the top of the pack to tear it";
 
@@ -12,7 +13,8 @@ export function table(host: HTMLElement, say: (hint: string, opened: boolean) =>
     theme: flagship,
     fit: 0.72,
     label: "Open the foil pack",
-    design: { title: "Seven Styles", kicker: "foilpack", edition: "2026", smallPrint: "One card in each built-in style", logo: MARK },
+    design: halftone,
+    scheme: "dark",
     onOpen: async () => {
       say("Seven cards, one in each built-in style", false);
       await rise(stage.cards);

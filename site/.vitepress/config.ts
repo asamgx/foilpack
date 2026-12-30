@@ -64,6 +64,7 @@ export default defineConfig({
     );
   },
   themeConfig: {
+    logo: "/brand/mark-small.svg",
     siteTitle: "foilpack",
     nav: [
       { text: "Guide", link: "/guide/getting-started", activeMatch: "^/guide/(?!reference)" },
