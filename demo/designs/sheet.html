@@ -1,0 +1,5 @@
+<!doctype html><meta charset="utf-8"><style>body{margin:0;background:#1b1d24;display:flex;gap:26px;padding:30px;width:1540px;box-sizing:border-box}div{width:350px;height:490px}</style><body><script type="module">
+import * as F from "../../src/core/index.ts";
+import * as D from "./tidehorn/index.ts";
+window.hs=[];for(const c of D.cards){const el=document.createElement("div");document.body.append(el);hs.push(F.mountCard(el,{theme:D.tidehorn,...c,resolution:768}))}
+</script>
