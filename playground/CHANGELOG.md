@@ -1,0 +1,26 @@
+# Changelog
+
+What changed in each version of the foilpack playground, newest first. The playground has its own version number. Each entry says which version of foilpack it draws with.
+
+## Unreleased
+
+Draws with foilpack 0.9.1.
+
+### Added
+
+- A control for `shape.teethDepth`, and a note beside the teeth controls that a dark pack on a dark page hides its teeth.
+
+### Changed
+
+- The playground has its own version number from here on. Up to 0.9.1 it carried foilpack's.
+
+## 0.9.1 - 2026-12-30
+
+Draws with foilpack 0.9.1.
+
+First release as a package of its own, run with `npx @asamgx/foilpack-playground`.
+
+- A control for every setting of the pack, the cards and the moves, with the built-in styles.
+- A setting the chosen style does not use is greyed out, with the reason.
+- The page address holds the design, so a copied link opens it again.
+- Your settings written out as code to copy.

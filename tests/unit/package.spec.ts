@@ -21,6 +21,7 @@ test("both packages point at the repository npm is told to trust, and the publis
   const workflow = readFileSync(".github/workflows/publish.yml", "utf8");
   expect(workflow).toContain("id-token: write");
   expect(workflow.match(/npm publish/g)?.length).toBe(2);
+  expect(workflow).toContain('tags: ["v*", "playground-v*"]');
 });
 
 test("the newest changelog entry is for this version", () => {

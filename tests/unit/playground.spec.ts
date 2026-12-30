@@ -44,18 +44,15 @@ test("the library's package has no command and no playground in it", () => {
   expect(pkg.bin).toBeUndefined();
 });
 
-test("the playground's package ships its command and its pages, depends on nothing, and has the library's version", () => {
-  const lib = JSON.parse(readFileSync("package.json", "utf8"));
+test("the playground's package ships its command, its pages and its changelog, and depends on nothing", () => {
   const pkg = JSON.parse(readFileSync("playground/package.json", "utf8"));
   expect(pkg.name).toBe("@asamgx/foilpack-playground");
-  expect(pkg.version).toBe(lib.version);
-  expect(pkg.files).toEqual(["bin", "site"]);
+  expect(pkg.files).toEqual(["bin", "site", "CHANGELOG.md"]);
   expect(pkg.bin).toEqual({ "foilpack-playground": "bin/foilpack-playground.mjs" });
   expect(pkg.dependencies ?? {}).toEqual({});
   expect(pkg.peerDependencies ?? {}).toEqual({});
   expect(statSync("playground/bin/foilpack-playground.mjs").mode & 0o111).not.toBe(0);
   expect(readFileSync("playground/bin/foilpack-playground.mjs", "utf8").startsWith("#!/usr/bin/env node\n")).toBe(true);
-  expect(readFileSync("playground/README.md", "utf8")).toContain(`playground ${lib.version} draws with foilpack ${lib.version}`);
   expect(readFileSync("playground/LICENSE", "utf8")).toBe(readFileSync("LICENSE", "utf8"));
 });
 
@@ -115,4 +112,14 @@ test("the command works from a folder whose path has a hidden part, as npx insta
     child.kill();
     rmSync(home, { recursive: true, force: true });
   }
+});
+
+test("the playground's newest changelog entry is for its own version and names the foilpack it draws with", () => {
+  const lib = JSON.parse(readFileSync("package.json", "utf8"));
+  const pkg = JSON.parse(readFileSync("playground/package.json", "utf8"));
+  const log = readFileSync("playground/CHANGELOG.md", "utf8");
+  const entries = log.split(/^## /m).slice(1);
+  const newest = entries[0];
+  expect(["Unreleased", pkg.version]).toContain(newest.split(/\s/)[0]);
+  expect(newest).toContain(`Draws with foilpack ${lib.version}.`);
 });

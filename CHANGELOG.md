@@ -2,6 +2,8 @@
 
 What changed in each version of foilpack, newest first. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Until 1.0, a change in the middle number may change behaviour or looks; a change in the last number is a fix.
 
+The playground is a package of its own with its own version; from here on its changes are in `playground/CHANGELOG.md`.
+
 On npm as `@asamgx/foilpack` from 0.7.8. Versions before that were local builds and were never published. 0.8.0 and 0.9.0 were tagged but not published either: what they changed first reached npm in 0.9.1.
 
 ## Unreleased
