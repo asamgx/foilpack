@@ -12,7 +12,7 @@ Items are in the order they are planned. Nothing here is promised by a date.
 - [x] Tests run on every push and pull request (GitHub Actions).
 - [x] Published to npm as `@asamgx/foilpack`. npm does not accept the plain name `foilpack`.
 - [x] Licence texts for the two open fonts under `reference/`.
-- [ ] Releases published from GitHub when a version tag is pushed, with no token stored. The workflow is written. It has not published yet: npm has to be told to trust it first, once for each package.
+- [x] Releases published from GitHub when a version tag is pushed, with no token stored. First used for 0.10.0 of both packages, which carry signed provenance. Learned on the way: npm answers a trust entry that does not match with a bare "not found", and gives the reason ("OIDC token exchange error") only at the verbose level, which the workflow now asks for.
 
 ## 2. Documentation
 
