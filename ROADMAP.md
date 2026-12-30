@@ -32,18 +32,51 @@ The customization demo (`npm run playground`), grown into the way people design 
 - [x] The current settings written out as code.
 - [x] Settings the current style ignores are greyed out, with the reason. For everything printed on the pack this is tested, not listed: the playground redraws the printing with the setting changed and greys it out if nothing differs, so it holds for your own printing too. Motion settings that cancel each other are greyed out by rule. Not covered: words on a card that a card frame does not print.
 - [x] Settings kept in the page address, so a design can be sent as a link. The link holds the style, the page, the example and every changed setting. A picture chosen from the device is not in it.
-- [ ] The result written out for React, for plain JavaScript and as JSON, and read back in.
-- [ ] Ready-made starting points: complete designs to open and change, each a pack with its cards.
-  - A creature-collecting card game, in a few rarities: plain, holo, full art.
-  - Football player cards with a rating, in tiers: bronze, silver, gold, a special edition.
-  - Tickets: a concert ticket, a cinema ticket, a boarding pass.
-  - A year in review.
-  - Film-night packs, as WTFSIW makes them. WTFSIW's own artwork is in the repository only; whether it goes into the published playground is its owner's call.
-  - Lighter ones: a sticker pack, a birthday pack, a lucky draw.
-
-  These are our own designs in the manner of each kind. None copies a real product's frames, names, logos or artwork.
-- [ ] Controls for motion checked the way the others were. They only show while the pack is touched, so the script that compared pictures could not cover them.
 - [x] Started with one command, `npx @asamgx/foilpack-playground`. It is a package of its own, so the library carries no playground and no command. It serves a built copy with the built-in styles only. Built matters: under the development server (`npm run playground`) each slider move blocks the page for about 85 ms, and in the built pages for none that could be measured.
+
+What is left, in the order it is planned. The order comes from using the published playground as a first-time visitor on 30 December 2026.
+
+**Step 1: the first impression.**
+
+- [ ] A large stage beside the controls on a wide screen. In a window of 1440 by 900 the pack is about 130 by 220 pixels and a card brought forward about 105 by 147, too small to read what is being edited.
+- [ ] Styles picked from small pictures instead of names, and the settings most people want kept apart from the fine ones. With every section open the page is 8,500 pixels long.
+- [ ] Messages in plain words. The first one says "Sealed again." instead of how to open the pack, and later ones name callbacks.
+- [ ] The first keyboard edit under Cards or Tear is kept. It is lost today when the edit also moves the stage.
+- [ ] Fan, pile and grid open the pack first. On a sealed pack they lay the cards out in front of it.
+
+**Step 2: a design that can be taken away and brought back.**
+
+- [ ] The result written out for React, for plain JavaScript and as JSON, and the JSON read back in. The code must run as copied: today it has no imports, a placeholder for the card's words, no card count and no move settings, and after a tear setting is touched it holds the preview's `open={0.55}`.
+- [ ] Every card edited by itself: words, picture, rarity. Today only the first card's words can be changed.
+- [ ] Undo and redo.
+- [ ] Designs saved by name on the device, with the pictures a link cannot hold.
+
+**Step 3: ready-made starting points.** Complete designs to open and change, each a pack with its cards, saved in the format of step 2 and written out with the source of its own card frame. A simple version of every kind comes first, then more depth.
+
+- [ ] A year in review.
+- [ ] A creature-collecting card game. In depth: plain, holo and full art.
+- [ ] Football player cards with a rating. In depth: bronze, silver, gold, a special edition.
+- [ ] Tickets: a concert ticket first, upright with printed notches. In depth: a cinema ticket, a boarding pass, and notches that are really cut out.
+- [ ] Film-night packs with WTFSIW's own artwork, in the published playground. Before it ships: written terms for its printing, name and typeface, which have none today; the licence texts of its two open fonts in the package; and the rule and the test that keep `reference/` out of npm changed to allow exactly this.
+- [ ] Lighter ones: a birthday pack, a lucky draw, a sticker pack.
+
+Apart from WTFSIW's, these are our own designs in the manner of each kind. None copies a real product's frames, names, logos or artwork.
+
+**Step 4: what a designer expects.**
+
+- [ ] Your own logo, from an SVG, and pictures that can be positioned and cropped.
+- [ ] A font picker. Fonts that come with the playground need an open licence, and their size is to be measured before they are added.
+- [ ] A full-screen preview without the controls.
+- [ ] A card saved as a PNG.
+- [ ] Controls for motion checked the way the others were. They only show while the pack is touched, so the script that compared pictures could not cover them.
+
+**What this needs from the library.** Nothing for steps 1 and 2, or for a first version of every starting point.
+
+- Wanted for creature and football cards: extra named fields in a card's content, such as a type or a rating. Until then they go in `facts`.
+- Needed for real ticket notches and die-cut stickers: card outlines other than a rounded rectangle.
+- Needed for tickets lying on their side: `cardAspect` below 1. It is not kept in a range today, and has not been tested there.
+- Needed for a PNG of a card on a stage: the export under "More reveal moments". A card by itself already has one.
+- May help the check of the motion controls: a way to read how far the pack is tilted.
 
 ## 4. Known weak spots
 
