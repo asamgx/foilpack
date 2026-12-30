@@ -10,6 +10,7 @@ Draws with foilpack 0.10.1.
 
 - The code runs as copied, for React or as plain JavaScript: with its imports, every card with its words and picture, what happens when the pack opens and a card is tapped, and the source of any example it uses. A picture chosen from your device is written as a path for you to fill in.
 - A design can be saved as a file and opened again, or copied and pasted.
+- Undo and redo, with buttons and with the usual keys. One drag of a slider or one burst of typing is one step. The last 200 steps are kept until the page is closed.
 
 ### Fixed
 
