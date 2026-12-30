@@ -1,5 +1,6 @@
 import type { Theme } from "vitepress";
 import DefaultTheme from "vitepress/theme-without-fonts";
+import "@fontsource-variable/libre-caslon-condensed/wght.css";
 import "@fontsource-variable/martian-mono/wght.css";
 import "@fontsource-variable/red-hat-text/wght.css";
 import "./site.css";

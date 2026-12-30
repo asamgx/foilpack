@@ -44,7 +44,7 @@ export default defineConfig({
   srcDir: "content",
   outDir: "dist",
   title: "foilpack",
-  description: "A foil card pack for the web that people tear open by hand, and the cards that come out of it.",
+  description: "Foil card packs for the web that rip open like the real thing. Gum not included.",
   lang: "en",
   cleanUrls: true,
   ignoreDeadLinks: "localhostLinks",
@@ -60,7 +60,7 @@ export default defineConfig({
     (page.frontmatter.head ??= []).push(
       ["link", { rel: "canonical", href: `${ORIGIN}/${path}` }],
       ["meta", { property: "og:title", content: page.title }],
-      ["meta", { property: "og:description", content: page.description || "A foil card pack for the web that people tear open by hand." }],
+      ["meta", { property: "og:description", content: page.description || "Foil card packs for the web that rip open like the real thing. Gum not included." }],
     );
   },
   themeConfig: {

@@ -881,6 +881,7 @@ export function mountPack(host: HTMLElement, options: PackOptions = {}): PackHan
     destroy() {
       handle.destroy();
       [shadow, glow, slot, canvas, button].forEach((el) => el.remove());
+      host.removeAttribute("data-pk-open");
     },
   };
 }

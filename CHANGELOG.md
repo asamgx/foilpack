@@ -6,6 +6,12 @@ The playground is a package of its own with its own version; from here on its ch
 
 On npm as `@asamgx/foilpack` from 0.7.8. Versions before that were local builds and were never published. 0.8.0 and 0.9.0 were tagged but not published either: what they changed first reached npm in 0.9.1.
 
+## Unreleased
+
+### Fixed
+
+- `mountPack` and `mountStage`: a pack mounted in an element where an opened pack had been destroyed starts sealed. It used to start already open, so nothing was shown.
+
 ## 0.10.1 - 2026-12-30
 
 ### Fixed

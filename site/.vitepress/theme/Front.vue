@@ -1,28 +1,21 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref } from "vue";
-import { TITLE_FONT } from "./halftone";
-import { table } from "./table";
+import { TEAR, table } from "./table";
 
 const INSTALL = "npm install @asamgx/foilpack";
 const stage = ref<HTMLElement>();
-const hint = ref("Drag across the top of the pack to tear it");
+const hint = ref(TEAR);
 const opened = ref(false);
 const copy = ref("Copy");
 let made: ReturnType<typeof table> | undefined;
-let left = false;
 
-onMounted(async () => {
-  await document.fonts.load(`800 40px ${TITLE_FONT}`).catch(() => {});
-  if (left) return;
+onMounted(() => {
   made = table(stage.value!, (text, open) => {
     hint.value = text;
     opened.value = open;
   });
 });
-onBeforeUnmount(() => {
-  left = true;
-  made?.destroy();
-});
+onBeforeUnmount(() => made?.destroy());
 
 async function copyInstall() {
   copy.value = await navigator.clipboard.writeText(INSTALL).then(() => "Copied", () => "Not copied");
@@ -43,8 +36,8 @@ const GUIDES = [
   <div class="front">
     <section class="hero">
       <div class="pitch">
-        <h1>A foil pack people tear open by hand</h1>
-        <p>And the cards that come out of it. For React or plain JavaScript, with no 3D engine and no dependencies.</p>
+        <h1>Go on. Rip&nbsp;it.</h1>
+        <p>Foil card packs for your website. React or plain JavaScript. Gum not included.</p>
         <div class="install">
           <code>{{ INSTALL }}</code>
           <button type="button" @click="copyInstall">{{ copy }}</button>
@@ -55,15 +48,15 @@ const GUIDES = [
         <div ref="stage" class="stage"></div>
         <p class="hint">
           <span role="status">{{ hint }}</span>
-          <button v-if="opened" type="button" @click="made?.seal()">Seal it again</button>
+          <button v-if="opened" type="button" @click="made?.next()">Rip another</button>
         </p>
       </div>
     </section>
 
     <section class="split">
       <div>
-        <h2>A pack and its cards in a few lines</h2>
-        <p>You bring the words and the pictures. The style prints them on the pack and the cards, and the moves bring the cards out.</p>
+        <h2>You bring the cards. We brought the foil.</h2>
+        <p>Hand over some words and pictures. The style prints them on the pack and the cards, and the moves bring the cards out.</p>
         <p>Every part can be replaced: the colours, the artwork, the frame of a card, the creases in the foil, the way it tears.</p>
         <p><a href="/guide/designing">How to design your own</a></p>
       </div>
@@ -72,7 +65,8 @@ const GUIDES = [
 
     <section class="split">
       <div>
-        <h2>Small, and quiet when nothing moves</h2>
+        <h2>All shine, no weight</h2>
+        <p>No 3D engine, no dependencies, and no drawing while nothing moves.</p>
         <p>A pack with five cards, measured in Chromium on one Apple-silicon Mac with the processor slowed four times. Phones and graphics-card time have not been measured yet.</p>
         <p><a href="/guide/performance">How it was measured</a></p>
       </div>
@@ -86,7 +80,7 @@ const GUIDES = [
 
     <section class="split">
       <div>
-        <h2>Works for everyone who meets it</h2>
+        <h2>Everybody gets to rip one</h2>
         <p>The pack is a button with a name. It opens with a drag, a click, Enter or Space.</p>
       </div>
       <ul class="plain">
@@ -98,7 +92,7 @@ const GUIDES = [
     </section>
 
     <section class="guides">
-      <h2>Guides</h2>
+      <h2>Read the wrapper</h2>
       <ul>
         <li v-for="[name, href, about] in GUIDES" :key="href"><a :href="href"><b>{{ name }}</b><span>{{ about }}</span></a></li>
       </ul>
@@ -106,10 +100,10 @@ const GUIDES = [
 
     <section class="last">
       <div>
-        <h2>Made of pixels, torn by hand</h2>
+        <h2>One more. You know you want&nbsp;to.</h2>
         <p class="actions"><a class="main" href="/guide/getting-started">Get started</a><a href="/playground">Try it in the playground</a></p>
       </div>
-      <img src="/brand/dots.webp" alt="An opened pack and five cards, printed in dots of five colours" width="1000" height="1028" loading="lazy" />
+      <img src="/brand/open.webp" alt="The Machines pack, ripped open, with five cards coming out" width="1200" height="1178" loading="lazy" />
     </section>
   </div>
 </template>

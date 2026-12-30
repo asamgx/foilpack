@@ -8,6 +8,7 @@
     "preview": "vitepress preview"
   },
   "devDependencies": {
+    "@fontsource-variable/libre-caslon-condensed": "^6.0.2",
     "@fontsource-variable/martian-mono": "^6.0.3",
     "@fontsource-variable/red-hat-text": "^6.0.1",
     "svelte": "^5.63.1",

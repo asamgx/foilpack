@@ -52,7 +52,7 @@
 .front .hero, .front .last { --vp-c-text-1: #fff; --vp-c-text-2: #c9c9ce; --vp-c-bg: #000; --vp-c-bg-elv: #161618; --vp-c-divider: rgb(255 255 255 / 0.18); --vp-c-border: rgb(255 255 255 / 0.34); --vp-c-brand-1: #7cc6ff; background: #000; color: #fff; }
 .front .hero { display: grid; grid-template-columns: minmax(300px, 4fr) 8fr; align-items: center; gap: 24px; padding: 0 var(--edge); min-height: min(calc(100svh - 64px), 860px); }
 .pitch { display: grid; gap: 24px; padding-bottom: 48px; }
-.pitch h1 { font-size: clamp(32px, 3.5vw, 52px); line-height: 1.08; }
+.pitch h1 { font-size: clamp(44px, 5.4vw, 80px); line-height: 1.02; }
 .pitch > p { font-size: 18px; line-height: 1.6; color: var(--vp-c-text-2); max-width: 38ch; }
 .install { display: flex; align-items: center; justify-content: space-between; gap: 12px; max-width: 400px; padding: 4px 4px 4px 16px; background: var(--vp-c-bg-elv); border: 1px solid var(--vp-c-divider); border-radius: 4px; }
 .install code { font-size: 14px; white-space: nowrap; overflow: auto; }
