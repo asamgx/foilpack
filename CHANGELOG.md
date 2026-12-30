@@ -19,6 +19,11 @@ On npm as `@asamgx/foilpack` from 0.7.8. Versions before that were local builds 
 
 - `cardWidth` and `cardResolution` on a stage, and `fit` and `resolution` on a card, are kept within a working range, with a warning. They were used as given.
 
+### Documentation
+
+- The packs on the front page open with `revealAll`.
+- Recipes for making rare cards an event, and for sound and vibration.
+
 ## 0.11.0 - 2026-12-30
 
 ### Added
