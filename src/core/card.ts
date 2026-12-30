@@ -79,7 +79,7 @@ export interface CardOptions {
   edge?: string;
   /** Corner radius as a share of the card's width. Default 0.045. */
   corner?: number;
-  /** Height divided by width. Default 1.4 (5:7). */
+  /** Height divided by width, 0.5 to 2.4. Below 1 the card is wider than it is tall. Default 1.4 (5:7). */
   aspect?: number;
   /** Share of the element's height the card takes up. Default 0.8. */
   fit?: number;
@@ -536,8 +536,12 @@ export function parseColor(probe: HTMLElement, value: string): [number, number, 
   return [+m[0] / 255, +m[1] / 255, +m[2] / 255].map((c) => Math.pow(c, 2.2)) as [number, number, number];
 }
 
+/** Height divided by width of a card, kept in range. `name` is the option it came from. */
+export const cardAspect = (value?: number, name = "Card aspect") => within(name, value, 0.5, 2.4, 1.4);
+
 /** Styles for the card's elements, shared by the React component and `mountCard`. */
-export function cardStyles(aspect = 1.4, fit = 0.8) {
+export function cardStyles(ratio?: number, fit = 0.8) {
+  const aspect = cardAspect(ratio);
   return {
     host: {
       position: "relative",
@@ -640,7 +644,7 @@ export function createCard(els: CardElements, initial: CardOptions = {}): CardHa
   let given = initial.theme;
   let pageLight = pageIsLight(host);
   let opts: CardOptions = { ...initial, theme: themeFor(given, wantsLight(initial.scheme, pageLight)) };
-  const aspect = () => opts.aspect ?? 1.4;
+  const aspect = () => cardAspect(opts.aspect);
   const fit = () => opts.fit ?? 0.8;
 
   let gl: WebGL2RenderingContext | null = null;

@@ -6,6 +6,12 @@ The playground is a package of its own with its own version; from here on its ch
 
 On npm as `@asamgx/foilpack` from 0.7.8. Versions before that were local builds and were never published. 0.8.0 and 0.9.0 were tagged but not published either: what they changed first reached npm in 0.9.1.
 
+## Unreleased
+
+### Fixed
+
+- The shape of a card has a range, as every other number does: `cardAspect` on a stage and `aspect` on a `Card` are kept between 0.5 and 2.4, and a value outside that is reported once in the console. Before, 0, a negative number or something that is not a number was used as it was. Below 1 a card is wider than it is tall, which works on both.
+
 ## 0.10.0 - 2026-12-30
 
 ### Added

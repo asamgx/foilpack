@@ -1,4 +1,4 @@
-import { CARD_TEXTURES, CardLayer, HOLO_PATTERNS, cardFinish, cardLook, paintCardFaces, parseColor, shadowOf, type CardDraw, type CardOptions, type Face } from "./card";
+import { CARD_TEXTURES, CardLayer, HOLO_PATTERNS, cardAspect, cardFinish, cardLook, paintCardFaces, parseColor, shadowOf, type CardDraw, type CardOptions, type Face } from "./card";
 import { within } from "./limits";
 import { pageIsLight, themeFor, wantsLight } from "./scheme";
 import { CAMERA } from "./glsl";
@@ -99,7 +99,7 @@ export interface StageCard {
 export interface StageOptions extends PackOptions {
   /** Width of a card. The pack is 1 wide. Default 0.86. */
   cardWidth?: number;
-  /** Height divided by width of a card. Default 1.4. */
+  /** Height divided by width of a card, 0.5 to 2.4. Below 1 the cards are wider than they are tall. Default 1.4. */
   cardAspect?: number;
   /** Width in pixels that card art is drawn at. Default 512, or 384 on small screens. */
   cardResolution?: number;
@@ -190,7 +190,7 @@ export function createStage(els: StageElements, initial: StageOptions = {}): Sta
   const packAspect = () => opts.aspect ?? DEFAULT_ASPECT;
   const fit = () => opts.fit ?? DEFAULT_FIT;
   const cardW = () => opts.cardWidth ?? 0.86;
-  const cardA = () => opts.cardAspect ?? 1.4;
+  const cardA = () => cardAspect(opts.cardAspect, "cardAspect");
   const motion = typeof matchMedia === "function" ? matchMedia("(prefers-reduced-motion: reduce)") : null;
   const still = () => (opts.reducedMotion === "auto" || opts.reducedMotion === undefined ? !!motion?.matches : opts.reducedMotion);
   let pageLight = pageIsLight(host);
