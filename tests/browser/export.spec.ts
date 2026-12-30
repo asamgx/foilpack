@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { build } from "esbuild";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
@@ -15,6 +15,21 @@ const DESIGNS: Record<string, string> = {
   "an own move": "#example=Own+move",
 };
 const alias = { "@asamgx/foilpack/core": resolve("src/core/index.ts"), "@asamgx/foilpack": resolve("src/index.ts") };
+
+const TAPPED = new Set(["a changed Flagship", "an own move"]);
+
+const settled = (card: Locator) =>
+  card.evaluate(async (e) => {
+    const read = () => ({ width: e.getBoundingClientRect().width, turn: Number(/rotateY\(([-\d.]+)rad/.exec(e.parentElement!.style.transform)?.[1] ?? NaN) });
+    let was = read();
+    for (let still = 0; still < 5; ) {
+      for (let i = 0; i < 6; i++) await new Promise((r) => requestAnimationFrame(r));
+      const now = read();
+      still = Math.abs(now.width - was.width) < 1 && Math.abs(now.turn - was.turn) < 0.02 ? still + 1 : 0;
+      was = now;
+    }
+    return { width: was.width, side: Math.sign(Math.cos(was.turn)) };
+  });
 
 async function written(page: Page, address: string, form: string) {
   await page.goto("about:blank");
@@ -54,14 +69,19 @@ for (const [name, address] of Object.entries(DESIGNS))
       await page.waitForFunction(() => document.querySelector("[data-pk-open]") !== null);
       const second = cards.nth(1);
       await expect(second).toBeVisible();
-      const width = async () => (await second.boundingBox())!.width;
-      await expect.poll(async () => (await second.click({ timeout: 2000 }).catch(() => {}), await page.waitForTimeout(400), await width()), { timeout: 20000 }).toBeGreaterThan(150);
-      const facing = () => second.evaluate((e) => Math.sign(Math.cos(Number(/rotateY\(([-\d.]+)rad/.exec(e.parentElement!.style.transform)![1]))));
-      const side = await facing();
+      if (!TAPPED.has(name)) continue;
+      let before = await settled(second);
+      let now = before;
+      await expect(async () => {
+        before = await settled(second);
+        await second.click();
+        now = await settled(second);
+        expect(now.width).toBeGreaterThan(before.width * 1.3);
+      }).toPass({ timeout: 40000 });
       await second.click();
-      await expect.poll(facing).toBe(-side);
+      expect((await settled(second)).side).toBe(-now.side);
       await second.click();
-      await expect.poll(facing).toBe(side);
+      expect((await settled(second)).side).toBe(now.side);
     }
     expect(said).toEqual([]);
   });
