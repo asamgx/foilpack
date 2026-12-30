@@ -1,8 +1,9 @@
-import { fan, flip, mountStage, present, reveal, rise, stack, type StageHandle } from "@asamgx/foilpack/core";
-import { SETS } from "./sets";
+import { fan, flip, mountStage, present, reveal, rise, stack, type StageCard, type StageHandle } from "@asamgx/foilpack/core";
+import { SETS, loadFonts, loadPictures } from "./sets";
 
 export const TEAR = "Drag across the top. Don’t be gentle.";
 const PICK = "Pick a card, any card";
+const PATIENCE = 500;
 
 /** The front page's packs. Each new one is from the other set. */
 export function table(host: HTMLElement, say: (hint: string, opened: boolean) => void) {
@@ -17,7 +18,9 @@ export function table(host: HTMLElement, say: (hint: string, opened: boolean) =>
     const set = SETS[mine % SETS.length];
     shown = -1;
     say(TEAR, false);
-    await set.loadPack();
+    let late = false;
+    const ready = Promise.all([loadPictures(set.pictures), loadFonts(set.fonts)]);
+    await Promise.race([ready, new Promise<void>((r) => setTimeout(() => r(void (late = true)), PATIENCE))]);
     if (gone || mine !== turn) return;
     stage?.destroy();
 
@@ -28,20 +31,21 @@ export function table(host: HTMLElement, say: (hint: string, opened: boolean) =>
       label: `Open the ${set.design.title} pack`,
       scheme: "dark",
       onOpen: async () => {
-        await dealt;
-        if (stage !== now) return;
+        deal();
         await rise(now.cards);
         await toHand(now);
         if (stage !== now) return;
         say(PICK, true);
-        void SETS[(mine + 1) % SETS.length].loadPack();
+        void loadPictures(SETS[(mine + 1) % SETS.length].pictures);
       },
     }));
 
-    const dealt = set.loadCards().then(() => {
-      if (stage !== now || gone) return;
-      set.cards.forEach((content, i) => {
+    const dealt: StageCard[] = [];
+    const deal = () => {
+      if (dealt.length || stage !== now || gone) return;
+      set.cards.forEach(({ content }, i) => {
         const card = now.addCard({ content, interactive: true });
+        dealt.push(card);
         const button = document.createElement("button");
         button.type = "button";
         button.className = "pick";
@@ -57,7 +61,16 @@ export function table(host: HTMLElement, say: (hint: string, opened: boolean) =>
         card.overlay.append(button);
       });
       stack(now.cards);
-    });
+    };
+
+    await ready;
+    if (stage !== now || gone) return;
+    if (late) now.update({ design: { ...set.design, draw: (ctx, info) => set.design.draw!(ctx, info) } });
+    await Promise.all(set.cards.map(async ({ pictures }, i) => {
+      await loadPictures(pictures);
+      if (stage === now && !gone) dealt[i]?.update({ theme: { ...set.theme } });
+    }));
+    deal();
   }
 
   const putBack = (e: MouseEvent) => {

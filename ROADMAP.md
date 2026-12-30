@@ -93,6 +93,7 @@ Apart from WTFSIW's, these are our own designs in the manner of each kind. None 
 - [ ] `design.note` is only printed by the ticket theme.
 - [ ] In one app, moving from 0.2 to 0.7 added 2.3 KB to a pack-only bundle where our own measurement predicted less. The difference is not explained yet.
 - [ ] One test run hung once for several minutes and could not be reproduced in 36 repeats. The cause is unknown.
+- [ ] Three card tests failed once in WebKit with "WebGL: context lost" while every browser ran at the same time. Alone, all of them passed. The cause is unknown.
 
 ## 5. More reveal moments
 
