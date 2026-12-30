@@ -14,7 +14,7 @@ export type Value = string | number;
 export const DIALS: { path: string; values: Value[]; usual: Value }[] = [
   { path: "design.finish", values: ["metal", "gloss", "satin", "holo", "film"], usual: "metal" },
   { path: "design.pattern", values: ["plain", "band", "split", "stripe"], usual: "plain" },
-  { path: "creases.amount", values: [0, 1, 2], usual: 1 },
+  { path: "creases.amount", values: [0, 0.5, 1, 2], usual: 1 },
   { path: "shape.puff", values: [0, 0.095, 0.3], usual: 0.095 },
   { path: "shape.teeth", values: [6, 26, 60], usual: 26 },
   { path: "aspect", values: [1, 1.62, 2.4], usual: 1.62 },
@@ -23,15 +23,15 @@ export const DIALS: { path: string; values: Value[]; usual: Value }[] = [
 ];
 
 export const INKS = [
+  { name: "black", colors: ["#08080a", "#2c2c33", "#f3c878", "#ffffff"], ink: "#f5efe2", foil: "#f3c878" },
   { name: "blue", colors: ["#0a37ff", "#0620a8", "#cfd6ea", "#ffffff"], ink: "#ffffff", foil: "#e9ebf5" },
   { name: "red", colors: ["#e3170a", "#8c0a12", "#ffd9a0", "#ffffff"], ink: "#fff3e0", foil: "#ffcf87" },
-  { name: "black", colors: ["#08080a", "#2c2c33", "#f3c878", "#ffffff"], ink: "#f5efe2", foil: "#f3c878" },
   { name: "pearl", colors: ["#ece9f4", "#b9b2e6", "#5b2be0", "#111111"], ink: "#111111", foil: "#c9cede" },
 ];
 
 export type Settings = Record<string, Value>;
 const USUAL: Settings = { "light.angle": 0, ...Object.fromEntries(DIALS.map((d) => [d.path, d.usual])) };
-export const START: Settings = { ...USUAL, "design.colors": 0, "design.finish": "holo", "light.angle": 40 };
+export const START: Settings = { ...USUAL, "design.colors": 0, "design.finish": "holo", "creases.amount": 0.5, "light.angle": 35 };
 
 /** `{ "tear.at": 0.2 }` as `{ tear: { at: 0.2 } }`. */
 export function nest(settings: Settings) {

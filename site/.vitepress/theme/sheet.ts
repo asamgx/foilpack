@@ -2,7 +2,7 @@ import {
   arcade, chrome, cover, defineTheme, flagship, flip, mountPack, mountStage, paper, ticket,
   type CardTexture, type HoloPattern, type PackFinish, type StageCard, type StageCardOptions,
 } from "@asamgx/foilpack/core";
-import { LOGO, MONO, relicBack } from "./sets";
+import { LOGO, MONO, arrived, loadFonts, loadPictures, relicBack } from "./sets";
 import { INKS, ROWS, nest, type Settings } from "./variety";
 
 const bare = defineTheme(flagship, {
@@ -17,12 +17,16 @@ const bare = defineTheme(flagship, {
 const THEMES = { chrome, arcade, paper, ticket };
 const content = { title: "Glass Garden", kicker: "Machines", number: "03", rarity: "rare", facts: [{ label: "Petals", value: "62" }] };
 
-function tinted(shape: HTMLImageElement, color: string) {
+function tinted(shape: HTMLImageElement | HTMLCanvasElement, color: string) {
   const c = document.createElement("canvas");
   c.width = shape.width;
   c.height = shape.height;
   const ctx = c.getContext("2d")!;
+  ctx.arc(c.width / 2, c.height * 0.48, c.width * 0.47, 0, 7);
+  ctx.save();
+  ctx.clip();
   ctx.drawImage(shape, 0, 0);
+  ctx.restore();
   ctx.globalCompositeOperation = "source-in";
   ctx.fillStyle = color;
   ctx.fillRect(0, 0, c.width, c.height);
@@ -38,11 +42,14 @@ type Option = (typeof ROWS)[number]["option"];
 const PICTURE: Record<Option, [name: string, from: string, to: string]> = {
   theme: ["bloom", "#c9c8f0", "#8f7fd6"],
   holoPattern: ["gate", "#2a1250", "#e8715f"],
-  texture: ["flux", "#ff5a1f", "#d3103c"],
-  finish: ["field", "#3fc7b0", "#062a55"],
+  texture: ["field", "#3fc7b0", "#062a55"],
+  finish: ["flux", "#ff5a1f", "#d3103c"],
   artMask: ["eye", "#0d5a4c", "#04110f"],
   corner: ["core", "#2456c9", "#050a18"],
 };
+const CAMERA = 4.2;
+/** How each row is turned to the light. A card off to the side is turned a little more, so that a row is lit alike. */
+const LEAN: Record<Option, number> = { theme: 0, holoPattern: 0.04, texture: 0.12, finish: -0.12, artMask: 0.04, corner: 0.08 };
 const MASKS: Record<string, string> = { metal: "#ff0000", holo: "#00ff00", raised: "#0000ff" };
 
 function plain(from: string, to: string) {
@@ -58,32 +65,20 @@ function plain(from: string, to: string) {
   return c;
 }
 
-const pictures = new Map<string, Promise<HTMLImageElement>>();
-function picture(name: string) {
-  if (!pictures.has(name)) {
-    const img = new Image();
-    img.src = `/cards/${name}.webp`;
-    const got = img.decode().then(() => img);
-    got.catch(() => pictures.delete(name));
-    pictures.set(name, got);
-  }
-  return pictures.get(name)!;
-}
-
 async function print(card: StageCard, option: Option, value: string) {
-  const [name] = PICTURE[option];
+  const name = PICTURE[option][0];
   const tint = option === "artMask" ? MASKS[value] : undefined;
-  const mask = tint ? picture("eye-shape").then((shape) => tinted(shape, tint)) : ["theme", "holoPattern", "corner"].includes(option) ? picture(`${name}-foil`) : undefined;
-  mask?.catch(() => {});
-  card.update({ art: await picture(name) });
-  if (mask) card.update({ artMask: await mask });
+  const mask = tint ? `${name}-shape` : ["theme", "holoPattern", "corner"].includes(option) ? `${name}-foil` : "";
+  await loadPictures(mask ? [name, mask] : [name]);
+  const art = arrived.get(name), foil = arrived.get(mask);
+  if (art) card.update({ art, ...(foil && { artMask: tint ? tinted(foil, tint) : foil }) });
 }
 
 function setting(option: Option, value: string): StageCardOptions {
   switch (option) {
     case "theme": return { theme: THEMES[value as keyof typeof THEMES], content };
     case "holoPattern": return { finish: "holo", holoPattern: value as HoloPattern };
-    case "texture": return { finish: "metal", texture: value as CardTexture };
+    case "texture": return { finish: "satin", texture: value as CardTexture };
     case "finish": return { finish: value as PackFinish };
     case "artMask": return {};
     case "corner": return { corner: Number(value) };
@@ -92,12 +87,16 @@ function setting(option: Option, value: string): StageCardOptions {
 
 /** Lays out one card for every cell, all in one canvas. Pictures are printed on as they arrive. */
 export function sheet(host: HTMLElement, cells: HTMLElement[], say: (picked: number, foot?: number) => void) {
-  const stage = mountStage(host, { hidden: true, interactive: false, idle: false, scheme: "dark", theme: bare, light: { angle: 30 }, fit: 0.8, cardWidth: 1, cardResolution: innerWidth < 600 ? 320 : 448 });
+  const stage = mountStage(host, { hidden: true, interactive: false, idle: false, scheme: "dark", theme: bare, light: { angle: 30 }, fit: 1, cardWidth: 1, cardResolution: innerWidth < 600 ? 320 : 448 });
   const all = ROWS.flatMap((row) => row.values.map((value) => ({ row, value })));
-  if (!stage.webgl)
-    all.forEach(({ row }, i) => {
+  if (!stage.webgl) {
+    stage.destroy();
+    all.forEach(({ row, value }, i) => {
       cells[i].style.background = `center / cover url(/cards/${PICTURE[row.option][0]}.webp)`;
+      if (row.option === "corner") cells[i].style.borderRadius = `${+value * 100}% / ${(+value * 100) / 1.4}%`;
     });
+    return { flat: true, destroy() {} };
+  }
 
   const grounds = Object.fromEntries(Object.entries(PICTURE).map(([option, [, from, to]]) => [option, plain(from, to)]));
 
@@ -108,10 +107,11 @@ export function sheet(host: HTMLElement, cells: HTMLElement[], say: (picked: num
     const card = stage.cards[i];
     const h = host.getBoundingClientRect(), c = cells[i].getBoundingClientRect();
     const u = card.room.height / h.height;
+    const x = (c.left + c.width / 2 - h.left - h.width / 2) * u;
     return {
-      x: (c.left + c.width / 2 - h.left - h.width / 2) * u,
+      x,
       y: (h.top + h.height / 2 - c.top - c.height / 2) * u,
-      z: 0, rotX: 0, rotY: 0, rotZ: 0, inPack: 0,
+      z: 0, rotX: 0, rotY: LEAN[all[i].row.option] - Math.atan(x / CAMERA) / 2, rotZ: 0, inPack: 0,
       scale: (c.width * u) / card.room.card,
     };
   }
@@ -172,10 +172,11 @@ export function sheet(host: HTMLElement, cells: HTMLElement[], say: (picked: num
     const at = place(i);
     card.set({ ...at, y: at.y - 0.1, rotY: -1.4 }, i);
     void card.to(at, { stiffness: 80 });
-    print(card, all[i].row.option, all[i].value).catch(() => {});
+    void print(card, all[i].row.option, all[i].value);
   });
 
   return {
+    flat: false,
     destroy() {
       document.removeEventListener("click", outside);
       document.removeEventListener("keydown", escape);
@@ -187,7 +188,7 @@ export function sheet(host: HTMLElement, cells: HTMLElement[], say: (picked: num
 
 /** The pack people change. */
 export function bench(host: HTMLElement, start: Settings, say: (opened: boolean) => void) {
-  document.fonts.load(`500 40px ${MONO}`).catch(() => {});
+  void loadFonts([`500 40px ${MONO}`]);
   const dressed = (settings: Settings) => {
     const { design, ...rest } = nest(settings);
     const { name: _, ...ink } = INKS[design.colors];

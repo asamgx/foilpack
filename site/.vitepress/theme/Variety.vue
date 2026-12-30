@@ -8,6 +8,7 @@ const pack = ref<HTMLElement>();
 const picked = ref(-1);
 const foot = ref(0);
 const opened = ref(false);
+const flat = ref(false);
 const now = reactive<Settings>({ ...START });
 const written = computed(() => code(now));
 
@@ -33,6 +34,7 @@ onMounted(() => {
     const { sheet, bench } = await import("./sheet");
     if (gone) return;
     if (on.includes(canvas.value!)) laid = sheet(canvas.value!, cells.value, (i, at = foot.value) => ((picked.value = i), (foot.value = at)));
+    flat.value ||= !!laid?.flat;
     if (on.includes(pack.value!)) made = bench(pack.value!, now, (open) => (opened.value = open));
     if (gone) stop();
   }, { rootMargin: "100px" });
@@ -65,7 +67,7 @@ function reset() {
   <section class="variety">
     <header>
       <h2>Fiddle with everything</h2>
-      <p>Each row is one picture and one setting. Same card, different mood. Press one to pick it up.</p>
+      <p>Each row is one picture and one setting. Same card, different mood. {{ flat ? "This browser has no WebGL 2, so they are flat here and most of the settings do not show." : "Press one to pick it up." }}</p>
     </header>
 
     <div class="sheet">
@@ -179,6 +181,9 @@ function reset() {
 .bench pre { min-height: 232px; margin: 0; padding: 14px 16px; overflow-x: auto; border-radius: 6px; background: var(--vp-c-bg-soft); font: 14px/1.6 var(--vp-font-family-mono); }
 .variety .more { display: flex; flex-wrap: wrap; gap: 8px 24px; font-size: 15px; }
 .more a { color: var(--vp-c-text-1); text-decoration: underline; text-decoration-color: var(--vp-c-brand-1); text-decoration-thickness: 1px; text-underline-offset: 4px; }
+@media (max-resolution: 1.4dppx) {
+  .sheet .canvas { width: calc((100% + var(--edge) * 2) * 1.5); height: calc((100% + 80px) * 1.5); transform: scale(calc(1 / 1.5)); transform-origin: 0 0; }
+}
 @media (max-width: 960px) {
   .sheet { grid-template-columns: minmax(0, 1fr); }
   .bench { grid-template: "about" auto "hold" auto "form" auto / minmax(0, 1fr); }

@@ -18,7 +18,8 @@ export interface CardSet {
   fonts: string[];
 }
 
-const arrived = new Map<string, Picture>();
+/** The pictures that are here, by name. */
+export const arrived = new Map<string, Picture>();
 const loading = new Map<string, Promise<void>>();
 
 /** Settles when the pictures are here or have failed. What is printed before that has no picture. */
