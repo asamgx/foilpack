@@ -58,4 +58,4 @@ If you work with a coding agent, `AGENTS.md` gives it these rules and the traps 
 
 ## Releases
 
-A release is one commit that sets the version everywhere it is written (a test lists the places), dates the changelog entries, and updates `ROADMAP.md`. A maintainer then tags it `vX.Y.Z`. Pushing the tag starts a workflow that runs the checks again and publishes both packages, the library and the playground, to npm. No token is stored: npm is set to trust that workflow in this repository.
+There are two packages, each with its own version: the library, and the playground in `playground/`. A library release is one commit that sets the library's version everywhere it is written (a test lists the places), dates the entries in `CHANGELOG.md`, releases the playground alongside, and updates `ROADMAP.md`. A maintainer then tags it `vX.Y.Z`. A change to the playground alone gets its own version in `playground/package.json`, an entry in `playground/CHANGELOG.md`, and a tag `playground-vA.B.C`. Pushing a tag starts a workflow that runs the checks again and publishes to npm. No token is stored: npm is set to trust that workflow in this repository.

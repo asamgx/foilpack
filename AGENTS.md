@@ -27,7 +27,7 @@ Before you say something is done: `npm run typecheck && npm run build && npm tes
 - **Build before testing sizes.** The browser tests load the source, but `tests/unit/size.spec.ts` reads `dist/` and `tests/unit/playground.spec.ts` reads `playground/site/`. A stale build gives wrong results.
 - **The browser tests need the demo server on port 5199.** Playwright starts it, or reuses one that is already running.
 - **Tests do not judge looks.** After a change to anything drawn, open the page and look. `demo/test.html` puts the library on `window.F` for quick experiments.
-- **The version is in five places:** `package.json`, `package-lock.json`, `VERSION` in `src/core/index.ts`, `playground/package.json` and one sentence in `playground/README.md`. `npm install --package-lock-only` brings the lock file into line. Tests compare them all.
+- **The library's version is in three places:** `package.json`, `package-lock.json` and `VERSION` in `src/core/index.ts`. `npm install --package-lock-only` brings the lock file into line. The playground has its own version, in `playground/package.json` and the newest entry of `playground/CHANGELOG.md`, which must also name the library's version. Tests check all of it.
 - **Shader text** is written as ``const NAME = () => /* glsl */ `...`;``. The build shrinks what it finds in that exact form, and the function keeps unused shaders out of other people's bundles.
 - **No function call or object spread at the top of a module to build an export.** Bundlers cannot drop it. `tests/unit/size.spec.ts` catches this.
 - **`reference/site-look/` is private and ignored by git.** Never commit it. The demo works without it.
@@ -58,14 +58,21 @@ Commit messages: a subject in the imperative, under 72 characters, then a body t
 
 ## Releasing
 
-Maintainers only. In one commit:
+Maintainers only. There are two packages with their own version numbers: the library, and the playground in `playground/`.
 
-1. Set the version in `package.json`, `src/core/index.ts`, `playground/package.json` and `playground/README.md`, then run `npm install --package-lock-only`. The playground always carries the library's version.
-2. Move the changelog entries under a heading for that version, with the date.
-3. Tick what is done in `ROADMAP.md` and add what was learned.
-4. `npm run typecheck && npm run build && npm test` on a Mac. GitHub checks every push in Chromium on Linux only; the WebKit and iPhone-profile tests are yours to run before a release.
+**The library.** In one commit:
 
-After it is merged: tag it `vX.Y.Z` and push the tag. That starts `.github/workflows/publish.yml`, which runs the checks again and publishes both packages to npm. It holds no token: npm trusts this repository's workflow by name, so do not rename the file. It refuses a tag that does not match the version in both packages, or that is not on `main`. Run again after a failure, it skips a package that is already published.
+1. Set the version in `package.json` and `src/core/index.ts`, then run `npm install --package-lock-only`.
+2. Move the entries in `CHANGELOG.md` under a heading for that version, with the date.
+3. Release the playground in the same commit (below): it carries a copy of the library, so a new library means a new playground.
+4. Tick what is done in `ROADMAP.md` and add what was learned.
+5. `npm run typecheck && npm run build && npm test` on a Mac. GitHub checks every push in Chromium on Linux only; the WebKit and iPhone-profile tests are yours to run before a release.
+
+After it is merged, tag it `vX.Y.Z` and push the tag.
+
+**The playground.** Set the version in `playground/package.json`, and give `playground/CHANGELOG.md` a dated entry for it whose first line is `Draws with foilpack X.Y.Z.` When only the playground changed, tag that commit `playground-vA.B.C` and push the tag. When the library is released too, the library's tag publishes both.
+
+**What a tag does.** It starts `.github/workflows/publish.yml`, which runs the checks again and publishes to npm: `vX.Y.Z` the library and then the playground, `playground-vA.B.C` the playground alone. It holds no token: npm trusts this repository's workflow by name, so do not rename the file. It refuses a tag that does not match the version it is for, a tag not on `main`, and a library tag while the playground's changelog has no entry for its version. Run again after a failure, it skips a package that is already published.
 
 ## Where things are
 

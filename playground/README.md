@@ -22,6 +22,6 @@ What you get:
 
 The command serves files from this package to your own computer only (127.0.0.1) and sends nothing anywhere. It has no dependencies.
 
-The version number matches the foilpack version it shows: playground 0.9.1 draws with foilpack 0.9.1.
+The playground has its own version number. The page shows at the bottom which version of foilpack it draws with, and each entry in `CHANGELOG.md` says so too.
 
 MIT licence.

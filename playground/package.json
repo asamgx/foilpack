@@ -24,7 +24,8 @@
   },
   "files": [
     "bin",
-    "site"
+    "site",
+    "CHANGELOG.md"
   ],
   "engines": {
     "node": ">=18"
