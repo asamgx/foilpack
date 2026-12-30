@@ -1,6 +1,8 @@
 # foilpack
 
-A foil card pack for the web that people tear open by hand, and the cards that come out of it. On npm as `@asamgx/foilpack`. WebGL 2 with no 3D engine and no dependencies. It comes as React components and as plain JavaScript.
+![Two foil packs, Relics and Machines, ripped open with cards coming out](https://raw.githubusercontent.com/asamgx/foilpack/main/.github/readme.jpg)
+
+Foil card packs for the web that rip open like the real thing. Gum not included. On npm as `@asamgx/foilpack`. WebGL 2 with no 3D engine and no dependencies. It comes as React components and as plain JavaScript.
 
 The API can still change before 1.0. The documentation is at [foilpack.andrewsam.xyz](https://foilpack.andrewsam.xyz).
 

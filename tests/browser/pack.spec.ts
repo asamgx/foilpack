@@ -183,6 +183,27 @@ test("destroying a pack and mounting another in the same place works", async ({ 
   expect(seen.errors()).toEqual([]);
 });
 
+for (const kind of ["mountPack", "mountStage"] as const)
+  test(`${kind}: a pack mounted where an opened one was destroyed starts sealed`, async ({ page, seen }) => {
+    const r = await page.evaluate(async (kind) => {
+      const host = T.host();
+      const first = F[kind](host, { ...T.record(), idle: false });
+      await T.wait(200);
+      first.open();
+      await T.until(() => T.events.includes("open"));
+      first.destroy();
+      const second = F[kind](host, { ...T.record(), idle: false });
+      await T.wait(300);
+      const sealed = !host.hasAttribute("data-pk-open") && host.querySelector("button")!.style.display !== "none";
+      T.events.length = 0;
+      second.open();
+      await T.until(() => T.events.includes("open"));
+      return sealed;
+    }, kind);
+    expect(r).toBe(true);
+    expect(seen.errors()).toEqual([]);
+  });
+
 test("every built-in style draws a pack and a card, switched in place", async ({ page, seen }) => {
   const names = await page.evaluate(async () => {
     const themes = [F.flagship, F.classic, F.chrome, F.arcade, F.paper, F.playful, F.ticket, F.ticketLime, F.ticketViolet];

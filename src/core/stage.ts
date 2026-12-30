@@ -843,6 +843,8 @@ export function mountStage(host: HTMLElement, options: StageOptions = {}): Stage
     destroy() {
       destroy();
       [shadow, glow, canvas, button, overlays].forEach((el) => el.remove());
+      host.removeAttribute("data-pk-open");
+      host.style.removeProperty("--pk-open");
     },
   });
 }

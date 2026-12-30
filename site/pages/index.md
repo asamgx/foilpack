@@ -2,8 +2,8 @@
 layout: page
 sidebar: false
 title: foilpack
-titleTemplate: A foil card pack for the web
-description: A foil card pack people tear open by hand, and the cards that come out of it. For React or plain JavaScript, with no 3D engine and no dependencies.
+titleTemplate: Foil card packs for the web
+description: Foil card packs for the web that rip open like the real thing. Gum not included. For React or plain JavaScript.
 ---
 
 <Front>
