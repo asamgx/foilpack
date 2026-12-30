@@ -51,7 +51,7 @@ jobs:
           if npm view "@asamgx/foilpack@$version" version >/dev/null 2>&1; then
             echo "@asamgx/foilpack@$version is already on npm"
           else
-            npm publish
+            npm publish --loglevel verbose
           fi
       - name: Publish the playground
         working-directory: playground
@@ -60,7 +60,7 @@ jobs:
           if npm view "@asamgx/foilpack-playground@$version" version >/dev/null 2>&1; then
             echo "@asamgx/foilpack-playground@$version is already on npm"
           else
-            npm publish
+            npm publish --loglevel verbose
           fi
       - uses: actions/upload-artifact@v4
         if: failure()
