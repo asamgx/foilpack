@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref } from "vue";
 import { TEAR, table } from "./table";
+import Variety from "./Variety.vue";
 
 const INSTALL = "npm install @asamgx/foilpack";
 const stage = ref<HTMLElement>();
@@ -52,6 +53,8 @@ const GUIDES = [
         </p>
       </div>
     </section>
+
+    <Variety />
 
     <section class="split">
       <div>
