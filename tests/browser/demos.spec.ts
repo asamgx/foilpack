@@ -401,3 +401,17 @@ test("a football card stays without a picture until it is given one, and its tex
   await page.locator('[id="cards.0.text"]').fill("Sol Meridian");
   await expect.poll(thumb).not.toBe(before);
 });
+
+test("the text for an AI holds the code, the design's address and the files it needs", async ({ page }) => {
+  await page.addInitScript(() => Object.defineProperty(navigator, "clipboard", { value: { writeText: async (text: string) => void ((window as unknown as { kept: string }).kept = text) } }));
+  await start(page, "#look=Tidehorn&words.title=Mine");
+  await page.getByRole("button", { name: "Get the code" }).locator("visible=true").click();
+  const code = (await settings(page).locator("pre").textContent())!;
+  await settings(page).getByRole("button", { name: "Copy for an AI" }).click();
+  await expect(settings(page).getByRole("button", { name: "Copied" })).toBeVisible();
+  const text = await page.evaluate(() => (window as unknown as { kept: string }).kept);
+  expect(text).toContain(code.trimEnd());
+  expect(text).toContain("https://foilpack.andrewsam.xyz/playground/#look=Tidehorn&words.title=Mine");
+  expect(text).toContain("/designs/tidehorn/tidehorn.webp");
+  expect(text).not.toContain("localhost");
+});
