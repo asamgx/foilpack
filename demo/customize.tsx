@@ -276,6 +276,8 @@ const changedBy = (s: Changes, k: string, v: Value): Changes => {
   return next;
 };
 
+const HOW = "Tear the pack along its top, or tap it.";
+
 function App() {
   const stage = useRef<StageHandle>(null);
   const [first] = useState(() => fromAddress(location.hash));
@@ -289,7 +291,7 @@ function App() {
   const [page, setPage] = useState(first.page);
   const [example, setExample] = useState(first.example in EXAMPLES ? first.example : "None");
   const [slot, setSlot] = useState<(typeof SLOTS)[number]>("title");
-  const [said, setSaid] = useState("Tear the pack along its top, or tap it.");
+  const [said, setSaid] = useState(HOW);
   const [shown, setShown] = useState(-1);
   const [extra, setExtra] = useState<Look[]>([]);
   const [fonts, setFonts] = useState(false);
@@ -298,6 +300,8 @@ function App() {
   const [held, setHeld] = useState(false);
   const [loadedPictures, setLoadedPictures] = useState(0);
   const opened = useRef(false);
+  const fanned = useRef(false);
+  const onceOpen = useRef<(() => unknown) | null>(null);
 
   useEffect(() => {
     import("./extra-looks").then((m) => m.extraLooks()).then((looks) => (setExtra(looks), setFonts(true)), (err) => console.warn("The other projects' looks could not be loaded", err));
@@ -531,6 +535,7 @@ function App() {
   const move: MoveOptions = { stiffness: num("move.stiffness"), damping: num("move.damping") };
   const layOut = async (how: "fan" | "wide" | "pile" | "grid" | "own") => {
     setShown(-1);
+    fanned.current = true;
     const room = cards()[0]?.room ?? { width: 2.6, height: 3.5, card: 0.86 };
     if (how === "fan") await fan(cards(), { stagger: num("move.stagger") });
     if (how === "wide") await fan(cards(), { spread: 1.5 / Math.max(1, n - 1), radius: room.width * 0.42, scale: Math.min(0.5, room.width * 0.17), y: 0.1, stagger: num("move.stagger") });
@@ -542,7 +547,14 @@ function App() {
     const spring = L.turn ?? (move.stiffness || move.damping ? move : undefined);
     return spring ? c.to({ rotY: (Math.round(c.pose.rotY / Math.PI) + 1) * Math.PI }, spring) : flip(c);
   };
-  const show = (scene: Scene) => {
+  const withCards = (run: () => unknown) => {
+    if (opened.current) return void run();
+    onceOpen.current = run;
+    setHeld(false);
+    stage.current?.open();
+  };
+  const show = (scene: Scene) => void setTimeout(() => bringTo(scene));
+  const bringTo = (scene: Scene) => {
     if (scene === "torn") {
       if (opened.current) sealAgain();
       setHeld(true);
@@ -556,16 +568,18 @@ function App() {
     }
     if (scene === "sealed" && opened.current) sealAgain();
   };
-  const sealAgain = () => {
+  const sealAgain = (message = HOW) => {
+    onceOpen.current = null;
+    fanned.current = false;
     setShown(-1);
     setHeld(false);
     opened.current = false;
     stage.current?.reset();
     stack(cards());
-    setSaid("Sealed again.");
+    setSaid(message);
   };
   useEffect(() => {
-    const t = setTimeout(sealAgain, 0);
+    const t = setTimeout(() => sealAgain(), 0);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [n]);
@@ -606,15 +620,17 @@ function App() {
           className="view"
           {...stageProps}
           design={design}
-          onTearStart={() => setSaid("onTearStart")}
-          onTearEnd={(will) => setSaid(will ? "onTearEnd(true): let go far enough, it opens." : "onTearEnd(false): let go early, it springs shut.")}
+          onTearStart={() => setSaid("Keep pulling across to tear it open.")}
+          onTearEnd={(will) => setSaid(will ? "Far enough: it opens by itself." : "Let go too early, so it closed again. Pull further across.")}
           onOpen={async () => {
             opened.current = true;
-            setSaid("onOpen. The cards rise and fan out. Tap a card to bring it forward, tap again to turn it.");
+            setSaid("Open. Tap a card to bring it forward, tap again to turn it.");
             await rise(cards(), L.rise);
-            await layOut("fan");
+            const next = onceOpen.current;
+            onceOpen.current = null;
+            await (next ? next() : layOut("fan"));
           }}
-          onContext={(ok) => setSaid(ok ? "onContext(true): graphics are back." : "onContext(false): no WebGL. The pack falls back to a flat picture and cards are not drawn.")}
+          onContext={(ok) => setSaid(ok ? "Graphics are back." : "This browser cannot draw the pack in 3D right now, so it shows a flat picture and no cards.")}
         >
           {deck.map((d, i) => (
             <StageCard key={i} theme={cardTheme} content={d.content} art={d.art} artMask={d.artMask} {...cardProps} interactive={str("card.interactive") !== "Off"}>
@@ -636,12 +652,15 @@ function App() {
         </Stage>
         <div className="bar">
           <button type="button" className="go" onClick={() => stage.current?.open()}>Open</button>
-          <button type="button" onClick={sealAgain}>Seal again</button>
-          <button type="button" onClick={() => layOut("fan")}>Fan</button>
-          <button type="button" onClick={() => layOut("wide")}>Wide fan</button>
-          <button type="button" onClick={() => layOut("pile")}>Pile</button>
-          <button type="button" onClick={() => layOut("grid")}>Grid</button>
-          <button type="button" onClick={() => cards().forEach((c) => void turnOver(c))}>Turn all</button>
+          <button type="button" onClick={() => sealAgain("Sealed again. Tear it along its top, or tap it.")}>Seal again</button>
+          <button type="button" onClick={() => withCards(() => layOut("fan"))}>Fan</button>
+          <button type="button" onClick={() => withCards(() => layOut("wide"))}>Wide fan</button>
+          <button type="button" onClick={() => withCards(() => layOut("pile"))}>Pile</button>
+          <button type="button" onClick={() => withCards(() => layOut("grid"))}>Grid</button>
+          <button type="button" onClick={() => withCards(async () => {
+            if (!fanned.current) await layOut("fan");
+            cards().forEach((c) => void turnOver(c));
+          })}>Turn all</button>
           <Meter />
         </div>
       </div>
@@ -849,7 +868,7 @@ function App() {
           ) : (
             <>
               <p className="note">{EXAMPLES[example].what}</p>
-              {example === "Own move" ? <button type="button" className="go" style={{ justifySelf: "start" }} onClick={() => layOut("own")}>Run the move</button> : null}
+              {example === "Own move" ? <button type="button" className="go" style={{ justifySelf: "start" }} onClick={() => withCards(() => layOut("own"))}>Run the move</button> : null}
               <pre>{EXAMPLES[example].source}</pre>
             </>
           )}
