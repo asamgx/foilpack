@@ -75,7 +75,7 @@ const sidebar = [
   group("Without React", ["mountPack", "mountStage", "mountCard", "PackHandle", "StageHandle", "StageCardHandle", "CardHandle"], false),
   group("Moves", ["stack", "rise", "fan", "deal", "pile", "present", "reveal", "flip", "CardPose", "MoveOptions"], false),
   group("Options", ["PackOptions", "StageOptions", "StageCardOptions", "CardOptions", "CardContent", "PackDesign", "PackSlot", "PackLogo", "PackCreases", "PackTear", "PackShape", "PackMotion", "StageLight", "PackFinish", "FinishNumbers", "PackPattern", "CardFinish", "CardFace", "ArtSource", "HoloPattern", "CardTexture", "Scheme", "TearDirection"]),
-  group("Themes", ["flagship", "classic", "chrome", "arcade", "paper", "playful", "ticket", "ticketLime", "ticketViolet", "defineTheme", "Theme", "CardLook"]),
+  group("Themes", ["flagship", "classic", "chrome", "arcade", "paper", "playful", "halftone", "ticket", "ticketLime", "ticketViolet", "defineTheme", "Theme", "CardLook"]),
   group("Drawing your own", ["FrameDraw", "FrameInfo", "PackArtInfo", "cover", "wrap", "tracked", "roundRect", "pips", "drawLogo", "surfaceFor", "RARITIES"]),
 ];
 sidebar.push(group("Low level", [...left].sort()));

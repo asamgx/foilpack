@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "dev": "node prepare.mjs && vitepress dev",
-    "build": "node prepare.mjs && vitepress build",
+    "build": "node prepare.mjs && vitepress build && npm run build:playground --prefix .. && node playground.mjs",
     "preview": "vitepress preview"
   },
   "devDependencies": {

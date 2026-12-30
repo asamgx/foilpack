@@ -16,7 +16,7 @@ const main = [
       { text: "Getting started", link: "/guide/getting-started" },
       { text: "Frameworks", link: "/guide/frameworks" },
       { text: "Built-in styles", link: "/styles" },
-      { text: "Playground", link: "/playground" },
+      { text: "Playground", link: "/guide/playground" },
     ],
   },
   {
@@ -47,7 +47,7 @@ export default defineConfig({
   description: "Foil card packs for the web that rip open like the real thing. Gum not included.",
   lang: "en",
   cleanUrls: true,
-  ignoreDeadLinks: "localhostLinks",
+  ignoreDeadLinks: [/^https?:\/\/localhost/, /^\/playground\//],
   sitemap: { hostname: ORIGIN },
   head: [
     ["link", { rel: "icon", href: "/icon.svg", type: "image/svg+xml" }],
@@ -55,6 +55,8 @@ export default defineConfig({
     ["meta", { property: "og:image", content: `${ORIGIN}/preview.jpg` }],
     ["meta", { name: "twitter:card", content: "summary_large_image" }],
   ],
+  transformHead: ({ page, assets }) =>
+    page === "index.md" ? assets.filter((a) => /\/eye(-foil)?\.[^/]+\.webp$/.test(a)).map((href) => ["link", { rel: "preload", as: "image", type: "image/webp", href }]) : [],
   transformPageData(page) {
     const path = page.relativePath.replace(/(^|\/)index\.md$/, "$1").replace(/\.md$/, "");
     (page.frontmatter.head ??= []).push(
@@ -70,7 +72,7 @@ export default defineConfig({
       { text: "Guide", link: "/guide/getting-started", activeMatch: "^/guide/(?!reference)" },
       { text: "Styles", link: "/styles" },
       { text: "API", link: "/guide/reference", activeMatch: "^/(api|guide/reference)" },
-      { text: "Playground", link: "/playground" },
+      { text: "Playground", link: "/playground/", target: "_self" },
       { text: `v${version}`, items: [{ text: "Changelog", link: "/project/changelog" }, { text: "Roadmap", link: "/project/roadmap" }, { text: "npm", link: "https://www.npmjs.com/package/@asamgx/foilpack" }] },
     ],
     sidebar: { "/api/": [{ text: "Reference", items: [{ text: "Overview", link: "/guide/reference" }, { text: "Full API", link: "/api/" }] }, ...api, { text: "Back to the guides", link: "/guide/getting-started" }], "/": main },

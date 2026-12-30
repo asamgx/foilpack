@@ -3,7 +3,7 @@ import { within } from "./limits";
 import { pageIsLight, themeFor, wantsLight } from "./scheme";
 import { CAMERA } from "./glsl";
 import { clipOf, newPlaced, onCard, placeCard, without, type Placed } from "./cover";
-import { DEFAULT_ASPECT, DEFAULT_FIT, createPack, packStyles, type PackElements, type PackFrame, type PackScene } from "./pack";
+import { DEFAULT_ASPECT, DEFAULT_FIT, createPack, fitting, packStyles, type PackElements, type PackFrame, type PackScene } from "./pack";
 import type { PackHandle, PackOptions } from "./types";
 
 /**
@@ -51,9 +51,16 @@ export interface MoveOptions {
 }
 
 /** The settings of one card on a stage. */
-export type StageCardOptions = Pick<CardOptions, "theme" | "content" | "art" | "artMask" | "frame" | "front" | "back" | "finish" | "holoPattern" | "texture" | "edge" | "corner" | "seed" | "shadow" | "thickness" | "bend"> & {
+export type StageCardOptions = Pick<CardOptions, "theme" | "content" | "art" | "artMask" | "frame" | "front" | "back" | "finish" | "holoPattern" | "texture" | "textureDepth" | "edge" | "corner" | "seed" | "shadow" | "thickness" | "bend"> & {
   /** Lean towards the pointer while it is over this card. Default false. */
   interactive?: boolean;
+  /**
+   * Makes the whole card a button: a tap, a click, Enter or Space calls this, whichever side is showing.
+   * Links and buttons of your own on the card keep their own clicks.
+   */
+  onTap?: (card: StageCard) => void;
+  /** What a screen reader calls the card when it has `onTap`. Default: the title in `content`. */
+  label?: string;
   /**
    * Do not load this card's art until `load()` is called. Until then it is drawn as a
    * card back. For long decks on phones: load the next few cards, `unload()` the ones behind.
@@ -124,7 +131,7 @@ export interface StageElements extends PackElements {
   overlays: HTMLElement;
 }
 
-const PRINTED = ["theme", "content", "art", "artMask", "frame", "front", "back", "holoPattern", "texture", "seed"] as const;
+const PRINTED = ["theme", "content", "art", "artMask", "frame", "front", "back", "holoPattern", "texture", "textureDepth", "seed"] as const;
 const FADE_MS = 220;
 const CLIP_MS = 66;
 const LEAN_STEP = 0.06;
@@ -142,6 +149,7 @@ interface Item {
   order: number;
   overlay: HTMLElement;
   ownOverlay: boolean;
+  tap: HTMLButtonElement | null;
   front: Face | null;
   backKey: string;
   state: "none" | "loading" | "ready" | "failed";
@@ -256,7 +264,8 @@ export function createStage(els: StageElements, initial: StageOptions = {}): Sta
   function backKeyOf(it: Item) {
     const o = merged(it);
     if (!o.theme || o.back) return `own:${it.id}`;
-    return JSON.stringify([o.theme.name, o.theme.colors, o.theme.ink, o.theme.foil, o.content?.logo]);
+    const { holoPattern, texture, textureDepth } = cardLook({ ...o, content: undefined });
+    return JSON.stringify([o.theme.name, o.theme.colors, o.theme.ink, o.theme.foil, o.content?.logo, holoPattern, texture, textureDepth]);
   }
   function ensure(it: Item, urgent = true): Promise<void> {
     if (it.loaded) {
@@ -305,13 +314,13 @@ export function createStage(els: StageElements, initial: StageOptions = {}): Sta
       await nextFrame();
       while (!destroyed && layer && !layer.ready()) await nextFrame();
       if (destroyed || !layer || it.state !== "loading") return;
-      const set = { aspect: cardA(), seed: o.seed ?? 1, pattern: Math.max(0, HOLO_PATTERNS.indexOf(L.holoPattern)), texture: Math.max(0, CARD_TEXTURES.indexOf(L.texture)) };
+      const set = { aspect: cardA(), seed: o.seed ?? 1, pattern: Math.max(0, HOLO_PATTERNS.indexOf(L.holoPattern)), texture: Math.max(0, CARD_TEXTURES.indexOf(L.texture)), depth: L.textureDepth };
       it.front ??= layer.createFace();
       layer.setFace(it.front, faces.front![0], faces.front![1], set);
       if (faces.back && !backs.has(it.backKey)) {
         const face = layer.createFace();
         const base = o.back ? L : cardLook({ ...o, content: undefined });
-        layer.setFace(face, faces.back[0], faces.back[1], { ...set, pattern: Math.max(0, HOLO_PATTERNS.indexOf(base.holoPattern)), texture: Math.max(0, CARD_TEXTURES.indexOf(base.texture)) });
+        layer.setFace(face, faces.back[0], faces.back[1], { ...set, pattern: Math.max(0, HOLO_PATTERNS.indexOf(base.holoPattern)), texture: Math.max(0, CARD_TEXTURES.indexOf(base.texture)), depth: base.textureDepth });
         backs.set(it.backKey, face);
       }
       it.state = "ready";
@@ -513,6 +522,7 @@ export function createStage(els: StageElements, initial: StageOptions = {}): Sta
     reclip = true;
     it.overlay.style.opacity = "0";
     it.overlay.style.pointerEvents = "none";
+    if (it.tap) it.tap.style.visibility = "hidden";
   }
 
   function place(it: Item, p: CardDraw, k: number) {
@@ -550,6 +560,7 @@ export function createStage(els: StageElements, initial: StageOptions = {}): Sta
     st.opacity = shown ? "1" : "0";
     st.pointerEvents = shown ? "auto" : "none";
     st.zIndex = String(1000 + it.order);
+    if (it.tap) Object.assign(it.tap.style, { transform: st.transform, zIndex: st.zIndex, visibility: shown ? "visible" : "hidden" });
   }
 
   const local = new Float64Array(8);
@@ -562,7 +573,7 @@ export function createStage(els: StageElements, initial: StageOptions = {}): Sta
     for (let i = 0; i < sorted.length; i++) {
       const it = sorted[i];
       let clip = "";
-      if (it.covers && it.overlay.firstChild) {
+      if (it.covers && (it.tap || it.overlay.firstChild)) {
         const mine = it.placed.box;
         let pieces: number[][] | null = null;
         for (let j = i + 1; j < sorted.length; j++) {
@@ -585,6 +596,7 @@ export function createStage(els: StageElements, initial: StageOptions = {}): Sta
       if (clip !== it.clip) {
         it.clip = clip;
         it.overlay.style.clipPath = clip;
+        if (it.tap) it.tap.style.clipPath = clip;
       }
     }
   }
@@ -598,6 +610,7 @@ export function createStage(els: StageElements, initial: StageOptions = {}): Sta
       st.width = `${w.toFixed(2)}px`;
       st.height = `${(w * cardA()).toFixed(2)}px`;
       st.margin = `${(-w * cardA() * 0.5).toFixed(2)}px 0 0 ${(-w * 0.5).toFixed(2)}px`;
+      if (it.tap) Object.assign(it.tap.style, { width: st.width, height: st.height, margin: st.margin });
       it.css = "";
       it.placedFor[0] = NaN;
     }
@@ -637,6 +650,7 @@ export function createStage(els: StageElements, initial: StageOptions = {}): Sta
       order: -1 - items.length,
       overlay: el,
       ownOverlay: !overlay,
+      tap: null,
       front: null,
       backKey: "",
       state: "none",
@@ -692,8 +706,34 @@ export function createStage(els: StageElements, initial: StageOptions = {}): Sta
       it.hover = false;
       wake();
     };
-    el.addEventListener("pointermove", onMove);
-    el.addEventListener("pointerleave", onLeave);
+    const onClick = (e: MouseEvent) => {
+      if (!(e.target as Element).closest("a,button,input,select,textarea,label,summary,[role=button]")) it.opts.onTap?.(it.api);
+    };
+    const listen = (on: HTMLElement) => {
+      on.addEventListener("pointermove", onMove);
+      on.addEventListener("pointerleave", onLeave);
+    };
+    const tappable = () => {
+      el.style.cursor = it.opts.onTap ? "pointer" : "";
+      if (!it.opts.onTap) {
+        it.tap?.remove();
+        it.tap = null;
+        return;
+      }
+      if (!it.tap) {
+        const b = (it.tap = document.createElement("button"));
+        b.type = "button";
+        b.setAttribute("data-pk-tap", "");
+        Object.assign(b.style, { position: "absolute", left: "50%", top: "50%", transformOrigin: "50% 50%", appearance: "none", background: "none", border: "0", padding: "0", borderRadius: "4.5%", cursor: "pointer", pointerEvents: "auto", visibility: "hidden", willChange: "transform" });
+        b.addEventListener("click", () => it.opts.onTap?.(it.api));
+        listen(b);
+        if (el.parentNode === overlays) overlays.insertBefore(b, el);
+        else overlays.appendChild(b);
+      }
+      it.tap.setAttribute("aria-label", it.opts.label ?? it.opts.content?.title ?? "Card");
+    };
+    listen(el);
+    el.addEventListener("click", onClick);
 
     it.api = {
       overlay: el,
@@ -745,6 +785,9 @@ export function createStage(els: StageElements, initial: StageOptions = {}): Sta
       update(next) {
         const before = it.opts;
         it.opts = { ...before, ...next };
+        const tapped = !!it.tap;
+        tappable();
+        if (tapped !== !!it.tap) sizeOverlays();
         const printed = PRINTED.some((k) => (k === "content" ? JSON.stringify(before.content) !== JSON.stringify(it.opts.content) : before[k] !== it.opts[k]));
         if (printed) {
           it.backKey = "";
@@ -766,12 +809,15 @@ export function createStage(els: StageElements, initial: StageOptions = {}): Sta
         forget(it);
         el.removeEventListener("pointermove", onMove);
         el.removeEventListener("pointerleave", onLeave);
+        el.removeEventListener("click", onClick);
+        it.tap?.remove();
         if (it.ownOverlay) el.remove();
         items.splice(items.indexOf(it), 1);
         resort = true;
         wake();
       },
     };
+    tappable();
     items.push(it);
     paintAhead();
     resort = true;
@@ -838,8 +884,13 @@ export function mountStage(host: HTMLElement, options: StageOptions = {}): Stage
   button.type = "button";
   const overlays = make("div", { position: "absolute", inset: "0", pointerEvents: "none" });
   const stage = createStage({ host, canvas, button, glow, shadow, overlays }, options);
-  const destroy = stage.destroy;
+  const { destroy, update } = stage;
+  const refit = fitting({ shadow, glow, button }, options);
   return Object.assign(stage, {
+    update(next: StageOptions) {
+      update(next);
+      refit(next);
+    },
     destroy() {
       destroy();
       [shadow, glow, canvas, button, overlays].forEach((el) => el.remove());

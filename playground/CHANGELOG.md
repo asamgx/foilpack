@@ -4,7 +4,7 @@ What changed in each version of the foilpack playground, newest first. The playg
 
 ## Unreleased
 
-Draws with foilpack 0.10.2.
+Draws with foilpack 0.11.0.
 
 ### Added
 
@@ -14,6 +14,10 @@ Draws with foilpack 0.10.2.
 
 - A first visit opens on Tidehorn instead of Flagship. Links and saved designs made before open as they did.
 - The playground carries foilpack's logo.
+
+## 0.12.2 - 2026-12-30
+
+Draws with foilpack 0.11.0.
 
 ## 0.12.1 - 2026-12-30
 

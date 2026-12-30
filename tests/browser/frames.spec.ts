@@ -35,7 +35,7 @@ test("the built-in frames keep every word on the card and apart, whatever its sh
 
     const bad: string[] = [];
     const w = 512;
-    for (const theme of [F.flagship, F.classic, F.chrome, F.arcade, F.paper, F.playful, F.ticket]) {
+    for (const theme of [F.flagship, F.classic, F.chrome, F.arcade, F.paper, F.playful, F.ticket, F.halftone]) {
       for (const shape of [0.5, 0.6, 0.8, 1, 1.2, 1.3, 1.4, 2, 2.4]) {
         const cv = document.createElement("canvas");
         cv.width = w;

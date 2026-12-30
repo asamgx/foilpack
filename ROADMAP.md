@@ -23,7 +23,7 @@ Items are in the order they are planned. Nothing here is promised by a date.
 - [x] Notes on performance: what costs what, and how to measure it on your own page.
 - [x] Guides for each framework and for what goes wrong most often. The Svelte and Vue examples were each built and run in a browser once; no test repeats that.
 - [x] A documentation site: a pack to tear open on the front page, the guides with search, live cards in every built-in style, and an API reference made from the comments in the source. It is published with each release, so it describes what is on npm.
-- [ ] The playground on the site, once its own plan (section 3) is done.
+- [x] The playground on the site.
 
 ## 3. Playground
 
@@ -89,7 +89,7 @@ Apart from WTFSIW's, these are our own designs in the manner of each kind. None 
 - [x] A card at rest uses more of the main thread than it needs to. It now costs about half, and nothing at all with `idle` off. What is left is the cost of drawing thirty frames a second.
 - [x] HTML placed on a card shows through a card lying over it, so visible HTML is best kept to the top card. Each card's HTML is now cut to the part no other card covers. Known limits: the cut lags by up to 66 ms while cards fly, is straight across a covering card's round corners, and is not redone when HTML is added to a card that is already lying still under another.
 - [ ] `cardWidth` and `cardResolution` on a stage, and `fit` and `resolution` on a `Card`, have no range yet.
-- [ ] A card showing its back takes no taps, because its HTML is hidden from behind. The recipe for turning a card over says how to get round it; the stage should do it by itself.
+- [x] A card showing its back takes taps: `onTap` makes the card a button on both sides.
 - [ ] `design.note` is only printed by the ticket theme.
 - [ ] In one app, moving from 0.2 to 0.7 added 2.3 KB to a pack-only bundle where our own measurement predicted less. The difference is not explained yet.
 - [ ] One test run hung once for several minutes and could not be reproduced in 36 repeats. The cause is unknown.

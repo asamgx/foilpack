@@ -104,7 +104,7 @@ const GUIDES = [
     <section class="last">
       <div>
         <h2>One more. You know you want&nbsp;to.</h2>
-        <p class="actions"><a class="main" href="/guide/getting-started">Get started</a><a href="/playground">Try it in the playground</a></p>
+        <p class="actions"><a class="main" href="/guide/getting-started">Get started</a><a href="/playground/" target="_self">Try it in the playground</a></p>
       </div>
       <img src="/brand/open.webp" alt="The Machines pack, ripped open, with five cards coming out" width="1200" height="1178" loading="lazy" />
     </section>

@@ -122,3 +122,28 @@ test("under holo the picture keeps its light and dark", async ({ page }) => {
   expect(r.light).toBeGreaterThan(195);
   expect(r.dark).toBeLessThan(75);
 });
+
+test("textureDepth changes how strongly a texture shows, and 0 is the same as no texture", async ({ page }) => {
+  const [none, zero, one, three] = await page.evaluate(async () => {
+    const shot = async (o: Parameters<typeof F.mountCard>[1]) => {
+      const host = T.host(300, 400);
+      let ready = false;
+      const card = F.mountCard(host, { front: { color: (ctx, i) => ((ctx.fillStyle = "#777"), ctx.fillRect(0, 0, i.width, i.height)) }, finish: "satin", idle: false, onReady: () => (ready = true), ...o });
+      await T.until(() => ready);
+      const bitmap = await createImageBitmap((await card.toBlob({ tilt: { x: 0.3, y: 0.2 }, width: 300 }))!);
+      const cv = document.createElement("canvas");
+      cv.width = cv.height = 100;
+      const ctx = cv.getContext("2d")!;
+      ctx.drawImage(bitmap, -bitmap.width / 2 + 50, -bitmap.height / 2 + 50);
+      const d = ctx.getImageData(0, 0, 100, 100).data;
+      let rough = 0;
+      for (let i = 4; i < d.length; i += 4) rough += Math.abs(d[i] - d[i - 4]);
+      card.destroy();
+      return rough / 10000;
+    };
+    return [await shot({}), await shot({ texture: "linen", textureDepth: 0 }), await shot({ texture: "linen" }), await shot({ texture: "linen", textureDepth: 3 })];
+  });
+  expect(zero).toBeCloseTo(none, 1);
+  expect(one).toBeGreaterThan(none);
+  expect(three).toBeGreaterThan(one * 1.3);
+});

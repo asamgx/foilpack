@@ -130,7 +130,7 @@ function reset() {
         </label>
         <p class="as">The code for it, minus the words and the logo</p>
         <pre tabindex="0" aria-label="The code for this pack"><code>{{ written }}</code></pre>
-        <p class="more"><a href="/guide/designing#_8-fine-control">Every setting and its range</a><a href="/playground">Try them all in the playground</a></p>
+        <p class="more"><a href="/guide/designing#_8-fine-control">Every setting and its range</a><a href="/playground/" target="_self">Try them all in the playground</a></p>
       </form>
     </div>
   </section>
