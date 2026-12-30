@@ -4,6 +4,9 @@ sidebar: false
 title: foilpack
 titleTemplate: Foil card packs for the web
 description: Foil card packs for the web that rip open like the real thing. Gum not included. For React or plain JavaScript.
+head:
+  - [link, { rel: preload, as: image, href: /cards/eye.webp, type: image/webp }]
+  - [link, { rel: preload, as: image, href: /cards/eye-foil.webp, type: image/webp }]
 ---
 
 <Front>
