@@ -1,6 +1,6 @@
 import { StrictMode, createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
-import { DEFAULT_COLORS, DEFAULT_FOIL, DEFAULT_INK, DEFAULT_LAYOUT, Stage, StageCard, VERSION, arcade, chrome, classic, deal, defineTheme, fan, finishOf, flagship, flip, paper, pile, playful, present, reveal, rise, stack, ticket, ticketLime, ticketViolet } from "@asamgx/foilpack";
+import { DEFAULT_COLORS, DEFAULT_FIT, DEFAULT_FOIL, DEFAULT_INK, DEFAULT_LAYOUT, Stage, StageCard, VERSION, arcade, chrome, classic, deal, defineTheme, fan, finishOf, flagship, flip, paper, pile, playful, present, reveal, rise, stack, ticket, ticketLime, ticketViolet } from "@asamgx/foilpack";
 import type { CardContent, CardPose, MoveOptions, PackDesign, StageCardHandle, StageCardOptions, StageHandle, StageOptions, Theme } from "@asamgx/foilpack";
 import { dotGround } from "./examples/ground";
 import groundSource from "./examples/ground.ts?raw";
@@ -174,6 +174,24 @@ function Meter() {
   return <span className="meter" ref={out}>measuring…</span>;
 }
 
+const WIDE = "(min-width: 900px) and (min-height: 480px)";
+function useWide() {
+  const [wide, setWide] = useState(() => matchMedia(WIDE).matches);
+  useEffect(() => {
+    const query = matchMedia(WIDE);
+    const read = () => setWide(query.matches);
+    query.addEventListener("change", read);
+    return () => query.removeEventListener("change", read);
+  }, []);
+  return wide;
+}
+
+const NEAR_WIDTH = 380;
+function nearScale(c: StageCardHandle, tall: number, stageWidth: number) {
+  const { width, height, card } = c.room;
+  return Math.min((height * 0.8) / (card * tall), (width * 0.86) / card, (NEAR_WIDTH * width) / (stageWidth * card));
+}
+
 function grid(count: number, room: { width: number; height: number; card: number }, tall: number): Partial<CardPose>[] {
   const cols = count > 6 ? 4 : count > 4 ? 3 : count;
   const rows = Math.ceil(count / cols);
@@ -315,6 +333,7 @@ function App() {
   const L = LOOKS.find((l) => l.label === look) ?? BUILT_IN[1];
   const n = L.deck ? L.deck.length : (num("count") ?? 5);
   const cards = () => stage.current?.cards ?? [];
+  const previewFit = useWide() ? DEFAULT_FIT : 0.46;
 
   const pageLight = useMemo(() => {
     if (!L.page) return page === "Light page";
@@ -393,7 +412,7 @@ function App() {
     open: num("open") ?? (held ? 0.55 : undefined),
     openThreshold: num("openThreshold"),
     aspect: num("aspect"),
-    fit: num("fit") ?? 0.46,
+    fit: num("fit") ?? previewFit,
     ...L.stage,
     cardWidth: num("cardWidth") ?? L.stage?.cardWidth,
     cardAspect: num("cardAspect") ?? L.stage?.cardAspect,
@@ -580,6 +599,7 @@ function App() {
       <Show.Provider value={show}>
       <Why.Provider value={why}>
       <style>{ONCE}</style>
+      <div className="split">
       <div className="top">
         <Stage
           ref={stage}
@@ -607,7 +627,8 @@ function App() {
                   if (shown === i) return void turnOver(c);
                   setShown(i);
                   setSaid(`${d.content?.title ?? "Card"}${d.content?.rarity ? `, ${d.content.rarity}` : ""}. Tap again to turn it over.`);
-                  await (str("move.bring") === "reveal" ? reveal(c, { scale: 0.86 }) : present(c, { scale: 0.86 }));
+                  const scale = nearScale(c, stageProps.cardAspect ?? 1.4, document.querySelector(".view")!.clientWidth);
+                  await (str("move.bring") === "reveal" ? reveal(c, { scale }) : present(c, { scale }));
                 }}
               />
             </StageCard>
@@ -746,7 +767,7 @@ function App() {
           <Num k="shape.teethDepth" label="shape.teethDepth" min={0} max={2.5} def={1} />
           <p className="note">Teeth are the pack's outline, so on a dark page a dark pack hides them: try the light page under Style.</p>
           <Num k="aspect" label="aspect" min={1} max={2.4} def={1.62} />
-          <Num k="fit" label="fit" min={0.2} max={1} def={0.46} />
+          <Num k="fit" label="fit" min={0.2} max={1} def={previewFit} />
         </Section>
 
         <Section title="Motion" hint="motion, idle, hint…">
@@ -855,6 +876,7 @@ function App() {
           </p>
         )}
         <p className="note">foilpack {VERSION} · screen {window.innerWidth}×{window.innerHeight} at {window.devicePixelRatio}x</p>
+      </div>
       </div>
       </Why.Provider>
       </Show.Provider>
