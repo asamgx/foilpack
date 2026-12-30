@@ -1,4 +1,5 @@
 @font-face { font-family: "Instrument Sans"; src: url("./fonts/instrument-sans-latin.woff2") format("woff2"); font-weight: 400 700; font-display: swap; }
+@font-face { font-family: "Libre Caslon Condensed"; src: url("./fonts/libre-caslon-condensed-latin.woff2") format("woff2"); font-weight: 400 700; font-display: swap; }
 :root { --ink: #191b20; --soft: #5d626c; --fill: #eef0f4; --line: #e1e4ea; --mark: #2646d8; font: 15px/1.4 "Instrument Sans", system-ui, sans-serif; color: var(--ink); }
 * { box-sizing: border-box; }
 body { margin: 0; -webkit-text-size-adjust: 100%; }
@@ -16,7 +17,8 @@ pre { margin: 0; padding: 14px; border-radius: 10px; background: var(--fill); ov
 .list, .settings { background: #fff; min-height: 0; overflow: auto; }
 
 .list { display: flex; flex-direction: column; padding: 18px 10px; }
-.list h1 { margin: 0 10px 12px; }
+.list h1 { margin: 0 10px 14px; line-height: 0; }
+.list h1 img { height: 24px; }
 .list h2 { margin: 16px 10px 4px; font-size: 13px; font-weight: 550; letter-spacing: 0; color: var(--soft); }
 .list button { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; white-space: nowrap; background: none; border-radius: 10px; padding: 7px 10px; font-weight: 500; }
 .list button:hover { background: var(--fill); }
@@ -155,3 +157,5 @@ button.undo { padding: 2px 9px; font-size: 13px; }
   .list { grid-column: 1 / -1; }
   .actions.over { flex-direction: column; }
 }
+.styles + .styles { margin-top: 18px; }
+.note a { color: var(--mark); }

@@ -24,8 +24,14 @@ import { begin, change, redo, undo, type Design } from "./history";
 import { allSaved, forget, pictureAddresses, readPictures, save, type Saved } from "./saved";
 import { writeCode, type Piece } from "./write";
 import type { Card, Look } from "./looks";
+import logo from "./logo.svg";
+import { look as tidehornLook } from "./designs/tidehorn";
+import { tidehorn } from "./designs/tidehorn/theme";
+import tidehornSource from "./designs/tidehorn/theme.ts?raw";
+import tidehornPlain from "./designs/tidehorn/theme.ts?plain";
 import "./customize.css";
 
+const READY: Look[] = [tidehornLook];
 const BUILT_IN: Look[] = [
   { label: "Default", cards: flagship, from: "No theme: the pack's own built-in design. Cards use Flagship." },
   { label: "Flagship", theme: flagship, cards: flagship, from: "Built in" },
@@ -151,11 +157,12 @@ function Pick({ k, label, options, note, def = options[0], chips }: { k: string;
 const THUMB = 56;
 function Thumb({ look, light }: { look: Look; light: boolean }) {
   const at = useRef<HTMLCanvasElement>(null);
+  const [loaded, setLoaded] = useState(0);
   useEffect(() => {
     const canvas = at.current!;
-    const design = { title: "Unwrapped", kicker: "Series 01", edition: "2026", smallPrint: "5 stories inside", note: "Tear here. One year in cards.", logo: MARK, ...look.design };
-    drawFlat(canvas, design, look.theme, light, THUMB * Math.min(2, window.devicePixelRatio || 1));
-  }, [look, light]);
+    const design = { title: "Unwrapped", kicker: "Series 01", edition: "2026", smallPrint: "5 stories inside", note: "Tear here. One year in cards.", logo: MARK, ...look.words, ...look.design };
+    drawFlat(canvas, design, look.theme, light, THUMB * Math.min(2, window.devicePixelRatio || 1), { art: picture(design.art, () => setLoaded((n) => n + 1)), artMask: null });
+  }, [look, light, loaded]);
   return <canvas ref={at} aria-hidden="true" />;
 }
 
@@ -351,7 +358,7 @@ const MASKS = ["None", "Sample foil"];
 const LAYOUTS = ["As set below", "None of it"];
 const ALIGNS = ["Style's own", "left", "center", "right"];
 
-const literal = (name: string, value: string): Piece => ({ name, value, ts: `const ${name} = \`${value}\`;` });
+const literal = (name: string, value: string, written = `\`${value}\``): Piece => ({ name, value, ts: `const ${name} = ${written};` });
 const FACES: Piece = { value: ownFaces, name: "ownFaces", ts: facesSource, js: facesPlain };
 const CAROUSEL: Piece = { value: carousel, name: "carousel", ts: movesSource, js: movesPlain };
 const PIECES: Piece[] = [
@@ -362,6 +369,8 @@ const PIECES: Piece[] = [
   { value: dotGround, name: "dotGround", ts: groundSource, js: groundPlain },
   { value: posterPrinting, name: "posterPrinting", ts: printingSource, js: printingPlain },
   { value: postcard, name: "postcard", ts: frameSource, js: framePlain },
+  { value: tidehorn, name: "tidehorn", ts: tidehornSource, js: tidehornPlain },
+  ...READY.flatMap((l) => Object.entries(l.files ?? {}).map(([file, value]) => literal(file.replace(/\.\w+$/, "").replace(/-(.)/g, (_, c: string) => c.toUpperCase()) + "Picture", value, JSON.stringify(`/${file}`)))),
 ];
 const FORMS = { react: "React", plain: "Plain JavaScript", file: "Design file" } as const;
 
@@ -501,8 +510,9 @@ function App() {
     navigator.clipboard?.writeText(location.href).then(() => (setSaid(`Link to this design copied.${left}`), setLinked(true), setTimeout(() => setLinked(false), 1500)), () => setSaid("The link is in the address bar; it could not be copied from here."));
   };
 
-  const LOOKS = useMemo(() => [...BUILT_IN, ...extra], [extra]);
+  const LOOKS = useMemo(() => [...READY, ...BUILT_IN, ...extra], [extra]);
   const L = LOOKS.find((l) => l.label === look) ?? BUILT_IN[1];
+  const fixedDeck = !!L.deck && !L.words;
   const n = L.deck ? L.deck.length : (num("count") ?? 5);
   const cards = () => stage.current?.cards ?? [];
 
@@ -514,16 +524,17 @@ function App() {
   }, [page, L]);
 
   const baseColours = L.theme?.colors ?? DEFAULT_COLORS;
+  const given = { title: "Unwrapped", kicker: "Series 01", edition: "2026", smallPrint: `${n} stories inside`, note: "Tear here. One year in cards.", ...L.words };
   const designFrom = (set: Changes): PackDesign => {
     const has = (k: string) => k in set;
     const str = (k: string) => (k in set ? String(set[k]) : undefined);
     const num = (k: string) => (k in set ? (set[k] as number) : undefined);
     const words: PackDesign = {
-      title: str("words.title") ?? "Unwrapped",
-      kicker: str("words.kicker") ?? "Series 01",
-      edition: str("words.edition") ?? "2026",
-      smallPrint: str("words.smallPrint") ?? `${n} stories inside`,
-      note: str("words.note") ?? "Tear here. One year in cards.",
+      title: str("words.title") ?? given.title,
+      kicker: str("words.kicker") ?? given.kicker,
+      edition: str("words.edition") ?? given.edition,
+      smallPrint: str("words.smallPrint") ?? given.smallPrint,
+      note: str("words.note") ?? given.note,
     };
     const d: PackDesign = { ...words, logo: str("logo") === "None" ? undefined : { ...MARK, mode: (str("logo.mode") as "stroke" | "fill") ?? undefined, strokeWidth: num("logo.strokeWidth") }, ...L.design };
     if (has("words.lot")) d.lot = set["words.lot"] === "" ? false : String(set["words.lot"]);
@@ -608,24 +619,26 @@ function App() {
     ...(example === "Own card faces" ? ownFaces : {}),
   };
   const deck = useMemo<Card[]>(() => {
-    if (L.deck) return L.deck;
+    if (L.deck && fixedDeck) return L.deck;
     const rarity = str("card.rarity");
     const picture = str("card.art");
     return Array.from({ length: n }, (_, i) => {
-      const base = CARDS[i % CARDS.length];
+      const brought = L.deck?.[i];
+      const base = brought?.content ?? CARDS[i % CARDS.length];
       const content: CardContent = {
         ...base,
-        title: str(`cards.${i}.title`) ?? TITLES[i],
+        title: str(`cards.${i}.title`) ?? brought?.content?.title ?? TITLES[i],
         kicker: str(`cards.${i}.kicker`) ?? base.kicker,
         text: str(`cards.${i}.text`) ?? base.text,
-        number: `${String(i + 1).padStart(2, "0")} / ${n}`,
-        rarity: str(`cards.${i}.rarity`) ?? rarity ?? RARITIES[i % 5],
-        logo: MARK,
+        number: brought?.content?.number ?? `${String(i + 1).padStart(2, "0")} / ${n}`,
+        rarity: str(`cards.${i}.rarity`) ?? rarity ?? brought?.content?.rarity ?? RARITIES[i % 5],
+        logo: brought ? base.logo : MARK,
       };
       const own = str(`cards.${i}.art`);
-      const shared = picture === "No pictures" ? undefined : picture === "Your picture" && upload["card.art"] ? upload["card.art"] : PICTURES[i % PICTURES.length];
+      const shared = picture === "No pictures" ? undefined : picture === "Your picture" && upload["card.art"] ? upload["card.art"] : (brought?.art ?? PICTURES[i % PICTURES.length]);
       const art = own === "None" ? undefined : own === "Your picture" && upload[`cards.${i}.art`] ? upload[`cards.${i}.art`] : own && SAMPLES.includes(own) ? PICTURES[SAMPLES.indexOf(own)] : shared;
-      return { content, art, artMask: art && PICTURES.includes(art) && str("card.artMask") !== "Off" && i % 3 === 0 ? sceneMask : undefined };
+      if (brought && art === brought.art) return { content, art, artMask: str("card.artMask") === "Off" ? undefined : brought.artMask };
+      return { content, art, artMask: typeof art === "string" && PICTURES.includes(art) && str("card.artMask") !== "Off" && i % 3 === 0 ? sceneMask : undefined };
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [n, L, set, upload]);
@@ -822,6 +835,7 @@ function App() {
   const slotDefault = DEFAULT_LAYOUT[slot];
   const cardAt = /^Card (\d+)$/.exec(selected);
   const card = cardAt ? Math.min(Number(cardAt[1]), n - 1) : -1;
+  const start: CardContent = L.deck?.[card]?.content ?? { ...CARDS[Math.max(0, card) % CARDS.length], title: TITLES[card], rarity: undefined };
   const nowAt = (part: string, keys: RegExp) => {
     const k = Object.keys(set).filter((key) => keys.test(key)).length;
     return part === "Style" ? look : k ? `${k} changed` : "";
@@ -847,7 +861,7 @@ function App() {
       <style>{ONCE}</style>
       <div className="app" style={L.page ? { backgroundColor: L.page } : { backgroundColor: page === "white" ? "#eef0f3" : backdrop.far, backgroundImage: `radial-gradient(70% 80% at 48% 42%, ${backdrop.near}, ${backdrop.far})` }}>
         <nav className="list" aria-label="Parts of the design">
-          <h1>foilpack</h1>
+          <h1><img src={logo} alt="foilpack" /></h1>
           <div>
             {PARTS.map(({ name, scene, keys }) => (
               <button key={name} type="button" aria-pressed={selected === name} onClick={() => pick(name, scene)}>
@@ -934,26 +948,28 @@ function App() {
 
         <section className="settings" aria-label="Settings">
           <Part name="Style">
-            <fieldset className="styles">
-              <legend>Start from</legend>
-              {LOOKS.map((l) => (
-                <button key={l.label} type="button" className="style" aria-pressed={l.label === look} onClick={() => edit(() => ({ look: l.label }))}>
-                  <Thumb look={l} light={lit} />
-                  {l.label}
-                </button>
-              ))}
-            </fieldset>
+            {[["Ready-made designs", READY], ["Styles", LOOKS.slice(READY.length)]].map(([name, looks]) => (
+              <fieldset key={name as string} className="styles">
+                <legend>{name as string}</legend>
+                {(looks as Look[]).map((l) => (
+                  <button key={l.label} type="button" className="style" aria-pressed={l === L} onClick={() => edit(() => ({ look: l.label }))}>
+                    <Thumb look={l} light={lit} />
+                    {l.label}
+                  </button>
+                ))}
+              </fieldset>
+            ))}
             {L.from === "Built in" ? null : <p className="note">{L.from}</p>}
             <Pick k="scheme" label="Light or dark look" options={["auto", "dark", "light"]} note="Default and Flagship have a light look, used on a light page." />
           </Part>
 
           <Part name="Words" scene="sealed">
             <Print design={design} theme={L.theme} light={lit} />
-            <Text k="words.title" label="Title" def="Unwrapped" />
-            <Text k="words.kicker" label="Top left" def="Series 01" />
-            <Text k="words.edition" label="Top right" def="2026" />
-            <Text k="words.smallPrint" label="Small print" def={`${n} stories inside`} />
-            <Text k="words.note" label="Note" def="Tear here. One year in cards." />
+            <Text k="words.title" label="Title" def={given.title} />
+            <Text k="words.kicker" label="Top left" def={given.kicker} />
+            <Text k="words.edition" label="Top right" def={given.edition} />
+            <Text k="words.smallPrint" label="Small print" def={given.smallPrint} />
+            <Text k="words.note" label="Note" def={given.note} />
             <Text k="words.lot" label="Lot number (empty removes it)" def="Lot 0001" />
             <More label="Fonts and screen readers" keys={/^(fontFamily|monoFamily|label)$/}>
               <Text k="fontFamily" label="Font" def="Helvetica Neue, Arial, sans-serif" />
@@ -1085,9 +1101,9 @@ function App() {
           </Part>
 
           <Part name="All cards" scene="cards">
-            {L.deck ? <p className="note">This style brings its own five cards and words.</p> : (
+            {fixedDeck ? <p className="note">This style brings its own five cards and words.</p> : (
               <>
-                <Num k="count" label="How many" min={1} max={12} step={1} def={5} />
+                {L.deck ? null : <Num k="count" label="How many" min={1} max={12} step={1} def={5} />}
                 <Pick k="card.rarity" label="Rarity" options={["Mixed", ...RARITIES]} />
                 <Pick k="card.art" label="Pictures" options={upload["card.art"] ? ["Sample pictures", "No pictures", "Your picture"] : ["Sample pictures", "No pictures"]} />
                 {file("card.art")}
@@ -1129,14 +1145,19 @@ function App() {
           </Part>
 
           <Part key={card} name="Card" title={deck[card]?.content?.title || `Card ${card + 1}`}>
-            {L.deck ? <p className="note">This style brings its own cards, so their words and pictures cannot be changed here.</p> : (
+            {fixedDeck ? <p className="note">This style brings its own cards, so their words and pictures cannot be changed here.</p> : (
               <>
-                <Text k={`cards.${card}.title`} label="Name" def={TITLES[card]} />
-                <Text k={`cards.${card}.kicker`} label="Line above the name" def={CARDS[card % CARDS.length]?.kicker ?? ""} />
-                <Text k={`cards.${card}.text`} label="Text" def={CARDS[card % CARDS.length]?.text ?? ""} />
-                <Pick k={`cards.${card}.rarity`} label="Rarity" options={RARITIES} def={str("card.rarity") ?? RARITIES[card % 5]} />
+                <Text k={`cards.${card}.title`} label="Name" def={start.title ?? ""} />
+                <Text k={`cards.${card}.kicker`} label="Line above the name" def={start.kicker ?? ""} />
+                <Text k={`cards.${card}.text`} label="Text" def={start.text ?? ""} />
+                <Pick k={`cards.${card}.rarity`} label="Rarity" options={RARITIES} def={str("card.rarity") ?? start.rarity ?? RARITIES[card % 5]} />
                 <fieldset className="pictures" disabled={!!why(`cards.${card}.art`)}>
                   <legend>Picture</legend>
+                  {typeof L.deck?.[card]?.art === "string" ? (
+                    <button type="button" aria-label={`${L.label}'s own`} aria-pressed={deck[card]?.art === L.deck[card].art} onClick={() => put(`cards.${card}.art`, undefined)}>
+                      <img alt="" src={L.deck[card].art as string} />
+                    </button>
+                  ) : null}
                   {SAMPLES.map((name, i) => (
                     <button key={name} type="button" aria-label={name} aria-pressed={deck[card]?.art === PICTURES[i]} onClick={() => put(`cards.${card}.art`, name)}>
                       <img alt="" src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(PICTURES[i])}`} />
@@ -1195,6 +1216,11 @@ function App() {
               </button>
               {form === "file" ? <button type="button" onClick={saveFile}>Save as a file</button> : null}
             </div>
+            {L.files && form !== "file" ? (
+              <p className="note">
+                Save these next to your page, or change their addresses in the code: {Object.entries(L.files).map(([name, href], i) => <span key={name}>{i ? ", " : ""}<a href={href} download={name}>{name}</a></span>)}.
+              </p>
+            ) : null}
             <pre>{code}</pre>
             {form === "file" ? (
               <>
@@ -1227,8 +1253,10 @@ function App() {
   );
 }
 
-createRoot(document.getElementById("root")!).render(
-  <StrictMode>
-    <App />
-  </StrictMode>,
+void document.fonts.load('700 20px "Libre Caslon Condensed"').catch(() => []).then(() =>
+  createRoot(document.getElementById("root")!).render(
+    <StrictMode>
+      <App />
+    </StrictMode>,
+  ),
 );

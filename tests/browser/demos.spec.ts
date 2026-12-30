@@ -28,7 +28,7 @@ for (const url of PAGES) {
 const PACK_PARTS = ["Style", "Words", "Colours", "Logo and picture", "Foil", "Tear", "Shape", "Motion", "Light", "Backdrop", "All cards"];
 const settings = (page: Page) => page.getByRole("region", { name: "Settings" });
 
-async function start(page: Page, address = "") {
+async function start(page: Page, address = "#look=Flagship") {
   await page.goto("about:blank");
   await page.goto(`/customize.html${address}`);
   await page.waitForSelector("canvas");
@@ -157,6 +157,9 @@ test("the playground opens a design from its address and keeps the address up to
   await style(page, "Flagship");
   await part(page, "Backdrop");
   await settings(page).getByRole("button", { name: "Slate blue" }).click();
+  await expect.poll(hash).toBe("#look=Flagship");
+  await part(page, "Style");
+  await style(page, "Tidehorn");
   await expect.poll(hash).toBe("");
 });
 
@@ -227,7 +230,7 @@ test("the playground edits each card by itself and shows it in the list", async 
   await expect(list.getByRole("button", { name: /^First Light/ })).toBeVisible();
   await expect(page.locator(".tap").nth(1)).toHaveAttribute("aria-label", "Late Train");
   const hash = await page.evaluate(() => new Promise<string>((r) => setTimeout(() => r(location.hash), 500)));
-  expect(hash).toBe("#cards.1.title=Late+Train&cards.1.rarity=legendary&cards.1.art=Dusk");
+  expect(hash).toBe("#look=Flagship&cards.1.title=Late+Train&cards.1.rarity=legendary&cards.1.art=Dusk");
   await expect
     .poll(() => page.locator(".deck canvas").evaluateAll((all) => new Set(all.map((c) => (c as HTMLCanvasElement).toDataURL().length > 6000)).size === 1 && all.length))
     .toBe(5);
@@ -299,7 +302,7 @@ test("undo and redo go through every kind of change, by button and by keyboard",
   await page.keyboard.press("Control+z");
   await expect.poll(hash).toBe("#look=Paper");
   await back.click();
-  await expect.poll(hash).toBe("");
+  await expect.poll(hash).toBe("#look=Flagship");
   await expect(back).toBeDisabled();
 
   await again.click();
@@ -369,4 +372,21 @@ test("a browser that keeps nothing is told where else a design can be saved", as
   await start(page);
   await part(page, "Saved designs");
   await expect(settings(page).getByRole("status")).toContainText("Save a design file");
+});
+
+test("a first visit opens on Tidehorn, whose cards change printing with their rarity and keep their words editable", async ({ page }) => {
+  await start(page, "");
+  await expect(page.locator(".tap")).toHaveCount(4);
+  const thumb = () => page.locator(".deck canvas").first().evaluate((c: HTMLCanvasElement) => c.toDataURL());
+  await expect.poll(async () => (await thumb()).length).toBeGreaterThan(20000);
+  const before = await thumb();
+  await page.locator(".deck button").nth(1).click();
+  await settings(page).getByRole("button", { name: "Legendary", exact: true }).click();
+  await expect.poll(thumb).not.toBe(before);
+  await page.locator('[id="cards.0.title"]').fill("Brinehorn");
+  await expect(page.locator(".tap").first()).toHaveAttribute("aria-label", "Brinehorn");
+  await expect.poll(() => page.evaluate(() => location.hash)).toBe("#look=Tidehorn&cards.0.rarity=legendary&cards.0.title=Brinehorn");
+  await settings(page).getByRole("button", { name: "Dusk" }).click();
+  await settings(page).getByRole("button", { name: "Tidehorn's own" }).click();
+  await expect.poll(() => page.evaluate(() => location.hash)).not.toContain("art=");
 });

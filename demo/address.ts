@@ -7,7 +7,8 @@ export interface Shared {
   set: Changes;
 }
 
-export const START: Shared = { look: "Flagship", page: "slate", example: "None", set: {} };
+export const START: Shared = { look: "Tidehorn", page: "slate", example: "None", set: {} };
+const LOOK_OF_OLD_LINKS = "Flagship";
 const NUMBER = /^-?(\d+\.?\d*|\.\d+)$/;
 const KEY = /^[a-zA-Z][\w.]{0,39}$/;
 const PAGES: Record<string, Backdrop> = { slate: "slate", rose: "rose", moss: "moss", white: "white", black: "black", light: "white" };
@@ -16,14 +17,14 @@ const NOT_KEPT = "Your picture";
 
 export function toAddress(s: Shared): string {
   const p = new URLSearchParams();
-  if (s.look !== START.look) p.set("look", s.look);
+  p.set("look", s.look);
   if (s.page !== START.page) p.set("page", s.page);
   if (s.example !== START.example) p.set("example", s.example);
   for (const [k, v] of Object.entries(s.set)) {
     if (v === NOT_KEPT) continue;
     p.set(k, typeof v === "string" && (NUMBER.test(v) || v.startsWith("'")) ? `'${v}` : String(v));
   }
-  return p.toString();
+  return s.look === START.look && [...p].length === 1 ? "" : p.toString();
 }
 
 function keep(set: Changes, k: string, v: unknown) {
@@ -33,8 +34,10 @@ function keep(set: Changes, k: string, v: unknown) {
 const pageFrom = (v: unknown) => (typeof v === "string" && Object.hasOwn(PAGES, v) ? PAGES[v] : START.page);
 
 export function fromAddress(hash: string): Shared {
+  const given = [...new URLSearchParams(hash.replace(/^#/, ""))];
   const out: Shared = { ...START, set: {} };
-  for (const [k, v] of new URLSearchParams(hash.replace(/^#/, ""))) {
+  if (given.length) out.look = LOOK_OF_OLD_LINKS;
+  for (const [k, v] of given) {
     if (k === "look") out.look = v.slice(0, 60);
     else if (k === "page") out.page = pageFrom(v);
     else if (k === "example") out.example = v.slice(0, 60);
