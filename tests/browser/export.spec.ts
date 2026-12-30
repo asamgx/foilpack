@@ -10,6 +10,7 @@ const DESIGNS: Record<string, string> = {
   "Relics, a ready-made design": "#look=Relics&words.title=Mine&cards.0.title=Renamed",
   "Machines, a ready-made design": "#look=Machines&cards.0.title=Renamed",
   "Eleven, a ready-made design": "#look=Eleven&cards.0.title=Renamed",
+  "Longwave, a ready-made design": "#look=Longwave&cards.0.title=Renamed",
   "a pack that shows its cards one at a time": "#look=Flagship&count=2&opening=One+at+a+time",
   "Ticket with a picture": "#look=Ticket+lime&art=Sample+picture&artMask=Sample+foil&move.bring=reveal&cards.0.art=None",
   "no theme": "#look=Default&logo=None&glow=Off",
@@ -67,7 +68,7 @@ for (const [name, address] of Object.entries(DESIGNS))
     page.on("console", (m) => {
       if (m.type() === "error" && !m.location().url.endsWith("/favicon.ico")) said.push(m.text());
     });
-    const count = /count=(\d+)/.exec(address)?.[1] ?? (/Tidehorn|Relics|Machines|Eleven/.test(address) ? "4" : "5");
+    const count = /count=(\d+)/.exec(address)?.[1] ?? (/Tidehorn|Relics|Machines|Eleven|Longwave/.test(address) ? "4" : "5");
     for (const [form, kind] of [["React", "react"], ["Plain JavaScript", "plain"]] as const) {
       const code = await written(page, address, form);
       expect(code).not.toContain("your function");

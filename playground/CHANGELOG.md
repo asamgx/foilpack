@@ -9,6 +9,7 @@ Draws with foilpack 0.13.0.
 ### Added
 
 - An opening for Eleven: common cards come quickly, a gold one waits with light behind it, and for the special edition the flag, the position and the crest show one after another before the card turns over. A tap skips it, and "Get the code" writes it out.
+- Longwave, a fifth ready-made design: upright concert tickets with a stub, a barcode and wave patterns drawn in code. The rarity picks the inks, from plain paper to rainbow foil.
 - "When the pack opens", under Motion: fan the cards out, show them one at a time with the library's `revealAll`, or play the design's own opening. "Play the opening" seals the pack and opens it again.
 - "Copy for an AI", next to "Copy the code": the code with what an AI assistant needs to know to use it, the pictures and font it needs, and where the guides are.
 
