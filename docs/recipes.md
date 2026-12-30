@@ -21,9 +21,8 @@ Every card knows how much the stage shows, in the same units its position uses (
 import { deal, type CardPose, type StageCardHandle } from "@asamgx/foilpack/core";
 
 export function grid(cards: readonly StageCardHandle[], columns: number) {
-  const { width, height, card } = cards[0].room;
+  const { width, height, card, tall } = cards[0].room;
   const rows = Math.ceil(cards.length / columns);
-  const tall = card * 1.4;
   const scale = Math.min((width * 0.94) / (columns * card * 1.06), (height * 0.9) / (rows * tall * 1.06));
   const places: Partial<CardPose>[] = cards.map((_, i) => ({
     x: ((i % columns) - (columns - 1) / 2) * card * scale * 1.06,
@@ -34,7 +33,7 @@ export function grid(cards: readonly StageCardHandle[], columns: number) {
 }
 ```
 
-`deal` moves each card to its place, one after another, and takes it out of the pack. 1.4 is the default height of a card for its width; use your `cardAspect` if you set one.
+`deal` moves each card to its place, one after another, and takes it out of the pack.
 
 ## Bring a card forward, then turn it over
 

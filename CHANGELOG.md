@@ -11,6 +11,7 @@ On npm as `@asamgx/foilpack` from 0.7.8. Versions before that were local builds 
 ### Fixed
 
 - The shape of a card has a range, as every other number does: `cardAspect` on a stage and `aspect` on a `Card` are kept between 0.5 and 2.4, and a value outside that is reported once in the console. Before, 0, a negative number or something that is not a number was used as it was. Below 1 a card is wider than it is tall, which works on both.
+- `fan` keeps the outer cards of a wide hand inside the stage. It worked out the width of the hand as if every card stood upright, so the corners of the tilted ones could be cut off. This makes a hand that has to shrink to fit slightly smaller. `card.room` also gives the height of a card now, as `tall`.
 - The built-in frames fit the shape of the card. They placed things by the card's height but sized them by its width, so on cards shorter than about 1.3 the lower words were cut off or ran into each other. Type and margins now follow whichever is tighter, and the picture and the lines of text use the full width. Cards at the default 1.4, or taller, are drawn exactly as before.
 
 ## 0.10.0 - 2026-12-30
