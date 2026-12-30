@@ -74,7 +74,7 @@ Apart from WTFSIW's, these are our own designs in the manner of each kind. None 
 
 - Wanted for creature and football cards: extra named fields in a card's content, such as a type or a rating. Until then they go in `facts`.
 - Needed for real ticket notches and die-cut stickers: card outlines other than a rounded rectangle.
-- Needed for tickets lying on their side: `cardAspect` below 1. It is not kept in a range today, and has not been tested there.
+- Done, for tickets lying on their side: `cardAspect` goes down to 0.5.
 - Needed for a PNG of a card on a stage: the export under "More reveal moments". A card by itself already has one.
 - May help the check of the motion controls: a way to read how far the pack is tilted.
 
