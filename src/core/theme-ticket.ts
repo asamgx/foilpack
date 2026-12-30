@@ -1,5 +1,5 @@
 import { DEFAULT_FONT, cover, drawLogo, tracked } from "./art";
-import { pips, wrap, type FrameDraw, type FrameInfo, type Theme } from "./theme";
+import { pips, unit, wrap, type FrameDraw, type FrameInfo, type Theme } from "./theme";
 import type { PackArtInfo } from "./types";
 
 const HEAVY = 'Impact, Haettenschweiler, "Arial Narrow Bold", "Arial Black", sans-serif';
@@ -40,6 +40,7 @@ function beam(ctx: CanvasRenderingContext2D, w: number, h: number, colors: strin
   } else ctx.fillStyle = layer === "mask" ? "#000" : "transparent";
   ctx.fillRect(0, 0, w, h);
   if (layer === "text") return;
+  const far = Math.max(h, w * 0.7);
   ctx.save();
   ctx.translate(w / 2, h * 0.37);
   ctx.globalAlpha = color ? 0.09 : 1;
@@ -49,8 +50,8 @@ function beam(ctx: CanvasRenderingContext2D, w: number, h: number, colors: strin
     if (i % 2) {
       ctx.beginPath();
       ctx.moveTo(0, 0);
-      ctx.lineTo(h, -h * 0.038);
-      ctx.lineTo(h, h * 0.038);
+      ctx.lineTo(far, -far * 0.038);
+      ctx.lineTo(far, far * 0.038);
       ctx.fill();
     }
   }
@@ -135,7 +136,7 @@ function ticketPack(ctx: CanvasRenderingContext2D, info: PackArtInfo) {
 const ticketFrame: FrameDraw = (ctx, f) => {
   const { width: w, height: h, content: c } = f;
   const color = f.layer === "color";
-  const u = w / 100;
+  const u = unit(f) / 100;
   beam(ctx, w, h, f.colors, f.ink, f.layer);
   const ph = h * 0.56;
   if (f.art) {
@@ -219,7 +220,7 @@ const ticketBack: FrameDraw = (ctx, f: FrameInfo) => {
   ctx.fillStyle = f.surface(f.foil, "metal");
   ctx.fillRect(0, 0, w, band);
   ctx.fillRect(0, h - band, w, band);
-  if (c.logo) drawLogo(ctx, c.logo, w / 2, h / 2, w * 0.4, f.surface(f.foil, "foil"));
+  if (c.logo) drawLogo(ctx, c.logo, w / 2, h / 2, unit(f) * 0.4, f.surface(f.foil, "foil"));
 };
 
 const FINISH = { metal: 0, holo: 0, coat: 0.3, rough: 0.5 };

@@ -169,6 +169,9 @@ export function pips(ctx: CanvasRenderingContext2D, x: number, y: number, size: 
   }
 }
 
+/** What a built-in frame measures its type and margins by: the card's width, or less when the card is too short for that. */
+export const unit = (f: FrameInfo) => Math.min(f.width, (f.height + 0.5) / 1.4);
+
 function ground(ctx: CanvasRenderingContext2D, f: FrameInfo) {
   const { width: w, height: h } = f;
   ctx.fillStyle = f.surface(f.colors[0]);
@@ -199,16 +202,18 @@ function strip(ctx: CanvasRenderingContext2D, f: FrameInfo, cx: number, cy: numb
 function hairline(ctx: CanvasRenderingContext2D, f: FrameInfo) {
   if (f.layer !== "color") return;
   const { width: w, height: h } = f;
+  const u = unit(f);
   ctx.strokeStyle = f.ink;
   ctx.globalAlpha = 0.26;
-  ctx.lineWidth = Math.max(1, w * 0.0025);
-  roundRect(ctx, w * 0.045, w * 0.045, w * 0.91, h - w * 0.09, w * 0.02);
+  ctx.lineWidth = Math.max(1, u * 0.0025);
+  roundRect(ctx, u * 0.045, u * 0.045, w - u * 0.09, h - u * 0.09, u * 0.02);
   ctx.stroke();
   ctx.globalAlpha = 1;
 }
 
 const flagshipFrame: FrameDraw = (ctx, f) => {
   const { width: w, height: h, content: c } = f;
+  const u = unit(f);
   const color = f.layer === "color";
   const S = f.surface;
   ground(ctx, f);
@@ -236,57 +241,58 @@ const flagshipFrame: FrameDraw = (ctx, f) => {
   ctx.globalAlpha = 1;
   hairline(ctx, f);
 
-  const x0 = w * 0.09;
-  const x1 = w * 0.91;
-  const headY = w * 0.105;
+  const x0 = u * 0.09;
+  const x1 = w - u * 0.09;
+  const headY = u * 0.105;
   ctx.fillStyle = S(f.ink);
   ctx.globalAlpha = color ? 0.82 : 1;
-  if (c.number) tracked(ctx, c.number, x0, headY, w * 0.03, 500, f.mono, 0.02, "left", w * 0.3, false);
-  if (c.rarity) tracked(ctx, c.rarity[0].toUpperCase() + c.rarity.slice(1), x1, headY, w * 0.03, 500, f.font, 0.01, "right", w * 0.3, false);
+  if (c.number) tracked(ctx, c.number, x0, headY, u * 0.03, 500, f.mono, 0.02, "left", u * 0.3, false);
+  if (c.rarity) tracked(ctx, c.rarity[0].toUpperCase() + c.rarity.slice(1), x1, headY, u * 0.03, 500, f.font, 0.01, "right", u * 0.3, false);
   ctx.globalAlpha = 1;
-  strip(ctx, f, w / 2, headY, w * 0.022);
+  strip(ctx, f, w / 2, headY, u * 0.022);
 
   const facts = (c.facts ?? []).slice(0, 3);
   let y = h * (facts.length && c.text ? 0.775 : facts.length || c.text ? 0.815 : 0.87);
   if (c.kicker) {
     ctx.fillStyle = S(f.ink);
     ctx.globalAlpha = color ? 0.7 : 1;
-    tracked(ctx, c.kicker, x0, y - w * 0.078, w * 0.03, 500, f.font, 0.01, "left", w * 0.82, false);
+    tracked(ctx, c.kicker, x0, y - u * 0.078, u * 0.03, 500, f.font, 0.01, "left", w - u * 0.18, false);
     ctx.globalAlpha = 1;
   }
   if (c.title) {
     ctx.fillStyle = S(f.foil, "foil");
-    tracked(ctx, c.title, x0, y, w * 0.092, 600, f.font, 0.005, "left", w * 0.82, false);
+    tracked(ctx, c.title, x0, y, u * 0.092, 600, f.font, 0.005, "left", w - u * 0.18, false);
   }
   if (facts.length) {
-    y += w * 0.105;
-    const col = (w * 0.82) / 3;
+    y += u * 0.105;
+    const col = (u * 0.82) / 3;
     facts.forEach((fact, i) => {
       ctx.fillStyle = S(f.ink);
-      tracked(ctx, fact.value, x0 + col * i, y, w * 0.042, 500, f.mono, 0, "left", col * 0.92, false);
+      tracked(ctx, fact.value, x0 + col * i, y, u * 0.042, 500, f.mono, 0, "left", col * 0.92, false);
       ctx.globalAlpha = color ? 0.6 : 1;
-      tracked(ctx, fact.label, x0 + col * i, y + w * 0.044, w * 0.026, 500, f.font, 0.01, "left", col * 0.92, false);
+      tracked(ctx, fact.label, x0 + col * i, y + u * 0.044, u * 0.026, 500, f.font, 0.01, "left", col * 0.92, false);
       ctx.globalAlpha = 1;
     });
-    y += w * 0.044;
+    y += u * 0.044;
   }
   if (c.text) {
     ctx.fillStyle = S(f.ink);
     ctx.globalAlpha = color ? 0.78 : 1;
-    ctx.font = `400 ${w * 0.031}px ${f.font}`;
+    ctx.font = `400 ${u * 0.031}px ${f.font}`;
     ctx.textAlign = "left";
     ctx.textBaseline = "middle";
-    wrap(ctx, c.text, x0, y + w * 0.07, w * 0.82, w * 0.044, facts.length ? 1 : 2);
+    wrap(ctx, c.text, x0, y + u * 0.07, w - u * 0.18, u * 0.044, facts.length ? 1 : 2);
     ctx.globalAlpha = 1;
   }
 };
 
 const flagshipBack: FrameDraw = (ctx, f) => {
   const { width: w, height: h, content: c } = f;
+  const u = unit(f);
   ground(ctx, f);
   hairline(ctx, f);
-  if (c.logo) drawLogo(ctx, c.logo, w / 2, h * 0.46, w * 0.44, f.surface(f.foil, "foil"));
-  strip(ctx, f, w / 2, h - w * 0.16, w * 0.03);
+  if (c.logo) drawLogo(ctx, c.logo, w / 2, h * 0.46, u * 0.44, f.surface(f.foil, "foil"));
+  strip(ctx, f, w / 2, h - u * 0.16, u * 0.03);
 };
 
 /** One ink colour, the picture, quiet type and a single piece of stamped metal. */
@@ -313,10 +319,11 @@ const CLASSIC_FONT = '"Avenir Next", "Trebuchet MS", "Segoe UI", system-ui, sans
 
 const classicFrame: FrameDraw = (ctx, f) => {
   const { width: w, height: h, content: c } = f;
+  const u = unit(f);
   const color = f.layer === "color";
   const S = f.surface;
   const [border, panel, accent, paper] = f.colors;
-  const m = w * 0.055;
+  const m = u * 0.055;
 
   if (color) {
     const g = ctx.createLinearGradient(0, 0, w, h);
@@ -328,43 +335,43 @@ const classicFrame: FrameDraw = (ctx, f) => {
   ctx.fillRect(0, 0, w, h);
 
   ctx.fillStyle = S(panel);
-  roundRect(ctx, m, m, w - m * 2, h - m * 2, w * 0.03);
+  roundRect(ctx, m, m, w - m * 2, h - m * 2, u * 0.03);
   ctx.fill();
   ctx.strokeStyle = S(f.foil, "foil");
-  ctx.lineWidth = w * 0.008;
+  ctx.lineWidth = u * 0.008;
   ctx.stroke();
 
-  const barY = m + w * 0.02;
+  const barY = m + u * 0.02;
   const barH = h * 0.075;
   ctx.fillStyle = S(paper);
-  roundRect(ctx, m + w * 0.02, barY, w - m * 2 - w * 0.04, barH, barH * 0.35);
+  roundRect(ctx, m + u * 0.02, barY, w - m * 2 - u * 0.04, barH, barH * 0.35);
   ctx.fill();
   ctx.fillStyle = S(f.ink);
   ctx.textBaseline = "middle";
   if (c.title) {
-    let fs = w * 0.058;
+    let fs = u * 0.058;
     ctx.textAlign = "left";
     for (let i = 0; i < 8; i++) {
       ctx.font = `800 ${fs}px ${f.font}`;
-      if (ctx.measureText(c.title).width <= w * 0.56) break;
+      if (ctx.measureText(c.title).width <= w - u * 0.44) break;
       fs *= 0.92;
     }
-    ctx.fillText(c.title, m + w * 0.05, barY + barH / 2 + fs * 0.04);
+    ctx.fillText(c.title, m + u * 0.05, barY + barH / 2 + fs * 0.04);
   }
   if (c.number) {
-    ctx.font = `700 ${w * 0.034}px ${f.font}`;
+    ctx.font = `700 ${u * 0.034}px ${f.font}`;
     ctx.textAlign = "right";
     ctx.globalAlpha = 0.7;
-    ctx.fillText(c.number, w - m - w * 0.05, barY + barH / 2 + w * 0.003);
+    ctx.fillText(c.number, w - m - u * 0.05, barY + barH / 2 + u * 0.003);
     ctx.globalAlpha = 1;
   }
 
-  const px = m + w * 0.035;
-  const py = barY + barH + w * 0.025;
+  const px = m + u * 0.035;
+  const py = barY + barH + u * 0.025;
   const pw = w - px * 2;
   const ph = h * 0.4;
   ctx.save();
-  roundRect(ctx, px, py, pw, ph, w * 0.012);
+  roundRect(ctx, px, py, pw, ph, u * 0.012);
   ctx.clip();
   if (color) {
     const g = ctx.createLinearGradient(px, py, px + pw, py + ph);
@@ -376,106 +383,107 @@ const classicFrame: FrameDraw = (ctx, f) => {
   if (f.art) cover(ctx, f.art, px, py, pw, ph);
   ctx.restore();
   ctx.strokeStyle = S(f.foil, "foil");
-  ctx.lineWidth = w * 0.01;
-  roundRect(ctx, px, py, pw, ph, w * 0.012);
+  ctx.lineWidth = u * 0.01;
+  roundRect(ctx, px, py, pw, ph, u * 0.012);
   ctx.stroke();
 
-  const ty = py + ph + w * 0.02;
+  const ty = py + ph + u * 0.02;
   const th = h * 0.05;
   ctx.fillStyle = S(accent);
   roundRect(ctx, px, ty, pw, th, th / 2);
   ctx.fill();
   ctx.fillStyle = S(paper);
-  ctx.font = `700 ${w * 0.034}px ${f.font}`;
+  ctx.font = `700 ${u * 0.034}px ${f.font}`;
   ctx.textAlign = "left";
-  if (c.kicker) ctx.fillText(c.kicker, px + w * 0.035, ty + th / 2 + w * 0.003);
+  if (c.kicker) ctx.fillText(c.kicker, px + u * 0.035, ty + th / 2 + u * 0.003);
   ctx.fillStyle = S(paper, f.rarity >= 2 ? "metal" : "print");
-  pips(ctx, px + pw - w * 0.04, ty + th / 2, w * 0.022, f.rarity + 1, "right");
+  pips(ctx, px + pw - u * 0.04, ty + th / 2, u * 0.022, f.rarity + 1, "right");
 
-  const by = ty + th + w * 0.02;
-  const bh = h - m - w * 0.075 - by;
+  const by = ty + th + u * 0.02;
+  const bh = h - m - u * 0.075 - by;
   ctx.fillStyle = S(paper);
-  roundRect(ctx, px, by, pw, bh, w * 0.02);
+  roundRect(ctx, px, by, pw, bh, u * 0.02);
   ctx.fill();
   const facts = (c.facts ?? []).slice(0, 3);
-  let y = by + w * 0.062;
+  let y = by + u * 0.062;
   facts.forEach((fact) => {
     ctx.fillStyle = S(f.ink);
-    ctx.font = `600 ${w * 0.041}px ${f.font}`;
+    ctx.font = `600 ${u * 0.041}px ${f.font}`;
     ctx.textAlign = "left";
     ctx.globalAlpha = 0.72;
-    ctx.fillText(fact.label, px + w * 0.035, y);
+    ctx.fillText(fact.label, px + u * 0.035, y);
     const lw = ctx.measureText(fact.label).width;
     ctx.globalAlpha = 1;
-    ctx.font = `800 ${w * 0.046}px ${f.font}`;
+    ctx.font = `800 ${u * 0.046}px ${f.font}`;
     ctx.textAlign = "right";
-    ctx.fillText(fact.value, px + pw - w * 0.035, y);
+    ctx.fillText(fact.value, px + pw - u * 0.035, y);
     const vw = ctx.measureText(fact.value).width;
     ctx.globalAlpha = 0.3;
-    for (let dx = px + w * 0.05 + lw; dx < px + pw - w * 0.05 - vw; dx += w * 0.014) ctx.fillRect(dx, y + w * 0.008, w * 0.004, w * 0.004);
+    for (let dx = px + u * 0.05 + lw; dx < px + pw - u * 0.05 - vw; dx += u * 0.014) ctx.fillRect(dx, y + u * 0.008, u * 0.004, u * 0.004);
     ctx.globalAlpha = 1;
-    y += w * 0.064;
+    y += u * 0.064;
   });
   if (c.text) {
     ctx.fillStyle = S(f.ink);
     ctx.globalAlpha = 0.85;
-    ctx.font = `italic 500 ${w * 0.037}px ${f.font}`;
+    ctx.font = `italic 500 ${u * 0.037}px ${f.font}`;
     ctx.textAlign = "left";
-    wrap(ctx, c.text, px + w * 0.035, y + w * 0.008, pw - w * 0.07, w * 0.05, facts.length > 2 ? 2 : 3);
+    wrap(ctx, c.text, px + u * 0.035, y + u * 0.008, pw - u * 0.07, u * 0.05, facts.length > 2 ? 2 : 3);
     ctx.globalAlpha = 1;
   }
 
   ctx.fillStyle = S(f.ink);
   ctx.globalAlpha = 0.75;
-  ctx.font = `700 ${w * 0.026}px ${f.font}`;
+  ctx.font = `700 ${u * 0.026}px ${f.font}`;
   ctx.textAlign = "left";
-  if (c.rarity) ctx.fillText(c.rarity.toUpperCase(), px, h - m - w * 0.036);
+  if (c.rarity) ctx.fillText(c.rarity.toUpperCase(), px, h - m - u * 0.036);
   ctx.globalAlpha = 1;
-  if (c.logo) drawLogo(ctx, c.logo, w - px - w * 0.02, h - m - w * 0.036, w * 0.05, S(f.ink));
+  if (c.logo) drawLogo(ctx, c.logo, w - px - u * 0.02, h - m - u * 0.036, u * 0.05, S(f.ink));
 };
 
 const classicBack: FrameDraw = (ctx, f) => {
   const { width: w, height: h, content: c } = f;
+  const u = unit(f);
   const color = f.layer === "color";
   const S = f.surface;
   const [border, panel, accent, paper] = f.colors;
-  const m = w * 0.055;
+  const m = u * 0.055;
   ctx.fillStyle = S(border);
   ctx.fillRect(0, 0, w, h);
   ctx.save();
-  roundRect(ctx, m, m, w - m * 2, h - m * 2, w * 0.03);
+  roundRect(ctx, m, m, w - m * 2, h - m * 2, u * 0.03);
   ctx.clip();
   ctx.fillStyle = S(accent);
   ctx.fillRect(0, 0, w, h);
   ctx.strokeStyle = S(panel, "holo");
   ctx.globalAlpha = color ? 0.45 : 0.8;
-  ctx.lineWidth = w * 0.006;
+  ctx.lineWidth = u * 0.006;
   for (let i = -20; i < 40; i++) {
     for (const dir of [1, -1]) {
       ctx.beginPath();
-      ctx.moveTo(i * w * 0.09, dir > 0 ? 0 : h);
-      ctx.lineTo(i * w * 0.09 + h * 0.6, dir > 0 ? h : 0);
+      ctx.moveTo(i * u * 0.09, dir > 0 ? 0 : h);
+      ctx.lineTo(i * u * 0.09 + h * 0.6, dir > 0 ? h : 0);
       ctx.stroke();
     }
   }
   ctx.globalAlpha = 1;
   ctx.restore();
   ctx.strokeStyle = S(f.foil, "foil");
-  ctx.lineWidth = w * 0.008;
-  roundRect(ctx, m, m, w - m * 2, h - m * 2, w * 0.03);
+  ctx.lineWidth = u * 0.008;
+  roundRect(ctx, m, m, w - m * 2, h - m * 2, u * 0.03);
   ctx.stroke();
   ctx.fillStyle = S(paper);
   ctx.beginPath();
-  ctx.ellipse(w / 2, h / 2, w * 0.27, w * 0.27, 0, 0, Math.PI * 2);
+  ctx.ellipse(w / 2, h / 2, u * 0.27, u * 0.27, 0, 0, Math.PI * 2);
   ctx.fill();
-  ctx.lineWidth = w * 0.014;
+  ctx.lineWidth = u * 0.014;
   ctx.stroke();
   ctx.strokeStyle = S(border);
-  ctx.lineWidth = w * 0.01;
+  ctx.lineWidth = u * 0.01;
   ctx.beginPath();
-  ctx.ellipse(w / 2, h / 2, w * 0.235, w * 0.235, 0, 0, Math.PI * 2);
+  ctx.ellipse(w / 2, h / 2, u * 0.235, u * 0.235, 0, 0, Math.PI * 2);
   ctx.stroke();
-  if (c.logo) drawLogo(ctx, c.logo, w / 2, h / 2, w * 0.28, S(f.ink));
+  if (c.logo) drawLogo(ctx, c.logo, w / 2, h / 2, u * 0.28, S(f.ink));
 };
 
 /**
