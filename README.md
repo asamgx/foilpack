@@ -2,7 +2,7 @@
 
 A foil card pack for the web that people tear open by hand, and the cards that come out of it. On npm as `@asamgx/foilpack`. WebGL 2 with no 3D engine and no dependencies. It comes as React components and as plain JavaScript.
 
-Version 0.7. The API can still change before 1.0.
+The API can still change before 1.0. The documentation is at [foilpack.andrewsam.xyz](https://foilpack.andrewsam.xyz).
 
 ## Install
 
@@ -92,10 +92,12 @@ The automated tests run in Chromium on every push. The same tests in WebKit, Saf
 ## Documentation
 
 - [Getting started](docs/getting-started.md): from nothing to a pack that hands over its cards.
+- [Frameworks](docs/frameworks.md): React, Next.js, Svelte, Vue and plain JavaScript.
 - [Recipes](docs/recipes.md): short answers to common needs.
 - [Designing a pack](docs/designing.md): from the defaults to your own artwork.
 - [Writing a theme](docs/themes.md): a matching look for a pack and its cards.
 - [Performance](docs/performance.md): what it costs, what you control, how to measure.
+- [Troubleshooting](docs/troubleshooting.md): what goes wrong most often, and why.
 - [Reference](docs/reference.md): every component, option and behaviour.
 - [Roadmap](ROADMAP.md), [changelog](CHANGELOG.md), [contributing](CONTRIBUTING.md).
 

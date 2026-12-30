@@ -11,3 +11,6 @@ reference/site-look/
 playground/site
 # This checkout's own port for the demo server, when two checkouts run side by side
 .port
+# Made by the documentation site's build
+site/content
+site/.vitepress/cache

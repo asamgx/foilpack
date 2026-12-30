@@ -17,6 +17,7 @@ npm test                                  # everything
 npm run test:unit                         # no browser, a few seconds
 npm run dev                               # demo pages on http://localhost:5199
 npm run playground                        # the customization demo, from source
+npm ci --prefix site && npm run site      # the documentation site
 node playground/bin/foilpack-playground.mjs   # the playground as its package ships it
 ```
 
@@ -83,6 +84,8 @@ After it is merged, tag it `vX.Y.Z` and push the tag.
 
 **The playground.** Set the version in `playground/package.json`, and give `playground/CHANGELOG.md` a dated entry for it whose first line is `Draws with foilpack X.Y.Z.` When only the playground changed, tag that commit `playground-vA.B.C` and push the tag. When the library is released too, the library's tag publishes both.
 
+**The site.** A library tag also publishes the documentation site, through `.github/workflows/site.yml`, so it always describes what is on npm. For a correction between releases, run that workflow by hand from `main`, if nothing unreleased is described there yet.
+
 **What a tag does.** It starts `.github/workflows/publish.yml`, which runs the checks again and publishes to npm: `vX.Y.Z` the library and then the playground, `playground-vA.B.C` the playground alone. It holds no token: npm trusts this repository's workflow by name, so do not rename the file. It refuses a tag that does not match the version it is for, a tag not on `main`, and a library tag while the playground's changelog has no entry for its version. Run again after a failure, it skips a package that is already published.
 
 ## Where things are
@@ -108,4 +111,5 @@ After it is merged, tag it `vX.Y.Z` and push the tag.
 | `tests/unit/` | Run in Node |
 | `tests/browser/` | Drive the library in Chromium and WebKit |
 | `docs/` | Guides and the reference |
+| `site/` | The documentation site (VitePress), a private package of its own. `prepare.mjs` copies `docs/`, the changelog and the roadmap into it and makes the API pages from doc comments, so edit those, never `site/content/` |
 | `reference/` | Another project's artwork, used by two demo pages |
