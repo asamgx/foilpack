@@ -8,6 +8,8 @@ Draws with foilpack 0.10.0.
 
 ### Added
 
+- The code runs as copied, for React or as plain JavaScript: with its imports, every card with its words and picture, what happens when the pack opens and a card is tapped, and the source of any example it uses. A picture chosen from your device is written as a path for you to fill in.
+- A design can be saved as a file and opened again, or copied and pasted.
 - Every card can be edited by itself: its name, the line above it, its text, its rarity and its picture. The cards are listed with small pictures of them.
 - The flat print is shown beside the words of the pack, and a click on a word goes to its field. Styles that print the whole pack themselves have no words to click.
 - A line under the pack goes through the opening: sealed, torn as far as you drag it, cards out, one card.
@@ -25,6 +27,7 @@ Draws with foilpack 0.10.0.
 
 ### Fixed
 
+- A card that shows its back can be tapped to turn it again. Before, only its front could be tapped.
 - The code no longer holds the `open` value the playground uses to show the tear.
 - The first keyboard edit under Cards or Tear was lost when it also moved the stage.
 - Fan, Wide fan, Pile, Grid and Turn all open a sealed pack first, instead of laying the cards out in front of it.

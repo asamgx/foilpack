@@ -12,3 +12,7 @@ declare module "*?raw" {
   const source: string;
   export default source;
 }
+declare module "*?plain" {
+  const source: string;
+  export default source;
+}

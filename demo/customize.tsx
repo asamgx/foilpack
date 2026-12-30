@@ -4,17 +4,23 @@ import { DEFAULT_ASPECT, DEFAULT_COLORS, DEFAULT_FIT, DEFAULT_FOIL, DEFAULT_INK,
 import type { CardContent, CardPose, MoveOptions, PackDesign, StageCardHandle, StageCardOptions, StageHandle, StageOptions, Theme } from "@asamgx/foilpack";
 import { dotGround } from "./examples/ground";
 import groundSource from "./examples/ground.ts?raw";
+import groundPlain from "./examples/ground.ts?plain";
 import { posterPrinting } from "./examples/printing";
 import printingSource from "./examples/printing.ts?raw";
+import printingPlain from "./examples/printing.ts?plain";
 import { postcard } from "./examples/frame";
 import frameSource from "./examples/frame.ts?raw";
+import framePlain from "./examples/frame.ts?plain";
 import { ownFaces } from "./examples/faces";
 import facesSource from "./examples/faces.ts?raw";
+import facesPlain from "./examples/faces.ts?plain";
 import { carousel } from "./examples/moves";
 import movesSource from "./examples/moves.ts?raw";
+import movesPlain from "./examples/moves.ts?plain";
 import { CARDS, MARK, PICTURES, sceneMask } from "./sample";
 import { drawFlat, picture, printed, resolved, samePrint } from "./probe";
-import { fromAddress, toAddress, type Backdrop, type Changes } from "./address";
+import { fromAddress, fromFile, toAddress, toFile, type Backdrop, type Changes } from "./address";
+import { writeCode, type Piece } from "./write";
 import type { Card, Look } from "./looks";
 import "./customize.css";
 
@@ -268,24 +274,6 @@ function grid(count: number, room: { width: number; height: number; card: number
   return Array.from({ length: count }, (_, i) => ({ x: ((i % cols) - (cols - 1) / 2) * dx, y: ((rows - 1) / 2 - Math.floor(i / cols)) * dy, z: 0, rotZ: 0, scale }));
 }
 
-function asCode(value: unknown, depth = 1): string {
-  const pad = "  ".repeat(depth);
-  if (typeof value === "function") return "/* your function: see the examples */";
-  if (typeof value === "string") return JSON.stringify(value);
-  if (typeof value !== "object" || value === null) return String(value);
-  if (Array.isArray(value)) return `[${value.map((v) => asCode(v, depth)).join(", ")}]`;
-  if ("frame" in value && "back" in value && "name" in value) return String((value as Theme).name).replace(/-(\w)/g, (_m, c: string) => c.toUpperCase());
-  const rows = Object.entries(value).filter(([, v]) => v !== undefined);
-  if (!rows.length) return "{}";
-  const flat = rows.map(([k, v]) => `${k}: ${asCode(v, depth + 1)}`);
-  return flat.join(", ").length < 70 && !flat.some((f) => f.includes("\n")) ? `{ ${flat.join(", ")} }` : `{\n${flat.map((f) => `${pad}  ${f}`).join(",\n")}\n${pad}}`;
-}
-const asProps = (o: Record<string, unknown>) =>
-  Object.entries(o)
-    .filter(([, v]) => v !== undefined)
-    .map(([k, v]) => (typeof v === "string" ? `  ${k}=${JSON.stringify(v)}` : `  ${k}={${asCode(v)}}`))
-    .join("\n");
-
 const SLOTS = Object.keys(DEFAULT_LAYOUT) as (keyof typeof DEFAULT_LAYOUT)[];
 const TITLES = ["First Light", "Night Shift", "Summit", "Low Tide", "Encore", "Long Road", "Home", "Detour", "Overtime", "Reset", "Second Wind", "Afterglow"];
 const SWATCHES = ["Ground", "Second ground", "Accent", "Second accent"];
@@ -298,6 +286,20 @@ const ARTS = ["None", "Sample picture"];
 const MASKS = ["None", "Sample foil"];
 const LAYOUTS = ["As set below", "None of it"];
 const ALIGNS = ["Style's own", "left", "center", "right"];
+
+const literal = (name: string, value: string): Piece => ({ name, value, ts: `const ${name} = \`${value}\`;` });
+const FACES: Piece = { value: ownFaces, name: "ownFaces", ts: facesSource, js: facesPlain };
+const CAROUSEL: Piece = { value: carousel, name: "carousel", ts: movesSource, js: movesPlain };
+const PIECES: Piece[] = [
+  ...Object.entries({ flagship, classic, chrome, arcade, paper, playful, ticket, ticketLime, ticketViolet }).map(([name, value]) => ({ name, value })),
+  { value: MARK, name: "mark", ts: `const mark = { path: ${JSON.stringify(MARK.path)} };` },
+  ...["evening", "night", "dusk"].map((name, i) => literal(name, PICTURES[i])),
+  literal("pictureFoil", sceneMask),
+  { value: dotGround, name: "dotGround", ts: groundSource, js: groundPlain },
+  { value: posterPrinting, name: "posterPrinting", ts: printingSource, js: printingPlain },
+  { value: postcard, name: "postcard", ts: frameSource, js: framePlain },
+];
+const FORMS = { react: "React", plain: "Plain JavaScript", file: "Design file" } as const;
 
 type Value = string | number | boolean | undefined;
 function probes(s: Changes, slot: (typeof SLOTS)[number]): [string, Value[]][] {
@@ -386,6 +388,8 @@ function App() {
   const [selected, setSelected] = useState("Style");
   const [phase, setPhase] = useState<"sealed" | "torn" | "cards">("sealed");
   const [linked, setLinked] = useState(false);
+  const [form, setForm] = useState<keyof typeof FORMS>("react");
+  const [fileSaid, setFileSaid] = useState("");
   const [copied, setCopied] = useState(false);
   const [held, setHeld] = useState<number | undefined>();
   const [loadedPictures, setLoadedPictures] = useState(0);
@@ -703,18 +707,39 @@ function App() {
   };
 
   const code = useMemo(() => {
-    const { fit: _f, open: _o, ...rest } = stageProps;
-    const shownDesign = { ...design };
-    if (typeof shownDesign.art === "string" && shownDesign.art.length > 60) shownDesign.art = "/your-picture.jpg";
-    if (typeof shownDesign.artMask === "string") shownDesign.artMask = "/your-picture-foil.png";
-    const cardShown = Object.fromEntries(Object.entries(cardProps).filter(([, v]) => v !== undefined));
-    return `<Stage\n${asProps({ ...rest, open: num("open"), fit: has("fit") ? num("fit") : undefined, design: shownDesign })}\n>\n  <StageCard\n${asProps({ theme: cardTheme, content: "{ title, kicker, number, rarity, text, facts }", art: "/card-picture.jpg", ...cardShown })
-      .split("\n")
-      .map((l) => "  " + l)
-      .join("\n")
-      .replace('content="{ title, kicker, number, rarity, text, facts }"', "content={{ title, kicker, number, rarity, text, facts }}")}\n  />\n</Stage>`;
+    if (form === "file") return toFile({ look, page, example, set });
+    const own = example === "Own card faces" ? new Set(Object.keys(ownFaces)) : new Set<string>();
+    return writeCode(
+      {
+        stage: { ...stageProps, open: num("open"), fit: has("fit") ? num("fit") : L.stage?.fit, design },
+        card: { theme: cardTheme, ...Object.fromEntries(Object.entries(cardProps).filter(([k]) => !own.has(k))), interactive: str("card.interactive") === "Off" ? false : undefined },
+        cards: deck,
+        pieces: PIECES,
+        faces: own.size ? FACES : undefined,
+        layOut: example === "Own move" ? CAROUSEL : undefined,
+        stagger: num("move.stagger"),
+        spring: move,
+        comesForward: str("move.bring") === "reveal" ? "reveal" : "present",
+      },
+      form,
+    );
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [set, design, L, example]);
+  }, [form, set, design, deck, L, example, look, page]);
+  const openDesign = (text: string) => {
+    const read = fromFile(text);
+    if (!read) return setFileSaid("That is not a foilpack design file. Nothing was changed.");
+    if (!LOOKS.some((l) => l.label === read.look)) return setFileSaid(`This design uses the style "${read.look}", which this playground does not have. Nothing was changed.`);
+    setSet(read.set);
+    setLook(read.look);
+    setPage(read.page);
+    setExample(read.example in EXAMPLES ? read.example : "None");
+    setFileSaid("Design opened.");
+  };
+  const saveFile = () => {
+    const url = URL.createObjectURL(new Blob([code], { type: "application/json" }));
+    Object.assign(document.createElement("a"), { href: url, download: "foilpack-design.json" }).click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
 
   const changed = Object.keys(set).length;
   const slotDefault = DEFAULT_LAYOUT[slot];
@@ -781,6 +806,7 @@ function App() {
             onTearEnd={(will) => setSaid(will ? "Far enough: it opens by itself." : "Let go too early, so it closed again. Pull further across.")}
             onOpen={async () => {
               const mine = ++opening.current;
+              for (const c of cards()) c.overlay.style.backfaceVisibility = "visible";
               opened.current = true;
               setHeld(undefined);
               setPhase("cards");
@@ -1067,15 +1093,39 @@ function App() {
           </Part>
 
           <Part name="Code">
-            <button
-              type="button"
-              className="go"
-              onClick={() => navigator.clipboard?.writeText(code).then(() => (setCopied(true), setTimeout(() => setCopied(false), 1500)), () => {})}
-            >
-              {copied ? "Copied" : "Copy the code"}
-            </button>
+            <fieldset className="choice">
+              <legend>Written for</legend>
+              {(Object.keys(FORMS) as (keyof typeof FORMS)[]).map((f) => (
+                <button key={f} type="button" aria-pressed={f === form} onClick={() => setForm(f)}>{FORMS[f]}</button>
+              ))}
+            </fieldset>
+            <div className="choice">
+              <button
+                type="button"
+                className="go"
+                onClick={() => navigator.clipboard?.writeText(code).then(() => (setCopied(true), setTimeout(() => setCopied(false), 1500)), () => {})}
+              >
+                {copied ? "Copied" : form === "file" ? "Copy the design" : "Copy the code"}
+              </button>
+              {form === "file" ? <button type="button" onClick={saveFile}>Save as a file</button> : null}
+            </div>
             <pre>{code}</pre>
-            <p className="note">Only what you changed is listed. The words of each card are not written out yet. Functions are named, not printed; their source is under Code examples.</p>
+            {form === "file" ? (
+              <>
+                <p className="note">This is the whole design, to keep and open here again.{Object.values(set).includes("Your picture") ? " A picture chosen from this device is not part of it." : ""}</p>
+                <label className="file">
+                  Open a design file
+                  <input type="file" accept=".json,application/json" onChange={(e) => (void e.target.files?.[0]?.text().then(openDesign), (e.target.value = ""))} />
+                </label>
+                <div className="row">
+                  <label htmlFor="paste">Or paste a design here</label>
+                  <input id="paste" type="text" value="" onChange={() => {}} onPaste={(e) => (e.preventDefault(), openDesign(e.clipboardData.getData("text")))} />
+                </div>
+                <p className="note" role="status">{fileSaid}</p>
+              </>
+            ) : (
+              <p className="note">Copy it into a file of its own. It needs npm install @asamgx/foilpack.</p>
+            )}
           </Part>
 
           <div className="foot">

@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { START, fromAddress, toAddress, type Shared } from "../../demo/address";
+import { START, fromAddress, fromFile, toAddress, toFile, type Shared } from "../../demo/address";
 
 test("playground settings survive a trip through the page address with their types", () => {
   const s: Shared = {
@@ -40,4 +40,18 @@ test("links made before the playground was redesigned still open", () => {
   const got = fromAddress("#look=Ticket&page=light&card.title=First&card.text=Hello&card.rarity=rare");
   expect(got.page).toBe("white");
   expect(got.set).toEqual({ "cards.0.title": "First", "cards.0.text": "Hello", "card.rarity": "rare" });
+});
+
+test("a design survives a trip through a design file, without pictures from the device", () => {
+  const s: Shared = { look: "Paper", page: "rose", example: "Own move", set: { "words.edition": "2026", "cards.3.title": "A \"quoted\" name", count: 7, "layout.lot.off": true } };
+  expect(fromFile(toFile(s))).toEqual(s);
+  expect(fromFile(toFile({ ...s, set: { ...s.set, art: "Your picture" } }))).toEqual(s);
+});
+
+test("a file that is not a design is refused, and odd settings in one are dropped", () => {
+  for (const text of ["", "{", "null", "[]", "{}", '{"foilpackDesign":2}', '"foilpackDesign"']) expect(fromFile(text)).toBeUndefined();
+  const got = fromFile('{"foilpackDesign":1,"look":5,"page":"constructor","settings":{"__proto__":{"a":1},"a b":1,"list":[1],"none":null,"far":1e999,"ok":2,"card.title":"First"}}');
+  expect(got).toEqual({ ...START, set: { ok: 2, "cards.0.title": "First" } });
+  const many = JSON.stringify({ foilpackDesign: 1, settings: Object.fromEntries(Array.from({ length: 400 }, (_, i) => [`k${i}`, 1])) });
+  expect(Object.keys(fromFile(many)!.set)).toHaveLength(200);
 });

@@ -47,8 +47,8 @@ What is left, in the order it is planned. The order comes from using the publish
 
 **Step 2: a design that can be taken away and brought back.**
 
-- [ ] The result written out for React, for plain JavaScript and as JSON, and the JSON read back in. The code must run as copied: today it has no imports, a placeholder for the card's words, no card count and no move settings.
-- [x] Every card edited by itself: words, picture, rarity. The numbers printed on a card cannot be changed yet, and the code does not write the cards out.
+- [x] The result written out for React, for plain JavaScript and as JSON, and the JSON read back in. A test takes the code of eight designs from the page, builds it, opens the pack and taps a card. A picture chosen from the device is written as a path to fill in, and is not in the JSON.
+- [x] Every card edited by itself: words, picture, rarity. The numbers printed on a card cannot be changed yet.
 - [ ] Undo and redo.
 - [ ] Designs saved by name on the device, with the pictures a link cannot hold.
 
