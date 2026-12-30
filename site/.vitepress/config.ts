@@ -64,6 +64,7 @@ export default defineConfig({
     );
   },
   themeConfig: {
+    logo: { light: "/brand/mark-black.svg", dark: "/brand/mark-white.svg" },
     siteTitle: "foilpack",
     nav: [
       { text: "Guide", link: "/guide/getting-started", activeMatch: "^/guide/(?!reference)" },
@@ -88,7 +89,7 @@ export default defineConfig({
       pattern: ({ frontmatter, filePath }) => `https://github.com/asamgx/foilpack/edit/main/${frontmatter.editFrom ?? (filePath.startsWith("api/") ? "src/core/index.ts" : `site/pages/${filePath}`)}`,
       text: "Edit this page",
     },
-    footer: { message: "Released under the MIT licence." },
+    footer: { message: "Made with ❤️" },
   },
   vite: {
     publicDir: at("../public"),
