@@ -1,10 +1,10 @@
 import { cover, defineTheme, flagship, type CardContent, type FrameDraw, type PackDesign, type Theme } from "@asamgx/foilpack/core";
 
 const SERIF = '"Libre Caslon Condensed Variable"';
-const MONO = '"Martian Mono Variable"';
+export const MONO = '"Martian Mono Variable"';
 const GOLD = "#f3c878";
 const NIGHT = "#05030d";
-const LOGO = "M20 6H80V28L20 64ZM80 42V94H20V78Z";
+export const LOGO = "M20 6H80V28L20 64ZM80 42V94H20V78Z";
 
 type Ctx = CanvasRenderingContext2D;
 type Picture = HTMLImageElement | HTMLCanvasElement;
@@ -23,7 +23,7 @@ export interface CardSet {
 const loaded = new Map<string, Pictures>();
 const loading = new Map<string, Promise<void>>();
 
-function image(name: string) {
+export function image(name: string) {
   const img = new Image();
   img.src = `/cards/${name}.webp`;
   return img.decode().then(() => img);
@@ -117,7 +117,7 @@ const relicFront: FrameDraw = (ctx, f) => {
   ctx.fillText(content.title ?? "", w / 2, h - 16.5 * u, 78 * u);
 };
 
-const relicBack: FrameDraw = (ctx, f) => {
+export const relicBack: FrameDraw = (ctx, f) => {
   const { width: w, height: h } = f, u = w / 100;
   ctx.fillStyle = f.surface("#0b0722");
   ctx.fillRect(0, 0, w, h);

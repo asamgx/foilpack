@@ -1,0 +1,185 @@
+import {
+  arcade, chrome, cover, defineTheme, flagship, flip, mountPack, mountStage, paper, ticket,
+  type CardTexture, type HoloPattern, type PackFinish, type StageCard, type StageCardOptions,
+} from "@asamgx/foilpack/core";
+import { LOGO, MONO, image, relicBack } from "./sets";
+import { INKS, ROWS, nest, type Settings } from "./variety";
+
+type Pictures = Record<string, HTMLImageElement>;
+
+const bare = defineTheme(flagship, {
+  name: "bare",
+  colors: ["#0b0722", "#2a1a66", "#f3c878", "#fff6e2"],
+  foil: "#f3c878",
+  frame: (ctx, f) => f.art && cover(ctx, f.art, 0, 0, f.width, f.height),
+  back: relicBack,
+  card: { finish: "gloss", holoPattern: "plain", texture: "none", corner: 0.045, edge: "#f3c878", byRarity: {} },
+});
+
+const THEMES = { chrome, arcade, paper, ticket };
+const content = { title: "Glass Garden", kicker: "Machines", number: "03", rarity: "rare", facts: [{ label: "Petals", value: "62" }] };
+
+function tinted(shape: HTMLImageElement, color: string) {
+  const c = document.createElement("canvas");
+  c.width = shape.width;
+  c.height = shape.height;
+  const ctx = c.getContext("2d")!;
+  ctx.drawImage(shape, 0, 0);
+  ctx.globalCompositeOperation = "source-in";
+  ctx.fillStyle = color;
+  ctx.fillRect(0, 0, c.width, c.height);
+  ctx.globalCompositeOperation = "destination-over";
+  ctx.fillStyle = "#000";
+  ctx.fillRect(0, 0, c.width, c.height);
+  return c;
+}
+
+const PICTURE = { theme: "bloom", holoPattern: "gate", texture: "flux", finish: "field", artMask: "eye", corner: "core" } as const;
+const MASKS: Record<string, string> = { metal: "#ff0000", holo: "#00ff00", raised: "#0000ff" };
+
+function options(option: (typeof ROWS)[number]["option"], value: string, p: Pictures): StageCardOptions {
+  const art = p[PICTURE[option]];
+  const foil = p[`${PICTURE[option]}-foil`];
+  switch (option) {
+    case "theme": return { theme: THEMES[value as keyof typeof THEMES], content, art, artMask: foil };
+    case "holoPattern": return { art, artMask: foil, finish: "holo", holoPattern: value as HoloPattern };
+    case "texture": return { art, finish: "metal", texture: value as CardTexture };
+    case "finish": return { art, finish: value as PackFinish };
+    case "artMask": return { art, ...(MASKS[value] && { artMask: tinted(p["eye-shape"], MASKS[value]) }) };
+    case "corner": return { art, artMask: foil, corner: Number(value) };
+  }
+}
+
+/** Lays out one card for every cell, all in one canvas. */
+export async function sheet(host: HTMLElement, cells: HTMLElement[], say: (picked: number, foot?: number) => void) {
+  const names = [...new Set(Object.values(PICTURE)), "bloom-foil", "gate-foil", "core-foil", "eye-shape"];
+  const pictures = Object.fromEntries(await Promise.all(names.map(async (n) => [n, await image(n)] as const)));
+  if (!host.isConnected) return;
+  const stage = mountStage(host, { hidden: true, interactive: false, idle: false, scheme: "dark", theme: bare, light: { angle: 30 }, fit: 0.8, cardWidth: 1, cardResolution: innerWidth < 600 ? 320 : 448 });
+  const all = ROWS.flatMap((row) => row.values.map((value) => ({ row, value })));
+  if (!stage.webgl)
+    all.forEach(({ row }, i) => {
+      cells[i].style.background = `center / cover url(/cards/${PICTURE[row.option]}.webp)`;
+    });
+
+  let picked = -1;
+  const dealt = new Set<number>();
+
+  function place(i: number) {
+    const card = stage.cards[i];
+    const h = host.getBoundingClientRect(), c = cells[i].getBoundingClientRect();
+    const u = card.room.height / h.height;
+    return {
+      x: (c.left + c.width / 2 - h.left - h.width / 2) * u,
+      y: (h.top + h.height / 2 - c.top - c.height / 2) * u,
+      z: 0, rotX: 0, rotY: 0, rotZ: 0, inPack: 0,
+      scale: (c.width * u) / card.room.card,
+    };
+  }
+
+  function lift(card: StageCard) {
+    const h = host.getBoundingClientRect(), u = card.room.height / h.height;
+    const top = Math.max(h.top, 72), foot = Math.min(h.bottom, innerHeight);
+    const tall = Math.min((foot - top) * 0.84, h.width * 1.2, 620);
+    say(stage.cards.indexOf(card), (top + foot) / 2 - h.top + tall / 2 + host.offsetTop - 8);
+    return card.to(
+      { x: 0, y: (h.top + h.height / 2 - (top + foot) / 2 + 20) * u, z: 0.3, rotX: 0, rotY: 0, rotZ: 0, scale: (tall * u * 0.94) / card.room.tall },
+      { order: 999, stiffness: 130 },
+    );
+  }
+
+  function back() {
+    if (picked < 0) return;
+    const i = picked;
+    picked = -1;
+    say(-1);
+    void stage.cards[i].to(place(i), { stiffness: 150 }).then((there) => there && stage.cards[i].set({}, i));
+  }
+
+  all.forEach(({ row, value }, i) => {
+    const card = stage.addCard({ ...options(row.option, value, pictures), interactive: true });
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "pick";
+    button.setAttribute("aria-label", `${row.option}: ${value}`);
+    button.addEventListener("click", () => {
+      if (picked === i) return void flip(card);
+      back();
+      picked = i;
+      void lift(card);
+    });
+    card.overlay.style.backfaceVisibility = "visible";
+    card.overlay.append(button);
+    card.set({ ...place(i), scale: 0.001 }, i);
+  });
+
+  const outside = (e: MouseEvent) => {
+    if (!(e.target as Element).closest?.(".pick")) back();
+  };
+  const escape = (e: KeyboardEvent) => e.key === "Escape" && back();
+  document.addEventListener("click", outside);
+  document.addEventListener("keydown", escape);
+
+  const relay = new ResizeObserver(() => {
+    for (const i of dealt) if (i !== picked) stage.cards[i].set(place(i), i);
+  });
+  relay.observe(host);
+
+  stage.cards.forEach(async (card, i) => {
+    await card.load();
+    if (!host.isConnected) return;
+    dealt.add(i);
+    cells[i].classList.add("dealt");
+    const at = place(i);
+    card.set({ ...at, y: at.y - 0.1, rotY: -1.4 }, i);
+    void card.to(at, { stiffness: 80 });
+  });
+
+  return {
+    destroy() {
+      document.removeEventListener("click", outside);
+      document.removeEventListener("keydown", escape);
+      relay.disconnect();
+      stage.destroy();
+    },
+  };
+}
+
+/** The pack people change. */
+export async function bench(host: HTMLElement, start: Settings, say: (opened: boolean) => void) {
+  await document.fonts.load(`800 40px ${MONO}`);
+  if (!host.isConnected) return;
+  const dressed = (settings: Settings) => {
+    const { design, ...rest } = nest(settings);
+    const { name: _, ...ink } = INKS[design.colors];
+    return {
+      ...rest,
+      design: {
+        ...design, ...ink,
+        title: "Your name here",
+        kicker: "Series 01",
+        edition: "Yours",
+        smallPrint: "Gum not included",
+        logo: { path: LOGO, mode: "fill" as const },
+        fontFamily: MONO,
+        monoFamily: MONO,
+        glow: false as const,
+      },
+    };
+  };
+  const pack = mountPack(host, { ...dressed(start), scheme: "dark", idle: false, hint: false, fit: 0.74, label: "Open the pack", onOpen: () => say(true) });
+  const button = host.querySelector("button")!;
+
+  return {
+    show(settings: Settings, tearing: boolean) {
+      say(false);
+      pack.update({ ...dressed(settings), open: tearing ? 0.55 : 0 });
+      button.style.aspectRatio = `1 / ${settings.aspect}`;
+    },
+    seal() {
+      say(false);
+      pack.reset();
+    },
+    destroy: () => pack.destroy(),
+  };
+}
