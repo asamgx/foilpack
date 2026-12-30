@@ -75,6 +75,8 @@ export interface CardOptions {
   holoPattern?: HoloPattern;
   /** A fine texture on the surface. Default: the theme's. */
   texture?: CardTexture;
+  /** How deep `texture` is pressed in. A multiplier: 0 to 3, default 1. */
+  textureDepth?: number;
   /** Color of the card's edge. Any CSS color. */
   edge?: string;
   /** Corner radius as a share of the card's width. Default 0.045. */
@@ -140,17 +142,17 @@ void main(){ v_uv = a_uv; gl_Position = vec4(a_uv*2.-1., 0., 1.); }`;
 const BAKE_FS = () => /* glsl */ `#version 300 es
 precision highp float;
 uniform sampler2D u_mask;
-uniform float u_texture, u_pattern, u_seed, u_aspect;
+uniform float u_texture, u_depth, u_pattern, u_seed, u_aspect;
 in vec2 v_uv; out vec4 o;
 ${NOISE}
 float tri(float x){ return abs(fract(x)-.5)*2.; }
 float surf(vec2 uv){
   vec2 q = vec2(uv.x, uv.y*u_aspect);
-  float h = textureLod(u_mask, uv, 1.3).b*.0035;
-  if (u_texture > 2.5) h += tri(dot(q, vec2(.7071))*64.)*.0005;
-  else if (u_texture > 1.5) h += fbm(vec2(q.x*3., q.y*150.))*.00035;
-  else if (u_texture > .5) h += (.5+.5*sin(q.x*289.))*(.5+.5*sin(q.y*289.))*.00022;
-  return h;
+  float h = textureLod(u_mask, uv, 1.3).b*.0035, t = 0.;
+  if (u_texture > 2.5) t = tri(dot(q, vec2(.7071))*64.)*.0005;
+  else if (u_texture > 1.5) t = fbm(vec2(q.x*3., q.y*150.))*.00035;
+  else if (u_texture > .5) t = (.5+.5*sin(q.x*289.))*(.5+.5*sin(q.y*289.))*.00022;
+  return h+t*u_depth;
 }
 void main(){
   float e = 1./700.;
@@ -342,7 +344,7 @@ export class CardLayer {
   }
 
   /** Uploads a face's two layers and works out its embossing, texture and holo patches. */
-  setFace(face: Face, color: TexImageSource, mask: TexImageSource, o: { aspect: number; seed: number; pattern: number; texture: number }) {
+  setFace(face: Face, color: TexImageSource, mask: TexImageSource, o: { aspect: number; seed: number; pattern: number; texture: number; depth: number }) {
     const gl = this.gl;
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
     for (const [tex, src] of [
@@ -370,6 +372,7 @@ export class CardLayer {
     gl.uniform1f(this.ub.u_aspect, o.aspect);
     gl.uniform1f(this.ub.u_pattern, o.pattern);
     gl.uniform1f(this.ub.u_texture, o.texture);
+    gl.uniform1f(this.ub.u_depth, o.depth);
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, face.mask);
     gl.uniform1i(this.ub.u_mask, 0);
@@ -572,6 +575,7 @@ export function cardLook(opts: CardOptions) {
     finish: opts.finish ?? by?.finish ?? s?.finish ?? "gloss",
     holoPattern: opts.holoPattern ?? by?.holoPattern ?? s?.holoPattern ?? "plain",
     texture: opts.texture ?? by?.texture ?? s?.texture ?? "none",
+    textureDepth: within("textureDepth", opts.textureDepth ?? by?.textureDepth ?? s?.textureDepth, 0, 3, 1),
     edge: opts.edge ?? by?.edge ?? s?.edge ?? opts.theme?.foil ?? "#e9c877",
     corner: opts.corner ?? by?.corner ?? s?.corner ?? 0.045,
   };
@@ -707,7 +711,7 @@ export function createCard(els: CardElements, initial: CardOptions = {}): CardHa
     const palette = s ? { colors: [0, 1, 2, 3].map((i) => css(s.colors[i] ?? s.colors[0])) as FrameInfo["colors"], ink: css(s.ink), foil: css(s.foil) } : null;
     const w = artWidth();
     const h = Math.round(w * aspect());
-    const key = JSON.stringify([L.holoPattern, L.texture, opts.seed, aspect(), w, framed, s?.name, palette, s ? opts.content : 0]);
+    const key = JSON.stringify([L.holoPattern, L.texture, L.textureDepth, opts.seed, aspect(), w, framed, s?.name, palette, s ? opts.content : 0]);
     const srcs = [opts.front?.color, opts.front?.mask, opts.back?.color, opts.back?.mask, opts.art, opts.artMask, s?.frame, s?.back];
     if (ready && key === artKey && srcs.every((v, i) => v === shownSrcs[i])) return;
     artKey = key;
@@ -717,7 +721,7 @@ export function createCard(els: CardElements, initial: CardOptions = {}): CardHa
       const { front: [fc, fm], back: [bc, bm] } = (await paintCardFaces(opts, css, w, h)) as Required<PaintedFaces>;
       while (!destroyed && !layer.ready()) await new Promise((r) => requestAnimationFrame(r));
       if (destroyed || mine !== loading) return;
-      const o = { aspect: aspect(), seed: opts.seed ?? 1, pattern: Math.max(0, HOLO_PATTERNS.indexOf(L.holoPattern)), texture: Math.max(0, CARD_TEXTURES.indexOf(L.texture)) };
+      const o = { aspect: aspect(), seed: opts.seed ?? 1, pattern: Math.max(0, HOLO_PATTERNS.indexOf(L.holoPattern)), texture: Math.max(0, CARD_TEXTURES.indexOf(L.texture)), depth: L.textureDepth };
       layer.setFace(front, fc, fm, o);
       layer.setFace(back, bc, bm, { ...o, texture: o.texture });
       const first = !ready;

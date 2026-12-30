@@ -26,6 +26,7 @@
   "include": [
     "src",
     "demo",
+    "designs",
     "tests",
     "playwright.config.ts"
   ],

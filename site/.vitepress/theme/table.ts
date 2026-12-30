@@ -1,5 +1,5 @@
 import { fan, flip, mountStage, present, reveal, rise, stack, type StageCard, type StageHandle } from "@asamgx/foilpack/core";
-import { SETS, loadFonts, loadPictures } from "./sets";
+import { SETS, loadFonts, loadPictures } from "../../../designs";
 
 export const TEAR = "Drag across the top. Don’t be gentle.";
 const PICK = "Pick a card, any card";

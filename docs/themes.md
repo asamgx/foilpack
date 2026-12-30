@@ -221,4 +221,4 @@ Use it as `theme={harbour}` on a `Stage`, `Pack` or `Card`, or as `theme: harbou
 
 The playground is the quickest place to do all of this: clone the repository, add your theme to the list in `demo/customize.tsx`, and run `npm run playground`.
 
-The built-in themes are worked examples. `src/core/theme.ts` has the restrained one (`flagship`) and `classic`; `src/core/themes-more.ts` has `chrome`, `arcade`, `paper` and `playful`.
+The built-in themes are worked examples. `src/core/theme.ts` has the restrained one (`flagship`) and `classic`; `src/core/themes-more.ts` has `chrome`, `arcade`, `paper` and `playful`; `src/core/theme-halftone.ts` draws both a pack and its cards.

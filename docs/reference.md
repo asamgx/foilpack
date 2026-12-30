@@ -116,6 +116,7 @@ export function Stories({ cards }: { cards: Story[] }) {
 - New cards start stacked inside the pack. `stage.open()` opens it without a drag.
 - A `StageCard` takes the stage's `theme` unless it has its own. Changing the stage's `theme` or `design` repaints without a remount.
 - `StageCard`'s ref is the card. Its children are real HTML over the card, turned with it, hidden while the card is in the pack, and they take pointer events in stacking order. `interactive` makes the card lean to the pointer over it.
+- `onTap` makes the whole card a button that works on both sides, by tap, click, Enter or Space. It is given the card, so `onTap={flip}` turns it over. Links and buttons of yours on the card keep their own clicks. `label` is its name for screen readers; the default is the title in `content`.
 - HTML on a card is cut away where another card lies over it: the stage sets `clip-path` on the card's overlay element, from the cards' positions. It costs nothing for a card with no HTML or with nothing over it. The card on top is marked `data-pk-top`, for HTML you want on that one only, for example `[data-pk-top] .label { opacity: 1 }`.
 - Cards are painted ahead of time in quiet moments while the pack is sealed, one at a time with a pause between them, so opening it finds them ready. A card that is on screen goes first, and a face that arrives late fades in. Cards of one theme share one back. `lazy` holds a card's art until `card.load()`; until then it is drawn as a back. `card.unload()` gives the textures back.
 - Memory, calculated: a loaded card front is about 5 MB of textures at the default 512 px (3.3 MB at 384 px, the default on small screens; set `cardResolution` to choose).
@@ -134,6 +135,7 @@ export function Loose({ front, back }: { front: CardFace; back: CardFace }) {
       finish="holo"                       // metal | holo | gloss | satin, or { metal, holo, coat, rough } from 0 to 1
       holoPattern="ice"                   // ice | lines | dots | plain
       texture="linen"                     // none | linen | brushed | etched
+      textureDepth={0.6}                  // how deep it is pressed in, 0 to 3
       edge="#e9c877"
       flipped={false}
       onTilt={(x, y) => console.log(x, y)}   // each from -1 to 1
@@ -154,7 +156,7 @@ export function Loose({ front, back }: { front: CardFace; back: CardFace }) {
 
 ## Themes
 
-A theme is one plain object that gives a pack and its cards a matching style. Nine ship today:
+A theme is one plain object that gives a pack and its cards a matching style. Ten ship today:
 
 - `flagship`: one ink colour, the picture, quiet type and a single piece of stamped metal. The default look.
 - `classic`: the feel of classic collectible cards: bright border, framed picture, name bar, facts, rarity marks. Its own layout, not any existing game's.
@@ -162,6 +164,7 @@ A theme is one plain object that gives a pack and its cards a matching style. Ni
 - `arcade`: square pixels everywhere. The picture is turned into pixel art and facts become meters.
 - `paper`: matte stock, a serif, wide margins and one small foil stamp.
 - `playful`: bright colours, round shapes, thick outlines.
+- `halftone`: pictures that break up into printed dots, four bright inks, heavy fixed-width lettering. It uses the Martian Mono font if your page loads it. Black on a dark page, white on a light one.
 - `ticket` (also `ticketLime`, `ticketViolet`): printed film like a cinema ticket. Poster lettering as big as the pack allows, a torn-off stub, print that keeps its colour. Uses the film finish.
 
 ```tsx
@@ -196,7 +199,7 @@ export const royal = defineTheme(flagship, { name: "royal", colors: ["#071447", 
 - The prop is `theme`, not `style`, because in React `style` is CSS.
 - The theme draws the card front from `content` and `art` into the color and mask layers, so the frame, title and border are stamped and embossed like the pack. It draws the back too.
 - Rarity changes the card: rare and above get holo over the picture when no `artMask` is given, and each theme sets its own holo pattern and finish per rarity.
-- Any prop still wins over the theme: `finish`, `holoPattern`, `texture`, `edge`, `corner`, `back`. `frame={false}` or a `front` skips the theme's frame so you draw the whole face.
+- Any prop still wins over the theme: `finish`, `holoPattern`, `texture`, `textureDepth`, `edge`, `corner`, `back`. `frame={false}` or a `front` skips the theme's frame so you draw the whole face.
 - Import only the themes you use; the rest are left out of your bundle.
 - A theme is `{ name, colors, ink, foil, fontFamily, pack, card, frame, back }`. `frame` and `back` are functions `(ctx, info) => void`; see `src/core/theme.ts` to write your own.
 - Colors may be CSS variables.

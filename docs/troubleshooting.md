@@ -26,6 +26,7 @@ A frame may also leave out a field. `playful`, for example, does not print `text
 | `arcade` | yes | yes | marks | yes | no | yes |
 | `paper` | yes | yes | word | yes | yes | yes |
 | `playful` | yes | yes | marks | yes | no | yes |
+| `halftone` | yes | yes | marks | yes | yes | yes |
 | `ticket` | yes | yes | marks | yes | yes | no |
 
 Every style prints `title`.

@@ -1,6 +1,6 @@
 /** One row of the sheet: a real card option and the values shown for it. */
 export const ROWS = [
-  { option: "theme", values: ["chrome", "arcade", "paper", "ticket"] },
+  { option: "theme", values: ["halftone", "arcade", "paper", "ticket"] },
   { option: "holoPattern", values: ["plain", "ice", "lines", "dots"] },
   { option: "texture", values: ["none", "linen", "brushed", "etched"] },
   { option: "finish", values: ["gloss", "satin", "metal", "holo"] },
