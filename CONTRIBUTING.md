@@ -13,6 +13,7 @@ npx playwright install chromium webkit   # once, for the browser tests
 |---|---|
 | `npm run dev` | Serves the demo pages at http://localhost:5199 (another port if a `.port` file names one) |
 | `npm run playground` | Opens the customization demo from source, with two other projects' looks |
+| `npm ci --prefix site`, then `npm run site` | Serves the documentation site |
 | `npm run typecheck` | Checks types |
 | `npm run build` | Builds `dist/`, and `playground/site/`: the playground as its own package ships it |
 | `npm test` | Runs every test: Node, Chromium, WebKit, an iPhone profile |
@@ -35,6 +36,7 @@ If you work with a coding agent, `AGENTS.md` gives it these rules and the traps 
 - `src/react/` wraps the core in components.
 - `demo/` holds the demo pages. `demo/customize.tsx` is the playground. `demo/examples/` are the worked examples it shows.
 - `playground/` is a second npm package, `@asamgx/foilpack-playground`: a small command that serves a built copy of the playground from `playground/site/`.
+- `site/` is the documentation site. It shows `docs/`, and makes its API pages from the comments in `src/`. The build fails on a link that leads nowhere.
 - `tests/unit/` runs in Node. `tests/browser/` loads `demo/test.html` and drives the library like a visitor.
 - `reference/` holds another project's pack artwork, used by two demo pages. It is not part of the library.
 

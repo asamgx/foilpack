@@ -21,7 +21,9 @@ Items are in the order they are planned. Nothing here is promised by a date.
 - [x] Every complete example in the documentation is type-checked by a test.
 - [x] A guide to writing a theme, grown from the worked examples in the playground.
 - [x] Notes on performance: what costs what, and how to measure it on your own page.
-- [ ] A documentation site with the playground as its front page.
+- [x] Guides for each framework and for what goes wrong most often. The Svelte and Vue examples were each built and run in a browser once; no test repeats that.
+- [x] A documentation site: a pack to tear open on the front page, the guides with search, live cards in every built-in style, and an API reference made from the comments in the source. It is published with each release, so it describes what is on npm.
+- [ ] The playground on the site, once its own plan (section 3) is done.
 
 ## 3. Playground
 

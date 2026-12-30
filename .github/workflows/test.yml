@@ -31,3 +31,20 @@ jobs:
           name: test-results-linux
           path: test-results
           retention-days: 7
+
+  site:
+    name: Documentation site builds
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            site/package-lock.json
+      - run: npm ci
+      - run: npm ci --prefix site
+      - run: npm run build --prefix site
