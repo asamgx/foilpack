@@ -56,7 +56,7 @@ What is left, in the order it is planned. The order comes from using the publish
 
 **Step 3: ready-made starting points.** Complete designs to open and change, each a pack with its cards, saved in the format of step 2 and written out with the source of its own card frame. A simple version of every kind comes first, then more depth.
 
-- [ ] A year in review.
+- [x] A year in review: Orbit, five cards, each a number with a round chart drawn from its facts.
 - [x] A creature-collecting card game: Tidehorn, one creature as a first printing, full art, all gold and a one-of-one.
 - [x] Football player cards with a rating: Eleven, in bronze, silver, gold and a special edition, with four invented clubs. The cards show the club's crest and no person.
 - [x] Relics and Machines from the front page, so that both places show the same four designs from one folder.

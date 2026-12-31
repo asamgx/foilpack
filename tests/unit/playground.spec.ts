@@ -34,10 +34,10 @@ test("the packaged playground holds nothing from other projects", () => {
   const all = files("playground/site");
   expect(all).toContain("playground/site/customize.html");
   const theirs = /wtfsiw|site-look|rethink|archivo|grotesk|manrope/i;
-  const ours = /\/(instrument-sans-latin|libre-caslon-condensed-latin|martian-mono-latin|bowlby-one-latin|saira-condensed-latin|(tidehorn|moon|eye|gate|knot|core|flux|bloom|field)(-foil)?)-[\w-]+\.(woff2|webp)$/;
+  const ours = /\/(instrument-sans-latin|libre-caslon-condensed-latin|martian-mono-latin|bowlby-one-latin|unbounded-latin|saira-condensed-latin|(tidehorn|moon|eye|gate|knot|core|flux|bloom|field)(-foil)?)-[\w-]+\.(woff2|webp)$/;
   expect(all.filter((f) => theirs.test(f) || (/\.(woff2?|webp|png|jpe?g)$/.test(f) && !ours.test(f)))).toEqual([]);
-  expect(all.filter((f) => ours.test(f))).toHaveLength(23);
-  for (const font of ["instrument-sans", "libre-caslon-condensed", "martian-mono", "saira-condensed", "bowlby-one"]) expect(readFileSync(`playground/site/${font}-OFL.txt`, "utf8")).toContain("SIL OPEN FONT LICENSE Version 1.1");
+  expect(all.filter((f) => ours.test(f))).toHaveLength(24);
+  for (const font of ["instrument-sans", "libre-caslon-condensed", "martian-mono", "saira-condensed", "bowlby-one", "unbounded"]) expect(readFileSync(`playground/site/${font}-OFL.txt`, "utf8")).toContain("SIL OPEN FONT LICENSE Version 1.1");
   expect(all.filter((f) => theirs.test(readFileSync(f, "utf8")))).toEqual([]);
 });
 

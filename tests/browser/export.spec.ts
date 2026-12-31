@@ -11,6 +11,7 @@ const DESIGNS: Record<string, string> = {
   "Machines, a ready-made design": "#look=Machines&cards.0.title=Renamed",
   "Eleven, a ready-made design": "#look=Eleven&cards.0.title=Renamed",
   "Longwave, a ready-made design": "#look=Longwave&cards.0.title=Renamed",
+  "Orbit, a ready-made design": "#look=Orbit&cards.0.number=1%2C950",
   "a pack that shows its cards one at a time": "#look=Flagship&count=2&opening=One+at+a+time",
   "Ticket with a picture": "#look=Ticket+lime&art=Sample+picture&artMask=Sample+foil&move.bring=reveal&cards.0.art=None",
   "no theme": "#look=Default&logo=None&glow=Off",
