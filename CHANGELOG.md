@@ -8,6 +8,10 @@ On npm as `@asamgx/foilpack` from 0.7.8. Versions before that were local builds 
 
 ## Unreleased
 
+### Fixed
+
+- A stage card changed twice in quick succession could keep the first change and lose the second.
+
 ### Documentation
 
 - The front page and the plain-Markdown pages include a fifth ready-made design, Longwave: concert tickets.
