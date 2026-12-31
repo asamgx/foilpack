@@ -270,7 +270,7 @@ For cards:
 
 On a stage, the stage's `light` lights the pack and every card, so they always agree. A card lying on another card casts no shadow of its own, so a deck has one shadow and not twelve; fanned or lifted cards keep theirs.
 
-Four finished packs, with their cards, are on the [website](https://foilpack.andrewsam.xyz) and in the [playground](https://foilpack.andrewsam.xyz/playground/). Open one there and press "Get the code" for its whole source and its pictures.
+Finished packs, with their cards, are on the [website](https://foilpack.andrewsam.xyz) and in the [playground](https://foilpack.andrewsam.xyz/playground/). Open one there and press "Get the code" for its whole source and its pictures.
 
 Try every one of these live in the playground: `npx @asamgx/foilpack-playground`.
 

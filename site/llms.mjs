@@ -28,6 +28,7 @@ const designs = names.map((name) => {
   const index = read(`designs/${name}/index.ts`), theme = read(`designs/${name}/theme.ts`);
   const [title, what, font] = ["label", "from", "font"].map((key) => new RegExp(`^  ${key}: "(.+)",$`, "m").exec(index)[1]);
   const pictures = readdirSync(`${root}designs/${name}`).filter((f) => f.endsWith(".webp"));
+  const stage = /^  stage: \{ (.+) \},$/m.exec(index)?.[1];
   mkdirSync(`${dist}designs/${name}`, { recursive: true });
   for (const f of pictures) cpSync(`${root}designs/${name}/${f}`, `${dist}designs/${name}/${f}`);
   write(
@@ -38,7 +39,7 @@ ${what}
 
 This is the source of a finished foilpack design: a pack and its cards. \`theme.ts\` needs only \`@asamgx/foilpack\` and can be copied whole. \`index.ts\` holds the words, the cards and the pictures; its \`Design\` type is ${REPO}designs/design.ts.
 
-To use it, give a stage \`theme={look.theme}\` and \`design={{ ...look.words, ...look.design }}\`, and give each \`StageCard\` one entry of \`look.deck\`. Load the font "${font}" before mounting. To see it, open ${SITE}playground/#look=${title}
+To use it, give a stage \`theme={look.theme}\` and \`design={{ ...look.words, ...look.design }}\`, and give each \`StageCard\` one entry of \`look.deck\`.${stage ? ` The stage also needs \`${stage}\`, for the shape of these cards.` : ""} Load the font "${font}" before mounting. To see it, open ${SITE}playground/#look=${title}
 ${pictures.length ? `\n## Pictures\n\nA file ending in \`-foil\` is the mask of the picture with the same name: red is metal, green is holo, blue is raised. Save them where your page can load them, such as \`public/\`, and use their addresses in place of the imports at the top of \`index.ts\`.\n\n${pictures.map((f) => `- ${SITE}designs/${name}/${f}`).join("\n")}\n` : "\nIt has no pictures: everything is drawn in code.\n"}
 ## theme.ts
 
