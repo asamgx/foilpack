@@ -103,6 +103,7 @@ The automated tests run in Chromium on every push. The same tests in WebKit, Saf
 - [Performance](docs/performance.md): what it costs, what you control, how to measure.
 - [Troubleshooting](docs/troubleshooting.md): what goes wrong most often, and why.
 - [Reference](docs/reference.md): every component, option and behaviour.
+- For language models: [llms.txt](https://foilpack.andrewsam.xyz/llms.txt) lists every guide and the source of four finished designs as plain Markdown.
 - [Roadmap](ROADMAP.md), [changelog](CHANGELOG.md), [contributing](CONTRIBUTING.md).
 
 ## Licence

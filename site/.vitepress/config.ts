@@ -61,6 +61,7 @@ export default defineConfig({
     const path = page.relativePath.replace(/(^|\/)index\.md$/, "$1").replace(/\.md$/, "");
     (page.frontmatter.head ??= []).push(
       ["link", { rel: "canonical", href: `${ORIGIN}/${path}` }],
+      ...(page.frontmatter.editFrom?.startsWith("docs/") ? [["link", { rel: "alternate", type: "text/markdown", href: `/${path}.md` }] as [string, Record<string, string>]] : []),
       ["meta", { property: "og:title", content: page.title }],
       ["meta", { property: "og:description", content: page.description || "Foil card packs for the web that rip open like the real thing. Gum not included." }],
     );

@@ -43,7 +43,8 @@ export function table(host: HTMLElement, say: (hint: string, opened: boolean, de
         deal();
         const skip = (showing = new AbortController());
         say(SKIP, false, set.label);
-        const done = await revealAll(now.cards, { byRarity: PACE, signal: skip.signal, end: () => toHand(now) });
+        const how = { signal: skip.signal, end: () => toHand(now) };
+        const done = await (set.opening?.run(now.cards, { contents: cards.map((c) => c.content), ...how }) ?? revealAll(now.cards, { byRarity: PACE, ...how }));
         if (showing === skip) showing = undefined;
         if (!done || stage !== now) return;
         say(PICK, true, at(turn).label);
