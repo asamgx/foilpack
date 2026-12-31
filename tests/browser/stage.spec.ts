@@ -390,3 +390,38 @@ test("onTap can be added, renamed and taken away, and is out of reach inside the
   });
   expect(r).toEqual({ none: true, sealed: "hidden", name: "First card", gone: true });
 });
+
+test("a card changed again while it is still being printed ends up with the last change", async ({ page }) => {
+  const r = await page.evaluate(async () => {
+    const printed: string[] = [];
+    let slow: (() => void) | undefined;
+    const theme = F.defineTheme(F.flagship, { name: "says", frame: (_ctx, f) => void (f.layer === "color" && printed.push(f.content.title ?? "")) });
+    const stage = F.mountStage(T.host(500, 600), { theme, idle: false });
+    const card = stage.addCard({ content: { title: "first" } });
+    await card.load();
+    const set = F.CardLayer.prototype.setFace, shown: string[] = [];
+    F.CardLayer.prototype.setFace = function (...a) {
+      shown.push(printed[printed.length - 1]);
+      return set.apply(this, a);
+    };
+    const ready = F.CardLayer.prototype.ready;
+    F.CardLayer.prototype.ready = function () {
+      return slow ? false : ready.call(this);
+    };
+    slow = () => {};
+    card.update({ content: { title: "second" } });
+    void card.load();
+    await T.until(() => printed.includes("second"));
+    await T.frames(3);
+    card.update({ content: { title: "third" } });
+    const last = card.load();
+    await T.frames(3);
+    slow = undefined;
+    await last;
+    F.CardLayer.prototype.setFace = set;
+    F.CardLayer.prototype.ready = ready;
+    return { printed, shown };
+  });
+  expect(r.printed.at(-1)).toBe("third");
+  expect(r.shown.at(-1)).toBe("third");
+});

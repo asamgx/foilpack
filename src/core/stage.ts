@@ -305,14 +305,18 @@ export function createStage(els: StageElements, initial: StageOptions = {}): Sta
     working = true;
     while (queue.length && !destroyed) {
       const it = queue.shift()!;
+      const asked = it.loaded;
       await paint(it);
-      it.done?.();
-      it.done = null;
+      if (it.loaded === asked) {
+        it.done?.();
+        it.done = null;
+      }
       if (queue.length) await breath(queue[0].urgent ? 30 : 90);
     }
     working = false;
   }
   async function paint(it: Item) {
+    const asked = it.loaded;
     try {
       const o = merged(it);
       const L = cardLook(o);
@@ -322,7 +326,7 @@ export function createStage(els: StageElements, initial: StageOptions = {}): Sta
       const faces = await paintCardFaces(o, css, w, h, { front: true, back: !backs.has(it.backKey) });
       await nextFrame();
       while (!destroyed && layer && !layer.ready()) await nextFrame();
-      if (destroyed || !layer || it.state !== "loading") return;
+      if (destroyed || !layer || it.loaded !== asked) return;
       const set = { aspect: cardA(), seed: o.seed ?? 1, pattern: Math.max(0, HOLO_PATTERNS.indexOf(L.holoPattern)), texture: Math.max(0, CARD_TEXTURES.indexOf(L.texture)), depth: L.textureDepth };
       it.front ??= layer.createFace();
       layer.setFace(it.front, faces.front![0], faces.front![1], set);
@@ -337,8 +341,10 @@ export function createStage(els: StageElements, initial: StageOptions = {}): Sta
       it.stoodIn = false;
       wake();
     } catch (err) {
-      if (it.state === "loading") {
+      if (it.loaded === asked) {
         it.state = "failed";
+        it.done?.();
+        it.done = null;
         it.loaded = null;
       }
       if (typeof console !== "undefined") console.warn("foilpack: card art failed to load", err);
