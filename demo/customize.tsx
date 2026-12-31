@@ -641,7 +641,8 @@ function App() {
         title: str(`cards.${i}.title`) ?? brought?.content?.title ?? TITLES[i],
         kicker: str(`cards.${i}.kicker`) ?? base.kicker,
         text: str(`cards.${i}.text`) ?? base.text,
-        number: brought?.content?.number ?? `${String(i + 1).padStart(2, "0")} / ${n}`,
+        number: str(`cards.${i}.number`) ?? brought?.content?.number ?? `${String(i + 1).padStart(2, "0")} / ${n}`,
+        ...(base.facts ? { facts: base.facts.map((f, j) => ({ ...f, value: str(`cards.${i}.facts.${j}`) ?? f.value })) } : {}),
         rarity: str(`cards.${i}.rarity`) ?? rarity ?? brought?.content?.rarity ?? RARITIES[i % 5],
         logo: brought ? base.logo : MARK,
       };
@@ -1190,6 +1191,12 @@ function App() {
                 <Text k={`cards.${card}.title`} label="Name" def={start.title ?? ""} />
                 <Text k={`cards.${card}.kicker`} label="Line above the name" def={start.kicker ?? ""} />
                 <Text k={`cards.${card}.text`} label="Text" def={start.text ?? ""} />
+                <Text k={`cards.${card}.number`} label="Number" def={start.number ?? `${String(card + 1).padStart(2, "0")} / ${n}`} />
+                {start.facts?.length ? (
+                  <More key={card} label="Facts" keys={new RegExp(`^cards\\.${card}\\.facts\\.`)}>
+                    {start.facts.map((f, j) => <Text key={j} k={`cards.${card}.facts.${j}`} label={f.label} def={f.value} />)}
+                  </More>
+                ) : null}
                 <Pick k={`cards.${card}.rarity`} label="Rarity" options={RARITIES} def={str("card.rarity") ?? start.rarity ?? RARITIES[card % 5]} />
                 <fieldset className="pictures" disabled={!!why(`cards.${card}.art`)}>
                   <legend>Picture</legend>

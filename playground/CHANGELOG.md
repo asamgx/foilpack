@@ -9,6 +9,8 @@ Draws with foilpack 0.13.1.
 ### Added
 
 - Longwave, a fifth ready-made design: upright concert tickets with a stub, a barcode and wave patterns drawn in code. The rarity picks the inks, from plain paper to rainbow foil.
+- Orbit, a sixth ready-made design: a year in review in five cards. Each is one number with a round chart drawn from the facts on the card, so your own numbers change the picture. The numbers that come with it are made up.
+- A card's number and its facts can be typed in, for every style whose words can be changed.
 
 ## 0.15.0 - 2026-12-31
 

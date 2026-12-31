@@ -464,3 +464,15 @@ test("with reduced motion the walkout fades its clues in place, moves nothing an
   expect(moved).toEqual([]);
   await expect(page.locator(".said")).toContainText("Open. Tap a card", { timeout: 30000 });
 });
+
+for (const [what, card, field, value] of [["number", 1, "number", "300 days"], ["facts", 0, "facts.1", "400"]] as const)
+  test(`a year-in-review card draws its chart from the ${what} you type`, async ({ page }) => {
+    await start(page, "#look=Orbit");
+    await expect(page.locator(".tap")).toHaveCount(5);
+    const thumb = () => page.locator(".deck canvas").nth(card).evaluate((c: HTMLCanvasElement) => [...c.getContext("2d")!.getImageData(0, 0, c.width, Math.floor(c.height * 0.6)).data].join());
+    await page.locator(".deck button").nth(card + 1).click();
+    if (what === "facts") await page.getByText("Facts", { exact: true }).click();
+    const before = await thumb();
+    await page.locator(`[id="cards.${card}.${field}"]`).fill(value);
+    await expect.poll(async () => (await thumb()) === before).toBe(false);
+  });
