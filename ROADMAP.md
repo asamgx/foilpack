@@ -61,7 +61,8 @@ What is left, in the order it is planned. The order comes from using the publish
 - [x] Football player cards with a rating: Eleven, in bronze, silver, gold and a special edition, with four invented clubs. The cards show the club's crest and no person.
 - [x] Relics and Machines from the front page, so that both places show the same four designs from one folder.
 - [x] An opening for the football set: flag, position and crest one after another, then the card. Built on the library's `revealAll`.
-- [ ] Tickets: a concert ticket first, upright with printed notches. In depth: a cinema ticket, a boarding pass, and notches that are really cut out.
+- [x] A concert ticket, upright with printed notches: Longwave, four nights of a tour in four kinds of print.
+- [ ] More tickets: a cinema ticket, a boarding pass, and notches that are really cut out.
 - [ ] Film-night packs with WTFSIW's own artwork, in the published playground. Before it ships: written terms for its printing, name and typeface, which have none today (decided: the artwork and the name are reserved, the code around them stays open); the licence texts of its two open fonts in the package; and the rule and the test that keep `reference/` out of npm changed to allow exactly this.
 - [ ] Lighter ones: a birthday pack, a lucky draw, a sticker pack.
 

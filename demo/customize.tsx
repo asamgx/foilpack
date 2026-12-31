@@ -654,7 +654,7 @@ function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [n, L, set, upload]);
 
-  const tall = num("cardAspect") ?? 1.4;
+  const tall = num("cardAspect") ?? L.stage?.cardAspect ?? 1.4;
 
   const lit = str("scheme") === "light" || (str("scheme") !== "dark" && pageLight);
   const [ignored, setIgnored] = useState<ReadonlySet<string>>(new Set());
@@ -1161,8 +1161,8 @@ function App() {
               <Num k="cardFinish.rough" label="Roughness" min={0} max={1} def={0.16} />
             </More>
             <More label="Shape, edge and shadow" keys={/^(card\.(edge|corner|thickness|bend|shadow|shadowOff)|cardWidth|cardAspect)$/}>
-              <Num k="cardWidth" label="Width" min={0.5} max={1} def={0.86} />
-              <Num k="cardAspect" label="Height for its width" min={0.5} max={2.4} def={1.4} />
+              <Num k="cardWidth" label="Width" min={0.5} max={1} def={L.stage?.cardWidth ?? 0.86} />
+              <Num k="cardAspect" label="Height for its width" min={0.5} max={2.4} def={L.stage?.cardAspect ?? 1.4} />
               <Num k="card.corner" label="Round corners" min={0} max={0.12} def={0.045} />
               <Num k="card.thickness" label="Thickness" min={0} max={3} def={1} />
               <Num k="card.bend" label="Bend" min={0} max={3} def={L.card?.bend ?? 1} />

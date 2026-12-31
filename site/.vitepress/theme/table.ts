@@ -34,6 +34,7 @@ export function table(host: HTMLElement, say: (hint: string, opened: boolean, de
     stage?.destroy();
 
     const now = (stage = mountStage(host, {
+      ...set.stage,
       theme: set.theme,
       design: { ...set.words, ...set.design },
       fit: 0.72,

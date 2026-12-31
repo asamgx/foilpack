@@ -1,4 +1,4 @@
-import type { CardContent, PackDesign, RevealOptions, StageCardHandle, StageCardOptions, Theme } from "@asamgx/foilpack";
+import type { CardContent, PackDesign, RevealOptions, StageCardHandle, StageCardOptions, StageOptions, Theme } from "@asamgx/foilpack";
 
 /** A complete pack with its cards. */
 export interface Design {
@@ -20,6 +20,8 @@ export interface Design {
     what: string;
     run(cards: readonly StageCardHandle[], options: { contents: readonly (CardContent | undefined)[] } & Pick<RevealOptions, "signal" | "end">): Promise<boolean>;
   };
+  /** The size and shape of its cards, if not the usual 5 to 7. */
+  stage?: Pick<StageOptions, "cardAspect" | "cardWidth">;
   /** Its web font, from `fonts/`. */
   font: string;
 }
