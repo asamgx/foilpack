@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { build } from "esbuild";
-import { globSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { globSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import ts from "typescript";
 
@@ -50,6 +50,29 @@ async function written(page: Page, address: string, form: string) {
   return (await page.locator(".settings pre").textContent())!;
 }
 
+function mistyped(code: string, name: string) {
+  const dir = "node_modules/.cache/foilpack-export";
+  mkdirSync(dir, { recursive: true });
+  const file = `${dir}/${name.replace(/\W+/g, "-")}.tsx`;
+  writeFileSync(file, code);
+  const program = ts.createProgram([file], {
+    target: ts.ScriptTarget.ES2022,
+    module: ts.ModuleKind.ESNext,
+    moduleResolution: ts.ModuleResolutionKind.Bundler,
+    lib: ["lib.es2022.d.ts", "lib.dom.d.ts", "lib.dom.iterable.d.ts"],
+    jsx: ts.JsxEmit.ReactJSX,
+    strict: true,
+    noUnusedLocals: true,
+    skipLibCheck: true,
+    noEmit: true,
+    baseUrl: process.cwd(),
+    paths: { "@asamgx/foilpack": ["./src/index.ts"] },
+  });
+  const source = program.getSourceFile(file);
+  expect(source).toBeDefined();
+  return ts.getPreEmitDiagnostics(program, source).map((d) => ts.flattenDiagnosticMessageText(d.messageText, " "));
+}
+
 async function run(page: Page, code: string, kind: "react" | "plain") {
   code = code.replace(/"\/([\w-]+\.webp)"/g, (_, file) => `"data:image/webp;base64,${readFileSync(PICTURES[file], "base64")}"`);
   const shown = kind === "react" ? `${code}\nimport { createRoot } from "react-dom/client";\ncreateRoot(document.getElementById("pack")!).render(<CardPack />);` : code;
@@ -61,7 +84,7 @@ async function run(page: Page, code: string, kind: "react" | "plain") {
 }
 
 for (const [name, address] of Object.entries(DESIGNS))
-  test(`the code for ${name} runs as copied, in React and without it`, async ({ page }) => {
+  test(`the code for ${name} runs as copied, in React and without it, and passes strict type checking`, async ({ page }, info) => {
     test.slow(TAPPED.has(name) || address.startsWith("#look=Eleven"));
     const said: string[] = [];
     page.on("pageerror", (e) => said.push(e.message));
@@ -72,6 +95,7 @@ for (const [name, address] of Object.entries(DESIGNS))
     for (const [form, kind] of [["React", "react"], ["Plain JavaScript", "plain"]] as const) {
       const code = await written(page, address, form);
       expect(code).not.toContain("your function");
+      if (kind === "react" && info.project.name === "chromium") expect(mistyped(code, name)).toEqual([]);
       await run(page, code, kind);
       const cards = page.locator('button[aria-label]:not([aria-label="Open the pack"])');
       await expect(cards).toHaveCount(Number(count));
@@ -101,36 +125,6 @@ for (const [name, address] of Object.entries(DESIGNS))
     }
     expect(said).toEqual([]);
   });
-
-test("the React code passes strict type checking", async ({ page }, info) => {
-  test.skip(info.project.name !== "chromium", "the text is the same in every browser");
-  const dir = "node_modules/.cache/foilpack-export";
-  rmSync(dir, { recursive: true, force: true });
-  mkdirSync(dir, { recursive: true });
-  const files: string[] = [];
-  for (const address of Object.values(DESIGNS)) {
-    files.push(`${dir}/design-${files.length}.tsx`);
-    writeFileSync(files.at(-1)!, await written(page, address, "React"));
-  }
-  const program = ts.createProgram(files, {
-    target: ts.ScriptTarget.ES2022,
-    module: ts.ModuleKind.ESNext,
-    moduleResolution: ts.ModuleResolutionKind.Bundler,
-    lib: ["lib.es2022.d.ts", "lib.dom.d.ts", "lib.dom.iterable.d.ts"],
-    jsx: ts.JsxEmit.ReactJSX,
-    strict: true,
-    noUnusedLocals: true,
-    skipLibCheck: true,
-    noEmit: true,
-    baseUrl: process.cwd(),
-    paths: { "@asamgx/foilpack": ["./src/index.ts"] },
-  });
-  const wrong = ts
-    .getPreEmitDiagnostics(program)
-    .filter((d) => d.file && files.some((f) => d.file!.fileName.endsWith(f)))
-    .map((d) => `${d.file!.fileName.split("/").at(-1)}: ${ts.flattenDiagnosticMessageText(d.messageText, " ")}`);
-  expect(wrong).toEqual([]);
-});
 
 test("a design file saved in the playground opens again, and a wrong one changes nothing", async ({ page }) => {
   const file = await written(page, "#look=Paper&page=moss&words.title=Kept&cards.2.title=Third", "Design file");
