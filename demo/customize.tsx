@@ -46,6 +46,8 @@ const BUILT_IN: Look[] = [
   { label: "Ticket violet", theme: ticketViolet, cards: ticketViolet, from: "Built in" },
 ];
 
+const SITE = "https://foilpack.andrewsam.xyz/";
+const REPO = "https://github.com/asamgx/foilpack";
 const PACKAGED = import.meta.env.MODE === "package";
 
 const EXAMPLES: Record<string, { what: string; source: string }> = {
@@ -897,7 +899,11 @@ function App() {
       <style>{ONCE}</style>
       <div className="app" style={L.page ? { backgroundColor: L.page } : { backgroundColor: page === "white" ? "#eef0f3" : backdrop.far, backgroundImage: `radial-gradient(70% 80% at 48% 42%, ${backdrop.near}, ${backdrop.far})` }}>
         <nav className="list" aria-label="Parts of the design">
-          <h1><img src={logo} alt="foilpack" /></h1>
+          <header>
+            <h1><a href={SITE}><img src={logo} alt="foilpack" /></a></h1>
+            <a href={`${SITE}guide/getting-started`} target="_blank" rel="noopener">Docs</a>
+            <a href={REPO} target="_blank" rel="noopener">GitHub</a>
+          </header>
           <div>
             {PARTS.map(({ name, scene, keys }) => (
               <button key={name} type="button" aria-pressed={selected === name} onClick={() => pick(name, scene)}>
@@ -958,6 +964,9 @@ function App() {
             ))}
           </Stage>
           <p className="said" aria-live="polite">{said}</p>
+          <a className="home" href={SITE} aria-label="foilpack home">
+            <svg viewBox="0 0 100 100" aria-hidden="true"><path d="M20 6H80V28L20 64ZM80 42V94H20V78Z" /></svg>
+          </a>
           <div className="back" role="group" aria-label="Undo and redo">
             <button type="button" aria-label="Undo" title="Undo" disabled={!steps.past.length} onClick={() => setSteps(undo)}><Arrow /></button>
             <button type="button" aria-label="Redo" title="Redo" disabled={!steps.next.length} onClick={() => setSteps(redo)}><Arrow flip /></button>

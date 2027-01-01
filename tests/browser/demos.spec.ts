@@ -479,3 +479,34 @@ for (const [what, card, field, value] of [["number", 1, "number", "300 days"], [
     await page.locator(`[id="cards.${card}.${field}"]`).fill(value);
     await expect.poll(async () => (await thumb()) === before).toBe(false);
   });
+
+test("the playground leads back to the site, its docs and the repository", async ({ page }) => {
+  await start(page);
+  const home = "https://foilpack.andrewsam.xyz/";
+  const wide = page.viewportSize()!.width > 900;
+  const mark = page.getByRole("link", { name: wide ? "foilpack" : "foilpack home", exact: true });
+  await expect(mark).toBeVisible();
+  await expect(mark).toHaveAttribute("href", home);
+  for (const [name, href] of [["Docs", `${home}guide/getting-started`], ["GitHub", "https://github.com/asamgx/foilpack"]]) {
+    const link = page.getByRole("link", { name, exact: true });
+    await link.scrollIntoViewIfNeeded();
+    await expect(link).toBeVisible();
+    await expect(link).toHaveAttribute("href", href);
+  }
+});
+
+test("the links and buttons at the top never cover each other or leave their bar, at any width", async ({ page }) => {
+  await start(page);
+  for (const width of [320, 390, 700, 901, 1000, 1280]) {
+    await page.setViewportSize({ width, height: 800 });
+    const crossed = await page.evaluate(() => {
+      const seen = (q: string) => [...document.querySelectorAll<HTMLElement>(q)].filter((e) => e.offsetParent).map((e) => ({ q: e.textContent || q, box: e.getBoundingClientRect() }));
+      const top = seen(".mid > .home, .back button, .actions.over button");
+      const out = top.flatMap((a, i) => top.slice(i + 1).filter((b) => a.box.left < b.box.right && b.box.left < a.box.right && a.box.top < b.box.bottom && b.box.top < a.box.bottom).map((b) => `${a.q} over ${b.q}`));
+      const list = document.querySelector(".list")!;
+      if (innerWidth > 900 && list.scrollWidth > list.clientWidth) out.push("the list is wider than its column");
+      return out;
+    });
+    expect(crossed, `at ${width} pixels`).toEqual([]);
+  }
+});

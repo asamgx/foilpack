@@ -16,8 +16,14 @@ pre { margin: 0; padding: 14px; border-radius: 10px; background: var(--fill); ov
 .list, .settings { background: #fff; min-height: 0; overflow: auto; }
 
 .list { display: flex; flex-direction: column; padding: 18px 10px; }
-.list h1 { margin: 0 10px 14px; line-height: 0; }
+.list header { display: flex; align-items: center; gap: 2px; margin: 0 4px 14px 10px; }
+.list h1 { margin-right: auto; line-height: 0; }
+.list h1 a { display: block; border-radius: 4px; }
 .list h1 img { height: 24px; }
+.list header > a { padding: 4px 6px; border-radius: 8px; color: var(--soft); font-size: 13px; font-weight: 500; text-decoration: none; }
+.list header > a:hover { background: var(--fill); color: var(--ink); }
+.list a:focus-visible, .home:focus-visible { outline: 2.5px solid var(--mark); outline-offset: 2px; }
+.home { display: none; }
 .list h2 { margin: 16px 10px 4px; font-size: 13px; font-weight: 550; letter-spacing: 0; color: var(--soft); }
 .list button { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; white-space: nowrap; background: none; border-radius: 10px; padding: 7px 10px; font-weight: 500; }
 .list button:hover { background: var(--fill); }
@@ -133,6 +139,11 @@ button.undo { padding: 2px 9px; font-size: 13px; }
   .actions.over button:not(.go) { background: #fff; }
   .list { order: 3; flex-direction: row; align-items: center; gap: 4px; padding: 8px 10px calc(8px + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); overflow-x: auto; scrollbar-width: none; }
   .list h1, .list h2, .list small, .list .about { display: none; }
+  .list header { order: 1; flex: none; margin: 0 6px 0 4px; gap: 4px; }
+  .list header > a { padding: 7px 12px; border-radius: 999px; font-size: inherit; }
+  .home { position: absolute; top: 14px; left: 14px; display: grid; place-items: center; width: 38px; height: 38px; border-radius: 50%; background: #fff; }
+  .home svg { width: 20px; fill: #000; }
+  .back { left: 58px; }
   .list > div { display: flex; gap: 4px; flex: none; }
   .list button { width: auto; border-radius: 999px; padding: 7px 12px; }
   .deck canvas { width: 20px; }
@@ -148,6 +159,11 @@ button.undo { padding: 2px 9px; font-size: 13px; }
 }
 @media (max-width: 1100px) and (min-width: 901px) {
   .app { grid-template-columns: 200px minmax(0, 1fr) 300px; }
+  .list h1 img { height: 20px; }
+  .list header > a { padding: 4px; }
+}
+@media (max-width: 370px) {
+  .back { top: 58px; left: 14px; }
 }
 @media (max-width: 900px) and (max-height: 560px) {
   .app { grid-template: minmax(0, 1fr) auto / minmax(0, 1fr) 280px; }

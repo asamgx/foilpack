@@ -2,6 +2,14 @@
 
 What changed in each version of the foilpack playground, newest first. The playground has its own version number. Each entry says which version of foilpack it draws with.
 
+## Unreleased
+
+Draws with foilpack 0.13.2.
+
+### Added
+
+- Ways out of the playground: the logo leads to foilpack's site, with links to the docs and the repository beside it. On a phone the symbol is at the top left and the links are at the end of the bottom bar.
+
 ## 0.16.0 - 2027-01-01
 
 Draws with foilpack 0.13.2.
