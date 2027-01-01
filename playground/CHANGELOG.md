@@ -4,13 +4,29 @@ What changed in each version of the foilpack playground, newest first. The playg
 
 ## Unreleased
 
-Draws with foilpack 0.13.1.
+Draws with foilpack 0.13.3.
+
+### Added
+
+- Your own logo on the pack, from an SVG file. It is read on your device and kept with a saved design; a link does not carry it.
+- Your own pictures can be moved and zoomed, on the pack and on each card. The code names a file for each picture, to be saved from the playground and put beside it.
+
+## 0.16.1 - 2027-01-01
+
+Draws with foilpack 0.13.3.
 
 ### Added
 
 - Longwave, a fifth ready-made design: upright concert tickets with a stub, a barcode and wave patterns drawn in code. The rarity picks the inks, from plain paper to rainbow foil.
 - Orbit, a sixth ready-made design: a year in review in five cards. Each is one number with a round chart drawn from the facts on the card, so your own numbers change the picture. The numbers that come with it are made up.
 - A card's number and its facts can be typed in, for every style whose words can be changed.
+- Ways out of the playground: the logo leads to foilpack's site, with links to the docs and the repository beside it. On a phone the symbol is at the top left and the links are at the end of the bottom bar.
+
+### Fixed
+
+- On a short phone screen the buttons covered the bottom of the cards in a fan, a wide fan or a grid. The cards now stay above them.
+
+0.16.0 was prepared but never published; this version replaces it.
 
 ## 0.15.0 - 2026-12-31
 

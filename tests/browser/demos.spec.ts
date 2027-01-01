@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
+import { settled } from "./settled";
 
 const PAGES = ["/", "/customize.html", "/card.html", "/styles.html", "/stage.html", "/film.html", "/tune.html"];
 
@@ -265,15 +266,18 @@ test("the playground shows a different picture for every style, and opens the fi
 });
 
 test("a card brought forward turns over when tapped, and turns back when tapped again", async ({ page }) => {
+  test.slow();
   await start(page);
   await part(page, "Summit");
   await opened(page);
   const card = page.locator(".tap").nth(2);
   const turned = () => card.evaluate((e) => Math.cos(Number(/rotateY\(([-\d.]+)rad/.exec(e.parentElement!.style.transform)![1])));
-  await expect.poll(async () => (await card.boundingBox())!.width).toBeGreaterThan(150);
-  await card.click();
+  await expect(page.getByRole("button", { name: "One card" })).toHaveAttribute("aria-pressed", "true");
+  await expect.poll(async () => (await settled(card)).scale, { timeout: 120000 }).toBeGreaterThan(0.8);
+  // why: the card sways for as long as it is in front, and a plain click waits for it to stand still.
+  await card.click({ force: true });
   await expect.poll(turned).toBeLessThan(-0.9);
-  await card.click();
+  await card.click({ force: true });
   await expect.poll(turned).toBeGreaterThan(0.9);
 });
 
@@ -477,6 +481,52 @@ for (const [what, card, field, value] of [["number", 1, "number", "300 days"], [
     await page.locator(`[id="cards.${card}.${field}"]`).fill(value);
     await expect.poll(async () => (await thumb()) === before).toBe(false);
   });
+
+test("the playground leads back to the site, its docs and the repository", async ({ page }) => {
+  await start(page);
+  const home = "https://foilpack.andrewsam.xyz/";
+  const wide = page.viewportSize()!.width > 900;
+  const mark = page.getByRole("link", { name: wide ? "foilpack" : "foilpack home", exact: true });
+  await expect(mark).toBeVisible();
+  await expect(mark).toHaveAttribute("href", home);
+  for (const [name, href] of [["Docs", `${home}guide/getting-started`], ["GitHub", "https://github.com/asamgx/foilpack"]]) {
+    const link = page.getByRole("link", { name, exact: true });
+    await link.scrollIntoViewIfNeeded();
+    await expect(link).toBeVisible();
+    await expect(link).toHaveAttribute("href", href);
+  }
+});
+
+test("the links and buttons at the top never cover each other or leave their bar, at any width", async ({ page }) => {
+  await start(page);
+  for (const width of [320, 390, 700, 901, 1000, 1280]) {
+    await page.setViewportSize({ width, height: 800 });
+    const crossed = await page.evaluate(() => {
+      const seen = (q: string) => [...document.querySelectorAll<HTMLElement>(q)].filter((e) => e.offsetParent).map((e) => ({ q: e.textContent || q, box: e.getBoundingClientRect() }));
+      const top = seen(".mid > .home, .back button, .actions.over button");
+      const out = top.flatMap((a, i) => top.slice(i + 1).filter((b) => a.box.left < b.box.right && b.box.left < a.box.right && a.box.top < b.box.bottom && b.box.top < a.box.bottom).map((b) => `${a.q} over ${b.q}`));
+      const list = document.querySelector(".list")!;
+      if (innerWidth > 900 && list.scrollWidth > list.clientWidth) out.push("the list is wider than its column");
+      return out;
+    });
+    expect(crossed, `at ${width} pixels`).toEqual([]);
+  }
+});
+
+test("on a short phone the buttons leave the cards uncovered, however they are laid out", async ({ page }) => {
+  test.slow();
+  await page.setViewportSize({ width: 390, height: 664 });
+  await start(page, "#look=Orbit");
+  await page.getByRole("button", { name: "Cards out" }).click();
+  await opened(page);
+  await expect(page.locator(".tap")).toHaveCount(5);
+  for (const how of ["Fan", "Wide fan", "Grid"]) {
+    await page.getByRole("button", { name: how, exact: true }).click();
+    await settled(page.locator(".tap").last());
+    const room = () => page.evaluate(() => document.querySelector(".moves")!.getBoundingClientRect().top - Math.max(...[...document.querySelectorAll(".tap")].map((t) => t.getBoundingClientRect().bottom)));
+    await expect.poll(room, { message: how }).toBeGreaterThan(-1);
+  }
+});
 
 const DISC = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120"><circle cx="60" cy="60" r="52" fill="#123"/><path fill="#fff" d="M36 84V36h48v48z"/></svg>';
 const STRIPES = `<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="500">${["red", "lime", "blue", "yellow", "aqua"].map((c, i) => `<rect x="${i * 200}" width="200" height="500" fill="${c}"/>`).join("")}</svg>`;

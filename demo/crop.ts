@@ -53,8 +53,7 @@ export function cropped(src: string, shape: number | undefined, place: Place, lo
     return hit;
   }
   const at = windowOn(size, shape ?? size.width / size.height, place);
-  // why: Stage compares designs as JSON, where every canvas looks the same.
-  const canvas = Object.assign(document.createElement("canvas"), { toJSON: () => key });
+  const canvas = document.createElement("canvas");
   canvas.width = Math.round(Math.min(WIDEST, Math.max(at.w, WIDEST / 2)));
   canvas.height = Math.max(1, Math.round((canvas.width * at.h) / at.w));
   const k = canvas.width / at.w;
