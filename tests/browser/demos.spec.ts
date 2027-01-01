@@ -269,10 +269,12 @@ test("a card brought forward turns over when tapped, and turns back when tapped 
   await opened(page);
   const card = page.locator(".tap").nth(2);
   const turned = () => card.evaluate((e) => Math.cos(Number(/rotateY\(([-\d.]+)rad/.exec(e.parentElement!.style.transform)![1])));
+  await expect(page.getByRole("button", { name: "One card" })).toHaveAttribute("aria-pressed", "true");
   await expect.poll(async () => (await card.boundingBox())!.width).toBeGreaterThan(150);
-  await card.click();
+  // why: the card sways for as long as it is in front, and a plain click waits for it to stand still.
+  await card.click({ force: true });
   await expect.poll(turned).toBeLessThan(-0.9);
-  await card.click();
+  await card.click({ force: true });
   await expect.poll(turned).toBeGreaterThan(0.9);
 });
 

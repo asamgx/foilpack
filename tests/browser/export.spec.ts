@@ -115,13 +115,13 @@ for (const [name, address] of Object.entries(DESIGNS))
       await expect.poll(async () => (await settled(second)).scale, { timeout: 40000 }).toBeLessThan(0.8);
       let now = await settled(second);
       await expect(async () => {
-        await second.click();
+        await second.click({ force: true });
         now = await settled(second);
         expect(now.scale).toBeGreaterThan(0.8);
       }).toPass({ timeout: 40000 });
-      await second.click();
+      await second.click({ force: true });
       expect((await settled(second)).side).toBe(-now.side);
-      await second.click();
+      await second.click({ force: true });
       expect((await settled(second)).side).toBe(now.side);
     }
     expect(said).toEqual([]);
