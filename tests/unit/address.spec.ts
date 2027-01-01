@@ -30,6 +30,7 @@ test("a link made when Flagship was the start still opens Flagship", () => {
 test("a picture chosen from the device is left out of the address", () => {
   expect(toAddress({ ...START, set: { art: "Your picture", "cards.2.art": "Your picture", seed: 4 } })).toBe("look=Tidehorn&seed=4");
   expect(toAddress({ ...START, set: { art: "Your picture" } })).toBe("");
+  expect(toAddress({ ...START, set: { logo: "Your logo", art: "Your picture", "art.zoom": 2, "cards.1.art": "Your picture", "cards.1.art.x": 0.2 } })).toBe("");
 });
 
 test("an address cannot bring in odd keys, huge values or endless settings", () => {

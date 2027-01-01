@@ -44,4 +44,4 @@ export async function readPictures(upload: Record<string, string>, keys: string[
 }
 
 export const pictureAddresses = (pictures: Saved["pictures"]) =>
-  Object.fromEntries(Object.entries(pictures).map(([k, p]) => [k, URL.createObjectURL(new Blob([p.data], { type: p.type }))]));
+  Object.fromEntries(Object.entries(pictures).map(([k, p]) => [k, k === "logo" ? `data:application/json,${encodeURIComponent(new TextDecoder().decode(p.data))}` : URL.createObjectURL(new Blob([p.data], { type: p.type }))]));

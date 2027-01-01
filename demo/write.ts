@@ -1,4 +1,5 @@
 import type { StageCardOptions } from "@asamgx/foilpack";
+import { seeThrough } from "./crop";
 
 export interface Piece {
   value: unknown;
@@ -17,6 +18,7 @@ export interface Written {
   stagger?: number;
   spring: { stiffness?: number; damping?: number };
   comesForward: "present" | "reveal";
+  named?: (picture: HTMLCanvasElement, file: string) => void;
 }
 
 const FROM_LIBRARY = /^import (type )?\{ (.+) \} from "@asamgx\/foilpack";\n/gm;
@@ -28,7 +30,7 @@ export function writeCode(w: Written, kind: "react" | "plain"): string {
   const values = new Set<string>();
   const types = new Set<string>();
   const declared = new Map<string, string>();
-  const pictures = new Map<string, string>();
+  const pictures = new Map<unknown, string>();
   let left = false;
 
   const use = (p: Piece) => {
@@ -54,8 +56,13 @@ export function writeCode(w: Written, kind: "react" | "plain"): string {
       left = true;
       return "undefined";
     }
-    if (typeof v === "string" && v.startsWith("blob:")) {
-      if (!pictures.has(v)) pictures.set(v, `/your-picture-${pictures.size + 1}.jpg`);
+    const own = typeof HTMLCanvasElement !== "undefined" && v instanceof HTMLCanvasElement;
+    if (own || (typeof v === "string" && v.startsWith("blob:"))) {
+      if (!pictures.has(v)) {
+        const file = `your-picture-${pictures.size + 1}.${own && seeThrough(v) ? "png" : "jpg"}`;
+        pictures.set(v, `/${file}`);
+        if (own) w.named?.(v, file);
+      }
       return JSON.stringify(pictures.get(v));
     }
     if (typeof v !== "object" || v === null) return JSON.stringify(v) ?? "undefined";

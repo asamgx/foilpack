@@ -13,7 +13,8 @@ const NUMBER = /^-?(\d+\.?\d*|\.\d+)$/;
 const KEY = /^[a-zA-Z][\w.]{0,39}$/;
 const PAGES: Record<string, Backdrop> = { slate: "slate", rose: "rose", moss: "moss", white: "white", black: "black", light: "white" };
 const MOVED: Record<string, string> = { "card.title": "cards.0.title", "card.kicker": "cards.0.kicker", "card.text": "cards.0.text" };
-const NOT_KEPT = "Your picture";
+const NOT_KEPT = new Set<unknown>(["Your picture", "Your logo"]);
+const PLACED = /^(.*art)\.(x|y|zoom)$/;
 
 export function toAddress(s: Shared): string {
   const p = new URLSearchParams();
@@ -21,14 +22,15 @@ export function toAddress(s: Shared): string {
   if (s.page !== START.page) p.set("page", s.page);
   if (s.example !== START.example) p.set("example", s.example);
   for (const [k, v] of Object.entries(s.set)) {
-    if (v === NOT_KEPT) continue;
+    const of = PLACED.exec(k)?.[1];
+    if (NOT_KEPT.has(v) || (of && NOT_KEPT.has(s.set[of]))) continue;
     p.set(k, typeof v === "string" && (NUMBER.test(v) || v.startsWith("'")) ? `'${v}` : String(v));
   }
   return s.look === START.look && [...p].length === 1 ? "" : p.toString();
 }
 
 function keep(set: Changes, k: string, v: unknown) {
-  if (!KEY.test(k) || v === NOT_KEPT || Object.keys(set).length >= 200) return;
+  if (!KEY.test(k) || NOT_KEPT.has(v) || Object.keys(set).length >= 200) return;
   if (typeof v === "string" ? v.length <= 400 : typeof v === "boolean" || (typeof v === "number" && Number.isFinite(v))) set[Object.hasOwn(MOVED, k) ? MOVED[k] : k] = v as Changes[string];
 }
 const pageFrom = (v: unknown) => (typeof v === "string" && Object.hasOwn(PAGES, v) ? PAGES[v] : START.page);
@@ -47,7 +49,7 @@ export function fromAddress(hash: string): Shared {
 }
 
 export function toFile(s: Shared): string {
-  const settings = Object.fromEntries(Object.entries(s.set).filter(([, v]) => v !== NOT_KEPT));
+  const settings = Object.fromEntries(Object.entries(s.set).filter(([, v]) => !NOT_KEPT.has(v)));
   return JSON.stringify({ foilpackDesign: 1, look: s.look, page: s.page, example: s.example, settings }, null, 2) + "\n";
 }
 

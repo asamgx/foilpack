@@ -29,7 +29,7 @@ export function briefFor({ name, code, kind, version, hash, folder, files = [], 
   const react = kind === "react";
   const longest = Math.max(2, ...[...code.matchAll(/`+/g)].map((m) => m[0].length));
   const fence = "`".repeat(longest + 1);
-  const own = /"\/your-picture-\d+\.jpg"/.test(code);
+  const own = /"\/your-picture-\d+\.(jpg|png)"/.test(code);
   return [
     `# A foil card pack made with foilpack: ${name}`,
     "",

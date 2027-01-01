@@ -1,7 +1,7 @@
 import { StrictMode, createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { DEFAULT_ASPECT, DEFAULT_COLORS, DEFAULT_FIT, DEFAULT_FOIL, DEFAULT_INK, DEFAULT_LAYOUT, Stage, StageCard, VERSION, arcade, chrome, classic, deal, defineTheme, fan, finishOf, flagship, flip, paper, pile, playful, present, reveal, revealAll, rise, stack, surfaceFor, ticket, themeFor, ticketLime, ticketViolet, RARITIES } from "@asamgx/foilpack";
-import type { CardContent, CardPose, MoveOptions, PackDesign, StageCardHandle, StageCardOptions, StageHandle, StageOptions, Theme } from "@asamgx/foilpack";
+import type { CardContent, CardPose, MoveOptions, PackDesign, PackLogo, StageCardHandle, StageCardOptions, StageHandle, StageOptions, Theme } from "@asamgx/foilpack";
 import { dotGround } from "./examples/ground";
 import groundSource from "./examples/ground.ts?raw";
 import groundPlain from "./examples/ground.ts?plain";
@@ -20,6 +20,8 @@ import movesPlain from "./examples/moves.ts?plain";
 import { CARDS, MARK, PICTURES, sceneMask } from "./sample";
 import { drawFlat, picture, printed, resolved, samePrint } from "./probe";
 import { fromAddress, fromFile, toAddress, toFile, type Backdrop, type Changes, type Shared } from "./address";
+import { cropped, pictureFile, readable, shapeOf, sizeOf, windowOn, type Place } from "./crop";
+import { readLogo } from "./logo";
 import { begin, change, redo, undo, type Design } from "./history";
 import { allSaved, forget, pictureAddresses, readPictures, save, type Saved } from "./saved";
 import { writeCode, type Piece } from "./write";
@@ -196,6 +198,12 @@ function More({ label, keys, children }: { label: string; keys: RegExp; children
   );
 }
 
+function drawFrame(ctx: CanvasRenderingContext2D, width: number, height: number, theme: Theme, light: boolean, content: CardContent, art: CanvasImageSource | null, hasArt: boolean) {
+  const t = themeFor(theme, light);
+  const colors = [0, 1, 2, 3].map((i) => t.colors[i] ?? t.colors[0]) as [string, string, string, string];
+  t.frame(ctx, { width, height, layer: "color", colors, ink: t.ink, foil: t.foil, font: t.fontFamily ?? "Helvetica Neue, Arial, sans-serif", mono: t.monoFamily ?? "ui-monospace, Menlo, monospace", content, art, hasArt, rarity: Math.max(0, RARITIES.indexOf(content.rarity ?? "common")), surface: surfaceFor("color") });
+}
+
 function CardThumb({ theme, light, content, art, face }: { theme: Theme; light: boolean; content: CardContent; art: Card["art"]; face: StageCardOptions["front"] }) {
   const at = useRef<HTMLCanvasElement>(null);
   const [loaded, setLoaded] = useState(0);
@@ -207,9 +215,7 @@ function CardThumb({ theme, light, content, art, face }: { theme: Theme; light: 
     const ctx = canvas.getContext("2d")!;
     const own = face?.color;
     if (typeof own === "function") return void (own as unknown as (c: CanvasRenderingContext2D, i: { width: number; height: number }) => void)(ctx, { width, height });
-    const t = themeFor(theme, light);
-    const colors = [0, 1, 2, 3].map((i) => t.colors[i] ?? t.colors[0]) as [string, string, string, string];
-    t.frame(ctx, { width, height, layer: "color", colors, ink: t.ink, foil: t.foil, font: t.fontFamily ?? "Helvetica Neue, Arial, sans-serif", mono: t.monoFamily ?? "ui-monospace, Menlo, monospace", content, art: picture(art, () => setLoaded((n) => n + 1)), hasArt: !!art, rarity: Math.max(0, RARITIES.indexOf(content.rarity ?? "common")), surface: surfaceFor("color") });
+    drawFrame(ctx, width, height, theme, light, content, picture(art, () => setLoaded((n) => n + 1)), !!art);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [theme, light, words, art, face, loaded]);
   return <canvas ref={at} aria-hidden="true" />;
@@ -247,6 +253,48 @@ function Print({ design, theme, light }: { design: PackDesign; theme: Theme | un
   );
 }
 
+function Placing({ k, art, shape, place, onMove }: { k: string; art: CanvasImageSource; shape: number; place: Place; onMove: (x: number, y: number) => void }) {
+  const at = useRef<HTMLCanvasElement>(null);
+  const size = sizeOf(art);
+  const seen = windowOn(size, shape, place);
+  const from = useRef<{ id: number; x: number; y: number; px: number; py: number }>(undefined);
+  const width = Math.round(Math.min(200, 200 * shape));
+  useEffect(() => {
+    const c = at.current!, sharp = Math.min(2, window.devicePixelRatio || 1);
+    c.width = width * sharp;
+    c.height = (width / shape) * sharp;
+    const s = c.width / seen.w;
+    c.getContext("2d")!.drawImage(art, -seen.x * s, -seen.y * s, size.width * s, size.height * s);
+  });
+  const within = (v: number) => Math.round(Math.min(1, Math.max(0, v)) * 1000) / 1000;
+  const room = { x: seen.roomX > 0.5, y: seen.roomY > 0.5 };
+  return (
+    <div className="placing">
+      <canvas
+        ref={at}
+        aria-hidden="true"
+        style={{ width, height: width / shape }}
+        onPointerDown={(e) => {
+          e.currentTarget.setPointerCapture(e.pointerId);
+          from.current = { id: e.pointerId, x: place.x, y: place.y, px: e.clientX, py: e.clientY };
+        }}
+        onPointerMove={(e) => {
+          const f = from.current;
+          if (f?.id !== e.pointerId) return;
+          const s = seen.w / width;
+          onMove(room.x ? within(f.x - ((e.clientX - f.px) * s) / seen.roomX) : place.x, room.y ? within(f.y - ((e.clientY - f.py) * s) / seen.roomY) : place.y);
+        }}
+        onPointerUp={() => (from.current = undefined)}
+        onPointerCancel={() => (from.current = undefined)}
+      />
+      <p className="note">{room.x || room.y ? "Drag the picture to choose what shows." : "All of the picture shows. Zoom in to move it."}</p>
+      <Num k={`${k}.zoom`} label="Zoom" min={1} max={4} step={0.05} def={1} />
+      {room.x ? <Num k={`${k}.x`} label="Across" min={0} max={1} def={0.5} /> : null}
+      {room.y ? <Num k={`${k}.y`} label="Down" min={0} max={1} def={0.5} /> : null}
+    </div>
+  );
+}
+
 function SavedDesigns({ current, looks, light, onOpen }: { current: Design; looks: Look[]; light: boolean; onOpen: (design: Saved) => void }) {
   const [list, setList] = useState<Saved[]>([]);
   const [name, setName] = useState("");
@@ -259,7 +307,7 @@ function SavedDesigns({ current, looks, light, onOpen }: { current: Design; look
   const taken = list.some((d) => d.name === wanted);
   const keep = async () => {
     if (!wanted) return setTold("Give the design a name first.");
-    const own = Object.keys(current.set).filter((k) => current.set[k] === "Your picture");
+    const own = Object.keys(current.set).filter((k) => OWN.has(current.set[k]));
     try {
       await save({ name: wanted, at: Date.now(), look: current.look, file: toFile(current), pictures: await readPictures(current.upload, own) });
       await refresh();
@@ -351,6 +399,15 @@ const TITLES = ["First Light", "Night Shift", "Summit", "Low Tide", "Encore", "L
 const SWATCHES = ["Ground", "Second ground", "Accent", "Second accent"];
 const WORDS = ["title", "kicker", "edition", "smallPrint", "note", "lot"];
 const LOGOS = ["Sample mark", "None"];
+const OWN = new Set<unknown>(["Your picture", "Your logo"]);
+const CENTRED: Place = { x: 0.5, y: 0.5, zoom: 1 };
+const SHAPED = new WeakMap<object, Map<string, number | undefined>>();
+function remembered(of: object, key: string, find: () => number | undefined) {
+  const known = SHAPED.get(of) ?? new Map<string, number | undefined>();
+  SHAPED.set(of, known);
+  if (!known.has(key)) known.set(key, find());
+  return known.get(key);
+}
 const LOGO_MODES = ["stroke", "fill"];
 const STAMPS = ["Style's own", "mark", "title", "both", "none"];
 const PATTERNS = ["Style's own", "plain", "band", "split", "stripe"];
@@ -376,7 +433,7 @@ const PIECES: Piece[] = [
 const FORMS = { react: "React", plain: "Plain JavaScript", file: "Design file" } as const;
 
 type Value = string | number | boolean | undefined;
-function probes(s: Changes, slot: (typeof SLOTS)[number]): [string, Value[]][] {
+function probes(s: Changes, slot: (typeof SLOTS)[number], ownLogo: boolean): [string, Value[]][] {
   const other = <T extends Value>(k: string, a: T, b: T): [string, Value[]] => [k, [s[k] === a ? b : a]];
   const choice = (k: string, options: readonly string[]): [string, Value[]] => [k, options.map((o, i) => (i === 0 ? undefined : o)).filter((v) => v !== s[k])];
   const at = (k: "x" | "y" | "size") => (s[`layout.${slot}.${k}`] as number | undefined) ?? DEFAULT_LAYOUT[slot][k];
@@ -388,7 +445,7 @@ function probes(s: Changes, slot: (typeof SLOTS)[number]): [string, Value[]][] {
     ...[0, 1, 2, 3].map((i) => other(`colors.${i}`, "#ff00ff", "#00ff00")),
     other("ink", "#ff00ff", "#00ff00"),
     other("foil", "#ff00ff", "#00ff00"),
-    choice("logo", LOGOS),
+    choice("logo", ownLogo ? [...LOGOS, "Your logo"] : LOGOS),
     choice("logo.mode", LOGO_MODES),
     other("logo.strokeWidth", 14, 2),
     choice("stamp", STAMPS),
@@ -403,12 +460,12 @@ function probes(s: Changes, slot: (typeof SLOTS)[number]): [string, Value[]][] {
     choice(`layout.${slot}.align`, ALIGNS),
   ];
 }
-const PRINTED = /^(words\.|logo|stamp$|fontFamily$|monoFamily$|colors\.|ink$|foil$|glow|pattern$|finish|art$|artMask$|layout|aspect$|seed$|control$)/;
+const PRINTED = /^(words\.|logo|stamp$|fontFamily$|monoFamily$|colors\.|ink$|foil$|glow|pattern$|finish|art(\.|$)|artMask$|layout|aspect$|seed$|control$)/;
 const PARTS: { name: string; scene?: Scene; keys: RegExp }[] = [
   { name: "Style", keys: /^scheme$/ },
   { name: "Words", scene: "sealed", keys: /^(words\.|fontFamily$|monoFamily$|label$|layout)/ },
   { name: "Colours", scene: "sealed", keys: /^(colors\.|ink$|foil$|glow|pattern$)/ },
-  { name: "Logo and picture", scene: "sealed", keys: /^(logo|stamp$|art$|artMask$)/ },
+  { name: "Logo and picture", scene: "sealed", keys: /^(logo|stamp$|art(\.|$)|artMask$|layout\.mark\.)/ },
   { name: "Foil", scene: "sealed", keys: /^(finish|creases\.|seed$)/ },
   { name: "Tear", scene: "torn", keys: /^(tear|control$|openThreshold$|open$|dropOnOpen$)/ },
   { name: "Shape", scene: "sealed", keys: /^(shape\.|aspect$|fit$)/ },
@@ -517,7 +574,7 @@ function App() {
   };
   const copyLink = () => {
     keepAddress();
-    const left = Object.values(set).includes("Your picture") ? " A picture chosen from this device is not part of it." : "";
+    const left = Object.values(set).some((v) => OWN.has(v)) ? " A picture or logo chosen from this device is not part of it." : "";
     navigator.clipboard?.writeText(location.href).then(() => (setSaid(`Link to this design copied.${left}`), setLinked(true), setTimeout(() => setLinked(false), 1500)), () => setSaid("The link is in the address bar; it could not be copied from here."));
   };
 
@@ -536,6 +593,25 @@ function App() {
 
   const baseColours = L.theme?.colors ?? DEFAULT_COLORS;
   const given = { title: "Unwrapped", kicker: "Series 01", edition: "2026", smallPrint: `${n} stories inside`, note: "Tear here. One year in cards.", ...L.words };
+  const cardTheme = example === "Own card theme" ? postcard : L.cards;
+  const lit = str("scheme") === "light" || (str("scheme") !== "dark" && pageLight);
+  const packShape = () => {
+    const tall = num("aspect") ?? L.stage?.aspect ?? DEFAULT_ASPECT;
+    const found = remembered(L, `pack ${lit}`, () => shapeOf((art) => drawFlat(document.createElement("canvas"), { ...L.design, art: art as HTMLCanvasElement }, L.theme, lit, 100, { art, artMask: null })));
+    return found && (found * DEFAULT_ASPECT) / tall;
+  };
+  const cardShape = (content: CardContent) => {
+    const tall = num("cardAspect") ?? L.stage?.cardAspect ?? 1.4;
+    return remembered(cardTheme, `${lit} ${tall} ${content.rarity}`, () =>
+      shapeOf((art) => {
+        const c = Object.assign(document.createElement("canvas"), { width: 200, height: Math.round(200 * tall) });
+        drawFrame(c.getContext("2d")!, c.width, c.height, cardTheme, lit, content, art, true);
+      }),
+    );
+  };
+  const yourLogo = useMemo<PackLogo | undefined>(() => (upload.logo ? JSON.parse(decodeURIComponent(upload.logo.slice(upload.logo.indexOf(",") + 1))) : undefined), [upload.logo]);
+  const pictureLoaded = () => setLoadedPictures((c) => c + 1);
+  const placeOf = (set: Changes, k: string): Place => ({ ...CENTRED, ...group<Partial<Place>>(set, k) });
   const designFrom = (set: Changes): PackDesign => {
     const has = (k: string) => k in set;
     const str = (k: string) => (k in set ? String(set[k]) : undefined);
@@ -562,7 +638,11 @@ function App() {
     if (numbers) d.finish = numbers;
     else if (has("finishName")) d.finish = str("finishName") as PackDesign["finish"];
     if (str("art") === "Sample picture") d.art = PICTURES[0];
-    if (str("art") === "Your picture" && upload.art) d.art = upload.art;
+    if (str("logo") === "Your logo" && yourLogo) d.logo = { ...yourLogo, mode: (str("logo.mode") as "stroke" | "fill") ?? yourLogo.mode, strokeWidth: num("logo.strokeWidth") ?? yourLogo.strokeWidth };
+    if (str("art") === "Your picture" && upload.art) {
+      d.art = cropped(upload.art, packShape(), placeOf(set, "art"), pictureLoaded) ?? upload.art;
+      d.artMask = undefined;
+    }
     if (d.art && str("artMask") === "Sample foil") d.artMask = sceneMask;
     if (str("layout") === "None of it") d.layout = false;
     else {
@@ -581,7 +661,7 @@ function App() {
     return d;
   };
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const design = useMemo(() => designFrom(set), [set, L, n, upload.art, example, fonts]);
+  const design = useMemo(() => designFrom(set), [set, L, n, upload.art, yourLogo, example, fonts, loadedPictures]);
 
   const stageProps: Partial<StageOptions> = {
     theme: L.theme,
@@ -614,7 +694,6 @@ function App() {
   if (has("fit")) stageProps.fit = num("fit");
   if (has("aspect")) stageProps.aspect = num("aspect");
 
-  const cardTheme = example === "Own card theme" ? postcard : L.cards;
   const cardProps: Partial<StageCardOptions> = {
     ...L.card,
     holoPattern: str("card.holoPattern") as StageCardOptions["holoPattern"],
@@ -644,20 +723,20 @@ function App() {
         number: str(`cards.${i}.number`) ?? brought?.content?.number ?? `${String(i + 1).padStart(2, "0")} / ${n}`,
         ...(base.facts ? { facts: base.facts.map((f, j) => ({ ...f, value: str(`cards.${i}.facts.${j}`) ?? f.value })) } : {}),
         rarity: str(`cards.${i}.rarity`) ?? rarity ?? brought?.content?.rarity ?? RARITIES[i % 5],
-        logo: brought ? base.logo : MARK,
+        logo: brought ? base.logo : (str("logo") === "Your logo" && yourLogo) || MARK,
       };
       const own = str(`cards.${i}.art`);
-      const shared = picture === "No pictures" ? undefined : picture === "Your picture" && upload["card.art"] ? upload["card.art"] : (brought ? brought.art : PICTURES[i % PICTURES.length]);
-      const art = own === "None" ? undefined : own === "Your picture" && upload[`cards.${i}.art`] ? upload[`cards.${i}.art`] : own && SAMPLES.includes(own) ? PICTURES[SAMPLES.indexOf(own)] : shared;
+      const placed = (k: string) => cropped(upload[k], cardShape(content), placeOf(set, k), pictureLoaded) ?? upload[k];
+      const shared = picture === "No pictures" ? undefined : picture === "Your picture" && upload["card.art"] ? placed("card.art") : (brought ? brought.art : PICTURES[i % PICTURES.length]);
+      const art = own === "None" ? undefined : own === "Your picture" && upload[`cards.${i}.art`] ? placed(`cards.${i}.art`) : own && SAMPLES.includes(own) ? PICTURES[SAMPLES.indexOf(own)] : shared;
       if (brought && art === brought.art) return { content, art, artMask: str("card.artMask") === "Off" ? undefined : brought.artMask };
       return { content, art, artMask: typeof art === "string" && PICTURES.includes(art) && str("card.artMask") !== "Off" && i % 3 === 0 ? sceneMask : undefined };
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [n, L, set, upload]);
+  }, [n, L, set, upload, yourLogo, cardTheme, lit, loadedPictures]);
 
   const tall = num("cardAspect") ?? L.stage?.cardAspect ?? 1.4;
 
-  const lit = str("scheme") === "light" || (str("scheme") !== "dark" && pageLight);
   const [ignored, setIgnored] = useState<ReadonlySet<string>>(new Set());
   const printedFrom = JSON.stringify(Object.entries(set).filter(([k]) => PRINTED.test(k)));
   useEffect(() => {
@@ -667,7 +746,7 @@ function App() {
       const d = designFrom(s);
       return printed(d, { ...on, light, pictures: { art: picture(d.art, loaded), artMask: picture(d.artMask, loaded) } });
     };
-    const jobs = probes(set, slot);
+    const jobs = probes(set, slot, !!yourLogo);
     const out = new Set<string>();
     let base: Uint8ClampedArray[] | undefined;
     let next = 0;
@@ -690,7 +769,7 @@ function App() {
       stopped = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [printedFrom, L, n, upload.art, example, fonts, slot, lit, cardTheme, loadedPictures]);
+  }, [printedFrom, L, n, upload.art, yourLogo, example, fonts, slot, lit, cardTheme, loadedPictures]);
 
   const why = (k: string): string | undefined => {
     if (ignored.has(k)) {
@@ -819,23 +898,41 @@ function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [n]);
 
-  const pickFile = (k: string) => (e: React.ChangeEvent<HTMLInputElement>) => {
+  const [unread, setUnread] = useState("");
+  const pickFile = (k: string) => async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    const address = URL.createObjectURL(file);
     e.target.value = "";
+    if (!(await readable(file))) return setUnread(k);
+    setUnread("");
+    const address = URL.createObjectURL(file);
     edit((d) => ({ set: { ...d.set, [k]: "Your picture" }, upload: { ...d.upload, [k]: address } }));
   };
 
-  const code = useMemo(() => {
-    if (form === "file") return toFile({ look, page, example, set });
+  const [logoSaid, setLogoSaid] = useState("");
+  const pickLogo = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    e.target.value = "";
+    const read = readLogo(await file.text());
+    if ("problem" in read) return setLogoSaid(read.problem);
+    setLogoSaid(read.note ?? "");
+    const kept = `data:application/json,${encodeURIComponent(JSON.stringify(read.logo))}`;
+    const pressed: Changes = resolved(design, L.theme, lit).stamp === "title" && !has("stamp") ? { stamp: "both" } : {};
+    edit((d) => ({ set: { ...changedBy(changedBy(d.set, "logo.mode", undefined), "logo.strokeWidth", undefined), ...pressed, logo: "Your logo" }, upload: { ...d.upload, logo: kept } }));
+  };
+
+  const [code, ownFiles] = useMemo((): [string, [string, HTMLCanvasElement][]] => {
+    const files: [string, HTMLCanvasElement][] = [];
+    if (form === "file") return [toFile({ look, page, example, set }), files];
     const own = example === "Own card faces" ? new Set(Object.keys(ownFaces)) : new Set<string>();
-    return writeCode(
+    const written = writeCode(
       {
         stage: { ...stageProps, open: num("open"), fit: has("fit") ? num("fit") : L.stage?.fit, design },
         card: { theme: cardTheme, ...Object.fromEntries(Object.entries(cardProps).filter(([k]) => !own.has(k))), interactive: str("card.interactive") === "Off" ? false : undefined },
         cards: deck,
-        pieces: PIECES,
+        pieces: yourLogo ? [...PIECES, literal("logoPath", yourLogo.path, JSON.stringify(yourLogo.path))] : PIECES,
+        named: (canvas, file) => files.push([file, canvas]),
         faces: own.size ? FACES : undefined,
         layOut: example === "Own move" ? CAROUSEL : undefined,
         opening: example === "Own move" || howItOpens === "Fan" ? undefined : howItOpens === "One at a time" ? "revealAll" : L.opening!.name,
@@ -845,6 +942,7 @@ function App() {
       },
       form,
     );
+    return [written, files];
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [form, set, design, deck, L, example, look, page]);
   const openDesign = (text: string) => {
@@ -858,7 +956,7 @@ function App() {
     const read = fromFile(d.file);
     if (!read || !LOOKS.some((l) => l.label === read.look)) return;
     const upload = pictureAddresses(d.pictures);
-    const pictures = Object.fromEntries(Object.keys(upload).map((k) => [k, "Your picture"]));
+    const pictures = Object.fromEntries(Object.keys(upload).map((k) => [k, k === "logo" ? "Your logo" : "Your picture"]));
     edit(() => ({ ...read, example: read.example in EXAMPLES ? read.example : "None", set: { ...read.set, ...pictures }, upload }));
   };
   const saveFile = () => {
@@ -868,7 +966,9 @@ function App() {
   };
 
   const changed = Object.keys(set).length;
+  const ownLogo = str("logo") === "Your logo" ? yourLogo : undefined;
   const slotDefault = DEFAULT_LAYOUT[slot];
+  const markAt = { ...DEFAULT_LAYOUT.mark, ...(typeof L.design?.layout === "object" ? L.design.layout.mark || {} : {}) };
   const cardAt = /^Card (\d+)$/.exec(selected);
   const card = cardAt ? Math.min(Number(cardAt[1]), n - 1) : -1;
   const start: CardContent = L.deck?.[card]?.content ?? { ...CARDS[Math.max(0, card) % CARDS.length], title: TITLES[card], rarity: undefined };
@@ -876,12 +976,26 @@ function App() {
     const k = Object.keys(set).filter((key) => keys.test(key)).length;
     return part === "Style" ? look : k ? `${k} changed` : "";
   };
-  const file = (k: string) => (
-    <label className={why(k) ? "file off" : "file"}>
-      Choose a picture from this device
-      <input type="file" accept="image/*" disabled={!!why(k)} onChange={pickFile(k)} />
-    </label>
-  );
+  const savePicture = async (name: string, canvas: HTMLCanvasElement) => {
+    const url = URL.createObjectURL(await pictureFile(canvas));
+    Object.assign(document.createElement("a"), { href: url, download: name }).click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+  const file = (k: string) => {
+    const art = str(k) === "Your picture" && upload[k] ? picture(upload[k], pictureLoaded) : null;
+    const shape = k === "art" ? packShape() : cardShape(deck[Math.max(0, card)]?.content ?? {});
+    return (
+      <>
+        <div className="choose"><label className={why(k) ? "file off" : "file"}>
+          Choose a picture from this device
+          <input type="file" accept="image/*" disabled={!!why(k)} onChange={(e) => void pickFile(k)(e)} />
+        </label>
+        <p className="note unread" role="status">{unread === k ? "This browser cannot read that picture. Try it as a JPG, PNG or WebP." : ""}</p>
+        </div>
+        {art && shape && !why(k) ? <Placing key={upload[k]} k={k} art={art} shape={shape} place={placeOf(set, k)} onMove={(x, y) => edit((d) => ({ set: { ...d.set, [`${k}.x`]: x, [`${k}.y`]: y } }), `${k}.move`)} /> : null}
+      </>
+    );
+  };
   const actions = (
     <>
       <button type="button" onClick={copyLink}>{linked ? "Copied" : "Copy link"}</button>
@@ -1049,9 +1163,21 @@ function App() {
           </Part>
 
           <Part name="Logo and picture" scene="sealed">
-            <Pick k="logo" label="Logo" options={LOGOS} />
-            <Pick k="logo.mode" label="Drawn as" options={LOGO_MODES} />
-            <Num k="logo.strokeWidth" label="Line width" min={2} max={14} step={1} def={6} />
+            <Pick k="logo" label="Logo" options={[...(L.design && "logo" in L.design ? ["None"] : LOGOS), ...(upload.logo ? ["Your logo"] : [])]} />
+            <div className="choose"><label className="file">
+              Choose an SVG logo from this device
+              <input type="file" accept=".svg,image/svg+xml" onChange={(e) => void pickLogo(e)} />
+            </label>
+            <p className="note" role="status">{logoSaid}</p></div>
+            {ownLogo ? null : <Pick k="logo.mode" label="Drawn as" options={LOGO_MODES} />}
+            {ownLogo?.mode === "fill" ? null : <Num k="logo.strokeWidth" label="Line width" min={2} max={14} step={1} def={ownLogo?.strokeWidth ?? 6} />}
+            {design.logo ? (
+              <More label="Place the logo" keys={/^layout\.mark\./}>
+                <Num k="layout.mark.size" label="Size" min={0.05} max={1} def={markAt.size} />
+                <Num k="layout.mark.x" label="Across" min={0} max={1} def={markAt.x} />
+                <Num k="layout.mark.y" label="Down" min={0} max={1} def={markAt.y} />
+              </More>
+            ) : null}
             <Pick k="stamp" label="Pressed in metal" options={STAMPS} />
             <Pick k="art" label="Picture across the pack" options={upload.art ? [...ARTS, "Your picture"] : ARTS} />
             {file("art")}
@@ -1268,10 +1394,16 @@ function App() {
                 Save these next to your page, or change their addresses in the code: {Object.entries(L.files).map(([name, href], i) => <span key={name}>{i ? ", " : ""}<a href={href} download={name}>{name}</a></span>)}.
               </p>
             ) : null}
+            {ownFiles.length ? (
+              <div className="saves">
+                <p className="note">The code uses your {ownFiles.length > 1 ? "pictures" : "picture"} as placed here. Save {ownFiles.length > 1 ? "them" : "it"} next to your page.</p>
+                {ownFiles.map(([name, canvas]) => <button key={name} type="button" onClick={() => void savePicture(name, canvas)}>Save {name}</button>)}
+              </div>
+            ) : null}
             <pre>{code}</pre>
             {form === "file" ? (
               <>
-                <p className="note">This is the whole design, to keep and open here again.{Object.values(set).includes("Your picture") ? " A picture chosen from this device is not part of it." : ""}</p>
+                <p className="note">This is the whole design, to keep and open here again.{Object.values(set).some((v) => OWN.has(v)) ? " A picture or logo chosen from this device is not part of it." : ""}</p>
                 <label className="file">
                   Open a design file
                   <input type="file" accept=".json,application/json" onChange={(e) => (void e.target.files?.[0]?.text().then(openDesign), (e.target.value = ""))} />
