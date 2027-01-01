@@ -30,14 +30,14 @@ Items are in the order they are planned. Nothing here is promised by a date.
 
 The customization demo (`npm run playground`), grown into the way people design a pack. It is the package `@asamgx/foilpack-playground`, with its own version number, and it is also [on the site](https://foilpack.andrewsam.xyz/playground/).
 
-**Where it stands on 1 January 2027.** Released: 0.16.1.
+**Where it stands on 2 January 2027.** Released: 0.17.0.
 
 | | Done | Left |
 |---|---|---|
 | First impression | New interface, large stage, styles as pictures, links to the site, docs and repository | A try on a real phone |
 | Taking a design away | Code for React, plain JavaScript and JSON, every card edited by itself, undo, saved designs | Nothing planned |
 | Ready-made designs | Six: Tidehorn, Relics, Machines, Eleven, Longwave, Orbit | More tickets, film night, birthday, lucky draw, stickers |
-| What a designer expects | Own logo and placed pictures, merged and in the next release | Card as a PNG, full-screen preview, font picker, check of the motion controls |
+| What a designer expects | Own logo and placed pictures | Card as a PNG, full-screen preview, font picker, check of the motion controls |
 
 Next: a card saved as a PNG and a full-screen preview.
 
