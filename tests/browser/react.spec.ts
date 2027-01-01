@@ -47,3 +47,37 @@ test("a pack and a stage survive being hidden and shown again by React", async (
   await expect(page.locator("#stage-opens")).toHaveText("1");
   expect(said).toEqual([]);
 });
+
+for (const name of ["Pack", "Stage"] as const) {
+  for (const piece of ["art", "artMask"] as const) {
+    test(`a ${name} is printed again when ${piece} is swapped for another canvas`, async ({ page }) => {
+      await page.goto("/test.html");
+      const seen = await page.evaluate(
+        async ({ name, piece, root }) => {
+          const load = (path: string) => import(path);
+          const [react, dom, lib] = await Promise.all([load("/@id/react"), load("/@id/react-dom/client"), load(`/@fs${root}/src/index.ts`)]);
+          const { createElement } = react.default ?? react;
+          const { createRoot } = dom.default ?? dom;
+          const host = document.body.appendChild(document.createElement("div"));
+          host.style.cssText = "width:400px;height:500px";
+          const canvas = (id: string) => Object.assign(document.createElement("canvas"), { width: 64, height: 64, id });
+          const printed: string[] = [];
+          const draw = (_: unknown, info: { art?: HTMLCanvasElement }) => void (info.art?.id && printed.push(info.art.id));
+          const view = createRoot(host);
+          const show = async (picture: HTMLCanvasElement) => {
+            view.render(createElement(lib[name], { design: { draw, [piece]: picture } }));
+            await new Promise((r) => setTimeout(r, 700));
+            return printed.splice(0);
+          };
+          const first = canvas("first");
+          const second = canvas("second");
+          return { first: await show(first), swapped: await show(second), same: await show(second) };
+        },
+        { name, piece, root: process.cwd() },
+      );
+      expect(seen.first).toContain("first");
+      expect(seen.swapped).toContain("second");
+      expect(seen.same).toEqual([]);
+    });
+  }
+}
