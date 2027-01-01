@@ -348,6 +348,14 @@ function grid(count: number, room: { width: number; height: number; card: number
   return Array.from({ length: count }, (_, i) => ({ x: ((i % cols) - (cols - 1) / 2) * dx, y: ((rows - 1) / 2 - Math.floor(i / cols)) * dy, z: 0, rotZ: 0, scale }));
 }
 
+function clearOfBars(height: number) {
+  const view = document.querySelector(".view")!.getBoundingClientRect();
+  const under = document.querySelector(".play")!.getBoundingClientRect(), over = document.querySelector(".actions.over")!.getBoundingClientRect();
+  const bars = document.querySelector(".moves") ? 0 : 52;
+  const at = (y: number) => (0.5 - (y - view.top) / view.height) * height;
+  return { low: at(under.top - bars - 8), high: at(over.height ? over.bottom + 8 : view.top) };
+}
+
 const SLOTS = Object.keys(DEFAULT_LAYOUT) as (keyof typeof DEFAULT_LAYOUT)[];
 const TITLES = ["First Light", "Night Shift", "Summit", "Low Tide", "Encore", "Long Road", "Home", "Detour", "Overtime", "Reset", "Second Wind", "Afterglow"];
 const SWATCHES = ["Ground", "Second ground", "Accent", "Second accent"];
@@ -728,10 +736,27 @@ function App() {
     setShown(-1);
     if (how !== "own") lastLayOut.current = how;
     const room = cards()[0]?.room ?? { width: 2.6, height: 3.5, card: 0.86 };
-    if (how === "fan") await fan(cards(), { stagger });
-    if (how === "wide") await fan(cards(), { spread: 1.5 / Math.max(1, n - 1), radius: room.width * 0.42, scale: Math.min(0.5, room.width * 0.17), y: 0.1, stagger });
+    const free = clearOfBars(room.height);
+    const hand = (y: number, spread: number, radius: number, scale: number) => {
+      const end = ((n - 1) / 2) * spread, tip = (Math.cos(end) * tall + Math.sin(end)) * room.card * scale;
+      return y + Math.max(0, free.low - (y - (1 - Math.cos(end)) * radius - tip / 2));
+    };
+    if (how === "fan") {
+      const spread = Math.min(0.16, 0.8 / Math.max(1, n - 1)), end = ((n - 1) / 2) * spread;
+      const k = Math.min(1, (room.width * 0.94) / (6.4 * Math.sin(end) + room.card * 0.6 * (Math.cos(end) + tall * Math.sin(end))));
+      await fan(cards(), { stagger, y: hand(-0.15, spread, 3.2 * k, 0.6 * k) });
+    }
+    if (how === "wide") {
+      const spread = 1.5 / Math.max(1, n - 1), radius = room.width * 0.42, scale = Math.min(0.5, room.width * 0.17);
+      await fan(cards(), { spread, radius, scale, y: hand(0.1, spread, radius, scale), stagger });
+    }
     if (how === "pile") await pile(cards(), { scale: 0.5, stagger });
-    if (how === "grid") await deal(cards(), grid(n, room, tall), { stagger });
+    if (how === "grid") {
+      const whole = grid(n, room, tall);
+      const covered = whole.some((at) => at.y! - (room.card * tall * at.scale!) / 2 < free.low);
+      const places = covered ? grid(n, { ...room, height: free.high - free.low }, tall).map((at) => ({ ...at, y: at.y! + (free.high + free.low) / 2 })) : whole;
+      await deal(cards(), places, { stagger });
+    }
     if (how === "own") await carousel(cards());
   };
   const bringForward = (i: number) => {

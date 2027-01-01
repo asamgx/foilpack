@@ -10,6 +10,10 @@ Draws with foilpack 0.13.2.
 
 - Ways out of the playground: the logo leads to foilpack's site, with links to the docs and the repository beside it. On a phone the symbol is at the top left and the links are at the end of the bottom bar.
 
+### Fixed
+
+- On a short phone screen the buttons covered the bottom of the cards in a fan, a wide fan or a grid. The cards now stay above them.
+
 ## 0.16.0 - 2027-01-01
 
 Draws with foilpack 0.13.2.
