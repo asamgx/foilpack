@@ -6,7 +6,7 @@ The playground is a package of its own with its own version; from here on its ch
 
 On npm as `@asamgx/foilpack` from 0.7.8. Versions before that were local builds and were never published. 0.8.0 and 0.9.0 were tagged but not published either: what they changed first reached npm in 0.9.1.
 
-## Unreleased
+## 0.13.2 - 2026-12-31
 
 ### Fixed
 
@@ -14,7 +14,7 @@ On npm as `@asamgx/foilpack` from 0.7.8. Versions before that were local builds 
 
 ### Documentation
 
-- The front page and the plain-Markdown pages include a fifth ready-made design, Longwave: concert tickets.
+- The front page and the plain-Markdown pages include two more ready-made designs: Longwave, concert tickets, and Orbit, a year in review.
 
 ## 0.13.1 - 2026-12-31
 
