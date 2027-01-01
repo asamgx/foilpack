@@ -46,6 +46,8 @@ const BUILT_IN: Look[] = [
   { label: "Ticket violet", theme: ticketViolet, cards: ticketViolet, from: "Built in" },
 ];
 
+const SITE = "https://foilpack.andrewsam.xyz/";
+const REPO = "https://github.com/asamgx/foilpack";
 const PACKAGED = import.meta.env.MODE === "package";
 
 const EXAMPLES: Record<string, { what: string; source: string }> = {
@@ -344,6 +346,14 @@ function grid(count: number, room: { width: number; height: number; card: number
   const scale = Math.min((room.width * 0.94) / (cols * room.card * 1.06), (room.height * 0.9) / (rows * room.card * tall * 1.06), 0.7);
   const dx = room.card * scale * 1.06, dy = room.card * tall * scale * 1.06;
   return Array.from({ length: count }, (_, i) => ({ x: ((i % cols) - (cols - 1) / 2) * dx, y: ((rows - 1) / 2 - Math.floor(i / cols)) * dy, z: 0, rotZ: 0, scale }));
+}
+
+function clearOfBars(height: number) {
+  const view = document.querySelector(".view")!.getBoundingClientRect();
+  const under = document.querySelector(".play")!.getBoundingClientRect(), over = document.querySelector(".actions.over")!.getBoundingClientRect();
+  const bars = document.querySelector(".moves") ? 0 : 52;
+  const at = (y: number) => (0.5 - (y - view.top) / view.height) * height;
+  return { low: at(under.top - bars - 8), high: at(over.height ? over.bottom + 8 : view.top) };
 }
 
 const SLOTS = Object.keys(DEFAULT_LAYOUT) as (keyof typeof DEFAULT_LAYOUT)[];
@@ -726,10 +736,27 @@ function App() {
     setShown(-1);
     if (how !== "own") lastLayOut.current = how;
     const room = cards()[0]?.room ?? { width: 2.6, height: 3.5, card: 0.86 };
-    if (how === "fan") await fan(cards(), { stagger });
-    if (how === "wide") await fan(cards(), { spread: 1.5 / Math.max(1, n - 1), radius: room.width * 0.42, scale: Math.min(0.5, room.width * 0.17), y: 0.1, stagger });
+    const free = clearOfBars(room.height);
+    const hand = (y: number, spread: number, radius: number, scale: number) => {
+      const end = ((n - 1) / 2) * spread, tip = (Math.cos(end) * tall + Math.sin(end)) * room.card * scale;
+      return y + Math.max(0, free.low - (y - (1 - Math.cos(end)) * radius - tip / 2));
+    };
+    if (how === "fan") {
+      const spread = Math.min(0.16, 0.8 / Math.max(1, n - 1)), end = ((n - 1) / 2) * spread;
+      const k = Math.min(1, (room.width * 0.94) / (6.4 * Math.sin(end) + room.card * 0.6 * (Math.cos(end) + tall * Math.sin(end))));
+      await fan(cards(), { stagger, y: hand(-0.15, spread, 3.2 * k, 0.6 * k) });
+    }
+    if (how === "wide") {
+      const spread = 1.5 / Math.max(1, n - 1), radius = room.width * 0.42, scale = Math.min(0.5, room.width * 0.17);
+      await fan(cards(), { spread, radius, scale, y: hand(0.1, spread, radius, scale), stagger });
+    }
     if (how === "pile") await pile(cards(), { scale: 0.5, stagger });
-    if (how === "grid") await deal(cards(), grid(n, room, tall), { stagger });
+    if (how === "grid") {
+      const whole = grid(n, room, tall);
+      const covered = whole.some((at) => at.y! - (room.card * tall * at.scale!) / 2 < free.low);
+      const places = covered ? grid(n, { ...room, height: free.high - free.low }, tall).map((at) => ({ ...at, y: at.y! + (free.high + free.low) / 2 })) : whole;
+      await deal(cards(), places, { stagger });
+    }
     if (how === "own") await carousel(cards());
   };
   const bringForward = (i: number) => {
@@ -897,7 +924,11 @@ function App() {
       <style>{ONCE}</style>
       <div className="app" style={L.page ? { backgroundColor: L.page } : { backgroundColor: page === "white" ? "#eef0f3" : backdrop.far, backgroundImage: `radial-gradient(70% 80% at 48% 42%, ${backdrop.near}, ${backdrop.far})` }}>
         <nav className="list" aria-label="Parts of the design">
-          <h1><img src={logo} alt="foilpack" /></h1>
+          <header>
+            <h1><a href={SITE}><img src={logo} alt="foilpack" /></a></h1>
+            <a href={`${SITE}guide/getting-started`} target="_blank" rel="noopener">Docs</a>
+            <a href={REPO} target="_blank" rel="noopener">GitHub</a>
+          </header>
           <div>
             {PARTS.map(({ name, scene, keys }) => (
               <button key={name} type="button" aria-pressed={selected === name} onClick={() => pick(name, scene)}>
@@ -958,6 +989,9 @@ function App() {
             ))}
           </Stage>
           <p className="said" aria-live="polite">{said}</p>
+          <a className="home" href={SITE} aria-label="foilpack home">
+            <svg viewBox="0 0 100 100" aria-hidden="true"><path d="M20 6H80V28L20 64ZM80 42V94H20V78Z" /></svg>
+          </a>
           <div className="back" role="group" aria-label="Undo and redo">
             <button type="button" aria-label="Undo" title="Undo" disabled={!steps.past.length} onClick={() => setSteps(undo)}><Arrow /></button>
             <button type="button" aria-label="Redo" title="Redo" disabled={!steps.next.length} onClick={() => setSteps(redo)}><Arrow flip /></button>
