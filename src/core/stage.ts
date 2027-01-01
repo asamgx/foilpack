@@ -106,6 +106,12 @@ export interface StageCard {
   load(): Promise<void>;
   /** Give this card's textures back. They are rebuilt the next time it is seen. */
   unload(): void;
+  /**
+   * A PNG of the card's front on a clear background, `width` pixels wide (64 to 4096, default 1024), for saving or sharing.
+   * It is printed again at that width, so it is sharp whatever `cardResolution` is, and nothing on the stage moves.
+   * `tilt` turns the card, each way from -1 to 1. HTML on the card is not in it. Resolves null without WebGL.
+   */
+  toBlob(options?: { tilt?: { x: number; y: number }; width?: number }): Promise<Blob | null>;
   /** Take the card off the stage and give its memory back. */
   remove(): void;
 }
@@ -186,6 +192,47 @@ interface Item {
   light: [number, number, number];
   lightKey: string;
   api: StageCard;
+}
+
+function snapshot(gl: WebGL2RenderingContext, w: number, h: number, draw: () => void): HTMLCanvasElement {
+  const buffers = [Math.min(4, gl.getParameter(gl.MAX_SAMPLES)), 0].map((samples) => {
+    const fb = gl.createFramebuffer(), rb = gl.createRenderbuffer();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+    gl.bindRenderbuffer(gl.RENDERBUFFER, rb);
+    gl.renderbufferStorageMultisample(gl.RENDERBUFFER, samples, gl.RGBA8, w, h);
+    gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.RENDERBUFFER, rb);
+    return [fb, rb] as const;
+  });
+  const [[smooth], [plain]] = buffers;
+  gl.bindFramebuffer(gl.FRAMEBUFFER, smooth);
+  gl.viewport(0, 0, w, h);
+  gl.clearColor(0, 0, 0, 0);
+  gl.clear(gl.COLOR_BUFFER_BIT);
+  draw();
+  gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, plain);
+  gl.blitFramebuffer(0, 0, w, h, 0, 0, w, h, gl.COLOR_BUFFER_BIT, gl.NEAREST);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, plain);
+  const from = new Uint8Array(w * h * 4);
+  gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, from);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight);
+  for (const [fb, rb] of buffers) {
+    gl.deleteFramebuffer(fb);
+    gl.deleteRenderbuffer(rb);
+  }
+  const cv = document.createElement("canvas");
+  cv.width = w;
+  cv.height = h;
+  const ctx = cv.getContext("2d")!;
+  const to = ctx.createImageData(w, h);
+  // why: WebGL counts rows from the bottom and multiplies colours by their opacity. A picture does neither.
+  for (let y = 0, i = 0; y < h; y++)
+    for (let j = (h - 1 - y) * w * 4, end = j + w * 4; j < end; i += 4, j += 4) {
+      const a = (to.data[i + 3] = from[j + 3]);
+      for (let c = 0; c < 3 && a; c++) to.data[i + c] = (from[j + c] * 255) / a;
+    }
+  ctx.putImageData(to, 0, 0);
+  return cv;
 }
 
 /** Builds a stage on elements you provide. `mountStage` creates the elements for you. */
@@ -315,6 +362,7 @@ export function createStage(els: StageElements, initial: StageOptions = {}): Sta
     }
     working = false;
   }
+  const pressed = (o: CardOptions, L: ReturnType<typeof cardLook>) => ({ aspect: cardA(), seed: o.seed ?? 1, pattern: Math.max(0, HOLO_PATTERNS.indexOf(L.holoPattern)), texture: Math.max(0, CARD_TEXTURES.indexOf(L.texture)), depth: L.textureDepth });
   async function paint(it: Item) {
     const asked = it.loaded;
     try {
@@ -327,13 +375,13 @@ export function createStage(els: StageElements, initial: StageOptions = {}): Sta
       await nextFrame();
       while (!destroyed && layer && !layer.ready()) await nextFrame();
       if (destroyed || !layer || it.loaded !== asked) return;
-      const set = { aspect: cardA(), seed: o.seed ?? 1, pattern: Math.max(0, HOLO_PATTERNS.indexOf(L.holoPattern)), texture: Math.max(0, CARD_TEXTURES.indexOf(L.texture)), depth: L.textureDepth };
+      const set = pressed(o, L);
       it.front ??= layer.createFace();
       layer.setFace(it.front, faces.front![0], faces.front![1], set);
       if (faces.back && !backs.has(it.backKey)) {
         const face = layer.createFace();
         const base = o.back ? L : cardLook({ ...o, content: undefined });
-        layer.setFace(face, faces.back[0], faces.back[1], { ...set, pattern: Math.max(0, HOLO_PATTERNS.indexOf(base.holoPattern)), texture: Math.max(0, CARD_TEXTURES.indexOf(base.texture)), depth: base.textureDepth });
+        layer.setFace(face, faces.back[0], faces.back[1], pressed(o, base));
         backs.set(it.backKey, face);
       }
       it.state = "ready";
@@ -431,6 +479,40 @@ export function createStage(els: StageElements, initial: StageOptions = {}): Sta
 
   const d: CardDraw = { rotX: 0, rotY: 0, rotZ: 0, width: 1, x: 0, y: 0, z: 0, aspect: 1.4, corner: 0.045, bend: 0.012, viewH: 1, canvasAR: 1, metal: 0, holo: 0, coat: 1, rough: 0.15, edge: [0.8, 0.6, 0.2], shadow: 0, glow: 0, light: [1, 1, 1], thick: 1, lightAngle: 0, exposure: 1, alpha: 1 };
 
+  function dress(it: Item, o: CardOptions, L: ReturnType<typeof cardLook>, d: CardDraw) {
+    if (L.edge !== it.edgeKey) {
+      it.edgeKey = L.edge;
+      it.edge = parseColor(probe, L.edge);
+    }
+    [d.metal, d.holo, d.coat, d.rough] = cardFinish(o);
+    d.edge = it.edge;
+    d.aspect = cardA();
+    d.corner = L.corner;
+    d.thick = within("thickness", o.thickness, 0, 3, 1);
+    d.bend = 0.012 * within("bend", o.bend, 0, 3, 1);
+    d.lightAngle = (within("light.angle", opts.light?.angle, -180, 180, 0) * Math.PI) / 180;
+    d.exposure = within("light.exposure", opts.light?.exposure, 0.5, 1.6, 1);
+  }
+
+  async function picture(it: Item, { tilt, width }: { tilt?: { x: number; y: number }; width?: number } = {}) {
+    if (!layer || destroyed) return null;
+    const o = merged(it);
+    const L = cardLook(o);
+    const w = Math.round(within("width", width, 64, 4096, 1024));
+    const h = Math.round(w * cardA());
+    const [color, mask] = (await paintCardFaces(o, css, w, h, { front: true, back: false })).front!;
+    while (!destroyed && layer && !layer.ready()) await nextFrame();
+    if (destroyed || !layer || layer.gl.isContextLost()) return null;
+    const tx = within("tilt.x", tilt?.x, -1, 1, 0), ty = within("tilt.y", tilt?.y, -1, 1, 0);
+    const shot: CardDraw = { ...d, x: 0, y: 0, z: 0, rotX: ty * 0.3, rotY: tx * 0.42, rotZ: 0, width: 1, viewH: (cardA() / 2) * (1 + 0.12 * Math.max(Math.abs(tx), Math.abs(ty))), canvasAR: w / h, shadow: 0, glow: 0, alpha: 1 };
+    dress(it, o, L, shot);
+    const face = layer.createFace();
+    layer.setFace(face, color, mask, pressed(o, L));
+    const shown = snapshot(layer.gl, w, h, () => layer!.draw(face, face, shot));
+    layer.deleteFace(face);
+    return new Promise<Blob | null>((done) => shown.toBlob(done, "image/png"));
+  }
+
   function drawCards(behindPack: boolean) {
     if (!layer || !layer.ready()) return;
     if (resort) {
@@ -475,10 +557,6 @@ export function createStage(els: StageElements, initial: StageOptions = {}): Sta
       }
       const o = merged(it);
       const L = cardLook(o);
-      if (L.edge !== it.edgeKey) {
-        it.edgeKey = L.edge;
-        it.edge = parseColor(probe, L.edge);
-      }
       d.glow = Math.min(2, Math.max(0, it.cur[8]));
       if (d.glow > 0) {
         const c = it.opts.glowColor ?? L.glowColor;
@@ -488,7 +566,7 @@ export function createStage(els: StageElements, initial: StageOptions = {}): Sta
         }
         d.light = it.light;
       }
-      const [metal, holo, coat, rough] = cardFinish(o);
+      dress(it, o, L, d);
       d.x = x;
       d.y = y;
       d.z = z;
@@ -496,20 +574,9 @@ export function createStage(els: StageElements, initial: StageOptions = {}): Sta
       d.rotY = it.cur[4] + frame.tiltY * k + it.leanY;
       d.rotZ = it.cur[5];
       d.width = cardW() * it.cur[6];
-      d.aspect = cardA();
-      d.corner = L.corner;
       d.viewH = (packAspect() * 0.5) / fit();
       d.canvasAR = canvas.width / canvas.height;
-      d.metal = metal;
-      d.holo = holo;
-      d.coat = coat;
-      d.rough = rough;
-      d.edge = it.edge;
       d.shadow = shadowOf(o.shadow, 0.3) * (1 - k) * (1 - resting(it));
-      d.thick = within("thickness", o.thickness, 0, 3, 1);
-      d.bend = 0.012 * within("bend", o.bend, 0, 3, 1);
-      d.lightAngle = (within("light.angle", opts.light?.angle, -180, 180, 0) * Math.PI) / 180;
-      d.exposure = within("light.exposure", opts.light?.exposure, 0.5, 1.6, 1);
       d.alpha = 1;
       if (under) {
         layer.draw(under, under, d);
@@ -833,6 +900,7 @@ export function createStage(els: StageElements, initial: StageOptions = {}): Sta
         forget(it);
         wake();
       },
+      toBlob: (o) => picture(it, o),
       remove() {
         take(false);
         forget(it);

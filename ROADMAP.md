@@ -30,7 +30,7 @@ Items are in the order they are planned. Nothing here is promised by a date.
 
 The customization demo (`npm run playground`), grown into the way people design a pack. It is the package `@asamgx/foilpack-playground`, with its own version number, and it is also [on the site](https://foilpack.andrewsam.xyz/playground/).
 
-**Where it stands on 2 January 2027.** Released: 0.17.0.
+**Where it stands on 2 January 2027.** Released: 0.17.1.
 
 | | Done | Left |
 |---|---|---|
@@ -121,7 +121,7 @@ Apart from WTFSIW's, these are our own designs in the manner of each kind. None 
 - [ ] Drag and flick cards on the stage.
 - [x] Reveals that differ by rarity: `revealAll`.
 - [x] Hooks for sound and for haptics: `onMoment`. The library plays nothing itself.
-- [ ] PNG export for a card on a stage.
+- [x] PNG export for a card on a stage: `toBlob`. It shows the front; HTML on the card is not in it.
 - [ ] A recording of a whole opening, as a video file.
 
 ## 6. More formats and frameworks

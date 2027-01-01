@@ -50,7 +50,9 @@ export default defineConfig({
   ignoreDeadLinks: [/^https?:\/\/localhost/, /^\/playground\//],
   sitemap: { hostname: ORIGIN },
   head: [
-    ["link", { rel: "icon", href: "/icon.svg", type: "image/svg+xml" }],
+    ["link", { rel: "icon", href: "/favicon.ico", sizes: "32x32" }],
+    ["link", { rel: "icon", href: "/icon.svg?2", type: "image/svg+xml" }],
+    ["link", { rel: "apple-touch-icon", href: "/apple-touch-icon.png" }],
     ["meta", { property: "og:type", content: "website" }],
     ["meta", { property: "og:image", content: `${ORIGIN}/preview.jpg` }],
     ["meta", { name: "twitter:card", content: "summary_large_image" }],
