@@ -27,7 +27,18 @@ Items are in the order they are planned. Nothing here is promised by a date.
 
 ## 3. Playground
 
-The customization demo (`npm run playground`), grown into the way people design a pack.
+The customization demo (`npm run playground`), grown into the way people design a pack. It is the package `@asamgx/foilpack-playground`, with its own version number, and it is also [on the site](https://foilpack.andrewsam.xyz/playground/).
+
+**Where it stands on 1 January 2027.** Released: 0.16.1.
+
+| | Done | Left |
+|---|---|---|
+| First impression | New interface, large stage, styles as pictures, links to the site, docs and repository | A try on a real phone |
+| Taking a design away | Code for React, plain JavaScript and JSON, every card edited by itself, undo, saved designs | Nothing planned |
+| Ready-made designs | Six: Tidehorn, Relics, Machines, Eleven, Longwave, Orbit | More tickets, film night, birthday, lucky draw, stickers |
+| What a designer expects | Own logo and placed pictures, merged and in the next release | Card as a PNG, full-screen preview, font picker, check of the motion controls |
+
+Next: a card saved as a PNG and a full-screen preview.
 
 - [x] A control for every setting, each checked by a script to change the picture.
 - [x] Touching a setting brings the stage to where it shows: half torn for tear settings, opened for card settings.
@@ -45,12 +56,15 @@ What is left, in the order it is planned. The order comes from using the publish
 - [x] Messages in plain words. The first one says how to open the pack.
 - [x] The first keyboard edit under Cards or Tear is kept. It was lost when the edit also moved the stage.
 - [x] Fan, pile, grid and turning all cards open a sealed pack first.
-- [x] A new interface, chosen from four mock-ups: the parts of the design on the left, the pack in the middle, the settings of one part on the right, a line under the pack that goes through the opening, a flat print whose words can be clicked, and five colours behind the pack. Not tried on a real phone yet.
+- [x] A new interface, chosen from four mock-ups: the parts of the design on the left, the pack in the middle, the settings of one part on the right, a line under the pack that goes through the opening, a flat print whose words can be clicked, and five colours behind the pack.
+- [x] Ways out: the logo leads to the site, with the docs and the repository beside it. The page had no links at all before.
+- [x] Cards clear of the buttons on a short phone screen. At 390 by 664 pixels the buttons covered up to 48 pixels of the cards.
+- [ ] Tried by hand on a real phone. So far only phone-sized windows and Playwright's iPhone profile.
 
 **Step 2: a design that can be taken away and brought back.**
 
 - [x] The result written out for React, for plain JavaScript and as JSON, and the JSON read back in. A test takes the code of eight designs from the page, builds it and opens the pack, and for two of them taps a card and turns it. A picture chosen from the device is written as a path to fill in, and is not in the JSON.
-- [x] Every card edited by itself: words, picture, rarity. The numbers printed on a card cannot be changed yet.
+- [x] Every card edited by itself: words, picture, rarity, number and facts.
 - [x] Undo and redo.
 - [x] Designs saved by name on the device, with the pictures a link cannot hold. The browser keeps them for one address, port included, so another `--port` shows another list.
 
@@ -59,7 +73,7 @@ What is left, in the order it is planned. The order comes from using the publish
 - [x] A year in review: Orbit, five cards, each a number with a round chart drawn from its facts.
 - [x] A creature-collecting card game: Tidehorn, one creature as a first printing, full art, all gold and a one-of-one.
 - [x] Football player cards with a rating: Eleven, in bronze, silver, gold and a special edition, with four invented clubs. The cards show the club's crest and no person.
-- [x] Relics and Machines from the front page, so that both places show the same four designs from one folder.
+- [x] Relics and Machines from the front page, so that both places show the same designs from one folder.
 - [x] An opening for the football set: flag, position and crest one after another, then the card. Built on the library's `revealAll`.
 - [x] A concert ticket, upright with printed notches: Longwave, four nights of a tour in four kinds of print.
 - [ ] More tickets: a cinema ticket, a boarding pass, and notches that are really cut out.
@@ -70,7 +84,7 @@ Apart from WTFSIW's, these are our own designs in the manner of each kind. None 
 
 **Step 4: what a designer expects.**
 
-- [x] Your own logo, from an SVG, and pictures that can be positioned and cropped.
+- [x] Your own logo, from an SVG, and pictures that can be moved and zoomed. Neither is in a link; both are kept with a saved design. Only tried with test logos so far.
 - [ ] A font picker. Fonts that come with the playground need an open licence, and their size is to be measured before they are added.
 - [ ] A full-screen preview without the controls.
 - [ ] A card saved as a PNG.
