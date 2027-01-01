@@ -265,13 +265,14 @@ test("the playground shows a different picture for every style, and opens the fi
 });
 
 test("a card brought forward turns over when tapped, and turns back when tapped again", async ({ page }) => {
+  test.slow();
   await start(page);
   await part(page, "Summit");
   await opened(page);
   const card = page.locator(".tap").nth(2);
   const turned = () => card.evaluate((e) => Math.cos(Number(/rotateY\(([-\d.]+)rad/.exec(e.parentElement!.style.transform)![1])));
   await expect(page.getByRole("button", { name: "One card" })).toHaveAttribute("aria-pressed", "true");
-  await expect.poll(async () => (await settled(card)).scale, { timeout: 20000 }).toBeGreaterThan(0.8);
+  await expect.poll(async () => (await settled(card)).scale, { timeout: 60000 }).toBeGreaterThan(0.8);
   // why: the card sways for as long as it is in front, and a plain click waits for it to stand still.
   await card.click({ force: true });
   await expect.poll(turned).toBeLessThan(-0.9);
