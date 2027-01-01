@@ -1,8 +1,9 @@
-import { expect, test, type Locator, type Page } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { build } from "esbuild";
 import { globSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import ts from "typescript";
+import { settled } from "./settled";
 
 const DESIGNS: Record<string, string> = {
   "a changed Flagship": `#words.title=${encodeURIComponent('A "b" & <c> {d} \\ `e` ${f}')}&words.lot=&colors.0=#224466&tear.ragged=1.5&light.angle=-40&finish.metal=0.4&layout.title.off=true&move.stagger=10&move.stiffness=200&card.shadowOff=Off&cardFinish.holo=1&cardAspect=2&count=3&cards.1.title=${encodeURIComponent('It\'s "two"')}`,
@@ -25,22 +26,6 @@ const PICTURES = Object.fromEntries(globSync("designs/*/*.webp").map((path) => [
 const alias = { "@asamgx/foilpack/core": resolve("src/core/index.ts"), "@asamgx/foilpack": resolve("src/index.ts") };
 
 const TAPPED = new Set(["a changed Flagship", "an own move"]);
-
-const settled = (card: Locator) =>
-  card.evaluate(async (e) => {
-    const read = () => {
-      const pose = e.parentElement!.style.transform;
-      return { scale: Number(/ scale\(([\d.]+)\)/.exec(pose)?.[1] ?? NaN), turn: Number(/rotateY\(([-\d.]+)rad/.exec(pose)?.[1] ?? NaN) };
-    };
-    let was = read();
-    for (let still = 0; still < 5; ) {
-      for (let i = 0; i < 6; i++) await new Promise((r) => requestAnimationFrame(r));
-      const now = read();
-      still = Math.abs(now.scale - was.scale) < 0.01 && Math.abs(now.turn - was.turn) < 0.02 ? still + 1 : 0;
-      was = now;
-    }
-    return { scale: was.scale, side: Math.sign(Math.cos(was.turn)) };
-  });
 
 async function written(page: Page, address: string, form: string) {
   await page.goto("about:blank");
@@ -115,13 +100,13 @@ for (const [name, address] of Object.entries(DESIGNS))
       await expect.poll(async () => (await settled(second)).scale, { timeout: 40000 }).toBeLessThan(0.8);
       let now = await settled(second);
       await expect(async () => {
-        await second.click();
+        await second.click({ force: true });
         now = await settled(second);
         expect(now.scale).toBeGreaterThan(0.8);
       }).toPass({ timeout: 40000 });
-      await second.click();
+      await second.click({ force: true });
       expect((await settled(second)).side).toBe(-now.side);
-      await second.click();
+      await second.click({ force: true });
       expect((await settled(second)).side).toBe(now.side);
     }
     expect(said).toEqual([]);

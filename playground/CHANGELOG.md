@@ -2,9 +2,9 @@
 
 What changed in each version of the foilpack playground, newest first. The playground has its own version number. Each entry says which version of foilpack it draws with.
 
-## Unreleased
+## 0.16.0 - 2027-01-01
 
-Draws with foilpack 0.13.1.
+Draws with foilpack 0.13.2.
 
 ### Added
 
