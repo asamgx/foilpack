@@ -30,7 +30,7 @@ Items are in the order they are planned. Nothing here is promised by a date.
 
 The customization demo (`npm run playground`), grown into the way people design a pack. It is the package `@asamgx/foilpack-playground`, with its own version number, and it is also [on the site](https://foilpack.andrewsam.xyz/playground/).
 
-**Where it stands on 2 January 2027.** Released: 0.17.0.
+**Where it stands on 2 January 2027.** Released: 0.17.1.
 
 | | Done | Left |
 |---|---|---|
