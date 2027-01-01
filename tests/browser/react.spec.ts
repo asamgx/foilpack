@@ -64,14 +64,16 @@ for (const name of ["Pack", "Stage"] as const) {
           const printed: string[] = [];
           const draw = (_: unknown, info: { art?: HTMLCanvasElement }) => void (info.art?.id && printed.push(info.art.id));
           const view = createRoot(host);
-          const show = async (picture: HTMLCanvasElement) => {
+          const show = async (picture: HTMLCanvasElement, fresh = true) => {
             view.render(createElement(lib[name], { design: { draw, [piece]: picture } }));
-            await new Promise((r) => setTimeout(r, 700));
+            const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+            for (let i = 0; i < 200 && fresh && !printed.includes(picture.id); i++) await wait(100);
+            await wait(700);
             return printed.splice(0);
           };
           const first = canvas("first");
           const second = canvas("second");
-          return { first: await show(first), swapped: await show(second), same: await show(second) };
+          return { first: await show(first), swapped: await show(second), same: await show(second, false) };
         },
         { name, piece, root: process.cwd() },
       );

@@ -1,6 +1,6 @@
 {
   "name": "@asamgx/foilpack",
-  "version": "0.13.2",
+  "version": "0.13.3",
   "description": "Foil card packs for the web that rip open like the real thing. Gum not included. WebGL 2, no 3D engine, no dependencies.",
   "license": "MIT",
   "repository": {
