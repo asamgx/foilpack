@@ -26,11 +26,13 @@ test("without WebGL the pack falls back to a flat picture and still opens", asyn
 test("without WebGL a stage tells the page, and a card says so", async ({ page }) => {
   const r = await page.evaluate(async () => {
     const said: boolean[] = [];
-    F.mountStage(T.host(), { onContext: (ok) => said.push(ok) });
+    const stage = F.mountStage(T.host(), { onContext: (ok) => said.push(ok) });
+    const picture = await stage.addCard({ content: { title: "Flat" } }).toBlob();
     const card = F.mountCard(T.host());
     await T.wait(300);
-    return { said, card: card.webgl };
+    return { said, card: card.webgl, picture };
   });
   expect(r.said).toEqual([false]);
   expect(r.card).toBe(false);
+  expect(r.picture).toBe(null);
 });

@@ -6,6 +6,16 @@ The playground is a package of its own with its own version; from here on its ch
 
 On npm as `@asamgx/foilpack` from 0.7.8. Versions before that were local builds and were never published. 0.8.0 and 0.9.0 were tagged but not published either: what they changed first reached npm in 0.9.1.
 
+## Unreleased
+
+### Added
+
+- `toBlob` on a card of a stage: a PNG of its front with its foil and light, on a clear background, at any width from 64 to 4096. It adds 0.6 KB gzipped to a page that uses a stage and nothing to one with only a pack or a card.
+
+### Documentation
+
+- A recipe for saving or sharing a card as a picture.
+
 ## 0.13.3 - 2027-01-01
 
 ### Fixed
