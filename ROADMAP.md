@@ -24,6 +24,7 @@ Items are in the order they are planned. Nothing here is promised by a date.
 - [x] Guides for each framework and for what goes wrong most often. The Svelte and Vue examples were each built and run in a browser once; no test repeats that.
 - [x] A documentation site: a pack to tear open on the front page, the guides with search, live cards in every built-in style, and an API reference made from the comments in the source. It is published with each release, so it describes what is on npm.
 - [x] The playground on the site.
+- [x] The guides and the source of every ready-made design as plain Markdown for language models, listed in `/llms.txt`.
 
 ## 3. Playground
 
@@ -93,10 +94,13 @@ Apart from WTFSIW's, these are our own designs in the manner of each kind. None 
 - [x] HTML placed on a card shows through a card lying over it, so visible HTML is best kept to the top card. Each card's HTML is now cut to the part no other card covers. Known limits: the cut lags by up to 66 ms while cards fly, is straight across a covering card's round corners, and is not redone when HTML is added to a card that is already lying still under another.
 - [x] `cardWidth` and `cardResolution` on a stage, and `fit` and `resolution` on a `Card`, are kept within a range.
 - [x] A card showing its back takes taps: `onTap` makes the card a button on both sides.
+- [x] A card on a stage that changed twice in quick succession could keep the first change and lose the second. Fixed in 0.13.3.
+- [x] In React, a pack did not notice that its picture was swapped for another canvas, image or bitmap. Fixed in 0.13.3.
 - [ ] `design.note` is only printed by the ticket theme.
 - [ ] In one app, moving from 0.2 to 0.7 added 2.3 KB to a pack-only bundle where our own measurement predicted less. The difference is not explained yet.
 - [ ] One test run hung once for several minutes and could not be reproduced in 36 repeats. The cause is unknown.
 - [ ] Three card tests failed once in WebKit with "WebGL: context lost" while every browser ran at the same time. Alone, all of them passed. The cause is unknown.
+- [ ] Some browser tests still wait a fixed time. GitHub's Linux machine draws about three frames a second, so a test that reads the page too early fails there and holds up a release, as it did for 0.13.2. Every test that failed for this reason, there or in a run slowed to one frame a second, now waits for what it needs; the rest have not been changed.
 
 ## 5. More reveal moments
 
