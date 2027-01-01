@@ -64,6 +64,8 @@ export const Pack = forwardRef<PackHandle, PackProps>(function Pack({ children, 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     designKey,
+    d?.art,
+    d?.artMask,
     options.aspect,
     options.fit,
     options.tearDirection,
