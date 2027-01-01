@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 import { settled } from "./settled";
 
@@ -319,7 +320,7 @@ test("undo brings back the picture that was chosen before", async ({ page }) => 
   await start(page);
   await part(page, "Logo and picture");
   const choose = (color: string) =>
-    settings(page).locator('input[type="file"]').setInputFiles({ name: `${color}.svg`, mimeType: "image/svg+xml", buffer: Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="50" height="80"><rect width="50" height="80" fill="${color}"/></svg>`) });
+    settings(page).locator('input[accept="image/*"]').setInputFiles({ name: `${color}.svg`, mimeType: "image/svg+xml", buffer: Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="50" height="80"><rect width="50" height="80" fill="${color}"/></svg>`) });
   const back = page.getByRole("button", { name: "Undo", exact: true });
   await choose("red");
   const own = settings(page).getByRole("button", { name: "Your picture" });
@@ -344,7 +345,7 @@ test("a design saved by name is there after a reload, with a picture from the de
   await start(page, "#look=Paper&words.title=Mine");
   await part(page, "Logo and picture");
   const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="50" height="80"><rect width="50" height="80" fill="red"/></svg>';
-  await settings(page).locator('input[type="file"]').setInputFiles({ name: "red.svg", mimeType: "image/svg+xml", buffer: Buffer.from(svg) });
+  await settings(page).locator('input[accept="image/*"]').setInputFiles({ name: "red.svg", mimeType: "image/svg+xml", buffer: Buffer.from(svg) });
   await part(page, "Saved designs");
   const status = settings(page).getByRole("status");
   await settings(page).getByRole("button", { name: "Save", exact: true }).click();
@@ -525,4 +526,126 @@ test("on a short phone the buttons leave the cards uncovered, however they are l
     const room = () => page.evaluate(() => document.querySelector(".moves")!.getBoundingClientRect().top - Math.max(...[...document.querySelectorAll(".tap")].map((t) => t.getBoundingClientRect().bottom)));
     await expect.poll(room, { message: how }).toBeGreaterThan(-1);
   }
+});
+
+const DISC = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120"><circle cx="60" cy="60" r="52" fill="#123"/><path fill="#fff" d="M36 84V36h48v48z"/></svg>';
+const STRIPES = `<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="500">${["red", "lime", "blue", "yellow", "aqua"].map((c, i) => `<rect x="${i * 200}" width="200" height="500" fill="${c}"/>`).join("")}</svg>`;
+const fromDevice = (text: string) => ({ name: "own.svg", mimeType: "image/svg+xml", buffer: Buffer.from(text) });
+
+for (const look of ["Flagship", "Orbit"])
+  test(`your own SVG logo goes on the pack of ${look}, into the code, and is kept with a saved design`, async ({ page }) => {
+    await start(page, `#look=${look}`);
+    await part(page, "Logo and picture");
+    const choose = settings(page).locator('input[accept*="svg"]');
+    const own = settings(page).getByRole("button", { name: "Your logo" });
+    await choose.setInputFiles({ name: "photo.png", mimeType: "image/png", buffer: Buffer.from("not an svg") });
+    await expect(page.locator(".choose [role=status]").first()).toContainText("SVG file");
+    await expect(own).toHaveCount(0);
+    await choose.setInputFiles(fromDevice(DISC));
+    await expect(own).toHaveAttribute("aria-pressed", "true");
+    await expect(page.locator(".choose [role=status]").first()).toHaveText("");
+    expect(await page.evaluate(() => location.hash)).not.toContain("logo");
+    await page.getByRole("button", { name: "Get the code" }).locator("visible=true").click();
+    await expect(page.locator(".settings pre")).toContainText("path: logoPath");
+
+    await part(page, "Saved designs");
+    await page.locator("#save-as").fill("With a logo");
+    await settings(page).getByRole("button", { name: "Save", exact: true }).click();
+    await expect(settings(page).getByRole("status")).toContainText("saved");
+    await start(page);
+    await part(page, "Saved designs");
+    await settings(page).getByRole("button", { name: "Open With a logo" }).click();
+    await part(page, "Logo and picture");
+    await expect(own).toHaveAttribute("aria-pressed", "true");
+  });
+
+test("your own picture can be dragged and zoomed, and is saved as it was placed", async ({ page }) => {
+  await start(page, "#look=Classic");
+  await page.locator(".deck button").nth(1).click();
+  await settings(page).locator('input[accept="image/*"]').setInputFiles(fromDevice(STRIPES));
+  const shown = page.locator(".placing canvas");
+  await shown.scrollIntoViewIfNeeded();
+  const middle = () => shown.evaluate((c: HTMLCanvasElement) => [...c.getContext("2d")!.getImageData(c.width / 2, c.height / 2, 1, 1).data].slice(0, 3).join());
+  await expect.poll(middle).toBe("0,0,255");
+  await page.locator('[id="cards.0.art.zoom"]').fill("3");
+  await shown.scrollIntoViewIfNeeded();
+  const box = (await shown.boundingBox())!;
+  await page.mouse.move(box.x + 10, box.y + 30);
+  await page.mouse.down();
+  await page.mouse.move(box.x + 100, box.y + 30, { steps: 4 });
+  await page.mouse.move(box.x + 1200, box.y + 30, { steps: 4 });
+  await page.mouse.up();
+  await expect.poll(middle).toBe("255,0,0");
+  expect(await page.evaluate(() => location.hash)).not.toContain("art");
+
+  await page.getByRole("button", { name: "Get the code" }).locator("visible=true").click();
+  await expect(page.locator(".settings pre")).toContainText('art: "/your-picture-1.jpg"');
+  const saving = page.waitForEvent("download");
+  await settings(page).getByRole("button", { name: "Save your-picture-1.jpg" }).click();
+  const file = readFileSync((await (await saving).path())!);
+  const seen = await page.evaluate(async (data) => {
+    const img = new Image();
+    img.src = `data:image/jpeg;base64,${data}`;
+    await img.decode();
+    const ctx = Object.assign(document.createElement("canvas"), { width: 10, height: 10 }).getContext("2d")!;
+    ctx.drawImage(img, 0, 0, 10, 10);
+    return [...ctx.getImageData(4, 5, 1, 1).data];
+  }, file.toString("base64"));
+  expect(seen[0]).toBeGreaterThan(200);
+  expect(seen[1] + seen[2]).toBeLessThan(80);
+});
+
+test("your own picture on a ready-made pack does not keep the foil made for the picture it replaces", async ({ page }) => {
+  await start(page, "#look=Tidehorn");
+  await part(page, "Logo and picture");
+  await page.getByRole("button", { name: "Get the code" }).locator("visible=true").click();
+  await expect(page.locator(".settings pre")).toContainText("artMask");
+  const before = (await page.locator(".settings pre").textContent())!.split("artMask").length;
+  await part(page, "Logo and picture");
+  await settings(page).locator('input[accept="image/*"]').setInputFiles(fromDevice(STRIPES));
+  await page.getByRole("button", { name: "Get the code" }).locator("visible=true").click();
+  await expect.poll(async () => (await page.locator(".settings pre").textContent())!.split("artMask").length).toBe(before - 1);
+});
+
+test("moving your own picture moves it on the pack too, not only in the preview", async ({ page }) => {
+  await start(page, "#look=Tidehorn&idle=Off&finishName=film");
+  await part(page, "Logo and picture");
+  await settings(page).locator('input[accept="image/*"]').setInputFiles(fromDevice(STRIPES));
+  const pack = async () => {
+    const box = (await page.locator(".view canvas").first().boundingBox())!;
+    const shot = (await page.screenshot({ clip: { x: box.x + box.width / 2 - 20, y: box.y + box.height * 0.45, width: 40, height: 20 } })).toString("base64");
+    return page.evaluate(async (data) => {
+      const img = new Image();
+      img.src = `data:image/png;base64,${data}`;
+      await img.decode();
+      const ctx = Object.assign(document.createElement("canvas"), { width: 1, height: 1 }).getContext("2d")!;
+      ctx.drawImage(img, 0, 0, 1, 1);
+      const [r, g, b] = ctx.getImageData(0, 0, 1, 1).data;
+      return r > g + 40 && r > b + 40 ? "red" : b > r + 40 && b > g + 40 ? "blue" : "neither";
+    }, shot);
+  };
+  await expect.poll(pack, { timeout: 15000 }).toBe("blue");
+  await page.locator('[id="art.x"]').fill("0");
+  await expect.poll(pack, { timeout: 15000 }).toBe("red");
+});
+
+test("a picture the browser cannot read is refused with a reason, and a photo is taken", async ({ page }) => {
+  await start(page);
+  await part(page, "Logo and picture");
+  const choose = settings(page).locator('input[accept="image/*"]');
+  const own = settings(page).getByRole("button", { name: "Your picture" });
+  await choose.setInputFiles({ name: "photo.heic", mimeType: "image/heic", buffer: Buffer.from("not a picture") });
+  await expect(page.locator(".unread")).toContainText("cannot read that picture");
+  await expect(own).toHaveCount(0);
+  const photo = await page.evaluate(() => {
+    const c = Object.assign(document.createElement("canvas"), { width: 300, height: 200 });
+    const ctx = c.getContext("2d")!;
+    ctx.fillStyle = "red";
+    ctx.fillRect(0, 0, 300, 200);
+    return c.toDataURL("image/jpeg").split(",")[1];
+  });
+  await choose.setInputFiles({ name: "photo.jpg", mimeType: "image/jpeg", buffer: Buffer.from(photo, "base64") });
+  await expect(own).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator(".unread")).toHaveText("");
+  await expect.poll(() => page.locator(".placing canvas").evaluate((c: HTMLCanvasElement) => c.getContext("2d")!.getImageData(c.width / 2, c.height / 2, 1, 1).data[0])).toBeGreaterThan(200);
 });

@@ -2,6 +2,15 @@
 
 What changed in each version of the foilpack playground, newest first. The playground has its own version number. Each entry says which version of foilpack it draws with.
 
+## Unreleased
+
+Draws with foilpack 0.13.3.
+
+### Added
+
+- Your own logo on the pack, from an SVG file. It is read on your device and kept with a saved design; a link does not carry it.
+- Your own pictures can be moved and zoomed, on the pack and on each card. The code names a file for each picture, to be saved from the playground and put beside it.
+
 ## 0.16.1 - 2027-01-01
 
 Draws with foilpack 0.13.3.

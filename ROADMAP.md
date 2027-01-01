@@ -70,7 +70,7 @@ Apart from WTFSIW's, these are our own designs in the manner of each kind. None 
 
 **Step 4: what a designer expects.**
 
-- [ ] Your own logo, from an SVG, and pictures that can be positioned and cropped.
+- [x] Your own logo, from an SVG, and pictures that can be positioned and cropped.
 - [ ] A font picker. Fonts that come with the playground need an open licence, and their size is to be measured before they are added.
 - [ ] A full-screen preview without the controls.
 - [ ] A card saved as a PNG.
