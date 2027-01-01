@@ -82,7 +82,8 @@ test("letting go early springs it shut and reports zero", async ({ page }) => {
   await drag(page, 0.04, 0.3, false);
   await page.waitForTimeout(250);
   await page.mouse.up();
-  await page.waitForTimeout(1500);
+  await page.waitForFunction(() => T.events.includes("end:false") && T.events.at(-1) === "tear:0.000");
+  await page.waitForTimeout(300);
   const r = await page.evaluate(() => ({ events: T.events, marked: !!document.querySelector("[data-pk-open]") }));
   expect(r.events).toContain("end:false");
   expect(r.events).not.toContain("open");
