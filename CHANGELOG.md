@@ -6,21 +6,18 @@ The playground is a package of its own with its own version; from here on its ch
 
 On npm as `@asamgx/foilpack` from 0.7.8. Versions before that were local builds and were never published. 0.8.0 and 0.9.0 were tagged but not published either: what they changed first reached npm in 0.9.1.
 
-## Unreleased
-
-### Fixed
-
-- React: swapping `design.art` or `design.artMask` for another canvas, image or bitmap prints the pack again. Only a changed address or SVG text did before.
-
-## 0.13.2 - 2027-01-01
+## 0.13.3 - 2027-01-01
 
 ### Fixed
 
 - A stage card changed twice in quick succession could keep the first change and lose the second.
+- React: swapping `design.art` or `design.artMask` for another canvas, image or bitmap prints the pack again. Only a changed address or SVG text did before.
 
 ### Documentation
 
 - The front page and the plain-Markdown pages include two more ready-made designs: Longwave, concert tickets, and Orbit, a year in review.
+
+0.13.2 was tagged but never published; this version replaces it.
 
 ## 0.13.1 - 2026-12-31
 
