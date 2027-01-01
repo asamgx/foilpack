@@ -21,6 +21,7 @@ test("toBlob gives a PNG of the card at the asked width", async ({ page }) => {
   const r = await page.evaluate(async () => {
     const card = F.mountCard(T.host(300, 420), { theme: F.flagship, content: { title: "First light" }, idle: false });
     await T.wait(500);
+    await T.frames(3);
     const blob = (await card.toBlob({ width: 400 }))!;
     const bmp = await createImageBitmap(blob);
     return { type: blob.type, size: blob.size, width: bmp.width, tall: bmp.height > bmp.width };
@@ -40,6 +41,7 @@ test("printed colour comes out as it went in", async ({ page }) => {
     const face = { color: fill("#ffc936"), mask: fill("#000") };
     const card = F.mountCard(T.host(300, 420), { front: face, back: face, frame: false, finish: { metal: 0, holo: 0, coat: 0, rough: 1 }, texture: "none", idle: false, shadow: false });
     await T.wait(500);
+    await T.frames(3);
     const bmp = await createImageBitmap((await card.toBlob({ width: 300, tilt: { x: 0, y: 0 } }))!);
     const c = document.createElement("canvas");
     c.width = bmp.width;
@@ -71,8 +73,10 @@ test("card settings outside their limits do not break it", async ({ page, seen }
     const host = T.host(300, 420);
     const card = F.mountCard(host, { thickness: 99, bend: -5, shadow: 12, tiltRange: 40, light: { angle: 1e6, exposure: 0 }, finish: { metal: 9, holo: 9, coat: 9, rough: 9 } });
     await T.wait(500);
+    await T.frames(3);
     card.flip();
     await T.wait(600);
+    await T.frames(3);
     return T.live(host);
   });
   expect(live).toBe(true);
@@ -85,6 +89,7 @@ test("content with no theme to lay it out is pointed out, once", async ({ page, 
     F.mountCard(T.host(300, 420), { content: { title: "Lost" } });
     F.mountCard(T.host(300, 420), { art: "/no-such-picture.png" });
     await T.wait(600);
+    await T.frames(3);
   });
   expect(seen.warnings()).toHaveLength(1);
   expect(seen.warnings()[0]).toContain("no theme");
@@ -105,6 +110,7 @@ test("under holo the picture keeps its light and dark", async ({ page }) => {
     const face = { color: halves, mask: plain };
     const card = F.mountCard(T.host(300, 420), { front: face, back: face, frame: false, finish: "holo", holoPattern: "lines", idle: false, shadow: false });
     await T.wait(600);
+    await T.frames(3);
     const bmp = await createImageBitmap((await card.toBlob({ width: 300, tilt: { x: 0, y: 0 } }))!);
     const c = document.createElement("canvas");
     c.width = bmp.width;
