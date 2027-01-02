@@ -425,3 +425,49 @@ test("a card changed again while it is still being printed ends up with the last
   expect(r.printed.at(-1)).toBe("third");
   expect(r.shown.at(-1)).toBe("third");
 });
+
+test("toBlob saves a card of the stage as a PNG with its own colours on a clear background, and moves nothing", async ({ page, seen }) => {
+  const r = await page.evaluate(async () => {
+    const fill = (color: string) => (ctx: CanvasRenderingContext2D, info: { width: number; height: number }) => {
+      ctx.fillStyle = color;
+      ctx.fillRect(0, 0, info.width, info.height);
+    };
+    const face = { color: fill("#ffc936"), mask: fill("#000") };
+    const host = T.host();
+    const stage = F.mountStage(host, { idle: false, hint: false, cardAspect: 1.5, cardResolution: 64 });
+    const card = stage.addCard({ front: face, back: { color: fill("#0000ff"), mask: fill("#000") }, finish: { metal: 0, holo: 0, coat: 0, rough: 1 }, texture: "none", corner: 0.1, lazy: true });
+    F.stack([card]);
+    const canvas = host.querySelector("canvas")!;
+    const before = JSON.stringify([canvas.width, canvas.height, card.pose, card.order]);
+    const read = async (options?: Parameters<typeof card.toBlob>[0]) => {
+      const blob = (await card.toBlob(options))!;
+      const bmp = await createImageBitmap(blob);
+      const c = document.createElement("canvas");
+      c.width = bmp.width;
+      c.height = bmp.height;
+      const ctx = c.getContext("2d")!;
+      ctx.drawImage(bmp, 0, 0);
+      const { data } = ctx.getImageData(0, 0, c.width, c.height);
+      const at = (x: number, y: number) => [...data.slice((y * c.width + x) * 4, (y * c.width + x) * 4 + 4)];
+      let touching = 0;
+      for (let x = 0; x < c.width; x++) for (const y of [0, c.height - 1]) touching += +(at(x, y)[3] > 0);
+      for (let y = 0; y < c.height; y++) for (const x of [0, c.width - 1]) touching += +(at(x, y)[3] > 0);
+      return { type: blob.type, size: [c.width, c.height], middle: at(c.width >> 1, c.height >> 1), corner: at(0, 0), touching };
+    };
+    const flat = await read({ width: 300 });
+    const tilted = [];
+    for (const x of [-1, 1]) for (const y of [-1, 1]) tilted.push((await read({ width: 200, tilt: { x, y } })).touching);
+    const usual = await read();
+    return { flat, tilted, usual: usual.size, moved: before !== JSON.stringify([canvas.width, canvas.height, card.pose, card.order]), live: T.live(host) };
+  });
+  expect(r.flat.type).toBe("image/png");
+  expect(r.flat.size).toEqual([300, 450]);
+  expect(r.flat.corner[3]).toBe(0);
+  expect(r.flat.middle[3]).toBe(255);
+  [0xff, 0xc9, 0x36].forEach((v, i) => expect(Math.abs(r.flat.middle[i] - v), `${r.flat.middle}`).toBeLessThan(24));
+  expect(r.tilted).toEqual([0, 0, 0, 0]);
+  expect(r.usual).toEqual([1024, 1536]);
+  expect(r.moved).toBe(false);
+  expect(r.live).toBe(true);
+  expect(seen.errors()).toEqual([]);
+});

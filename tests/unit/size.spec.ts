@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import { existsSync, readFileSync } from "node:fs";
 import { gzipSync } from "node:zlib";
 
-const BUDGET_KB = { "dist/index.js": 44.5, "dist/core.js": 42.5 };
+const BUDGET_KB = { "dist/index.js": 45, "dist/core.js": 43 };
 
 for (const [file, budget] of Object.entries(BUDGET_KB)) {
   test(`${file} stays under ${budget} KB gzipped`, () => {

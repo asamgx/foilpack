@@ -121,7 +121,7 @@ Apart from WTFSIW's, these are our own designs in the manner of each kind. None 
 - [ ] Drag and flick cards on the stage.
 - [x] Reveals that differ by rarity: `revealAll`.
 - [x] Hooks for sound and for haptics: `onMoment`. The library plays nothing itself.
-- [ ] PNG export for a card on a stage.
+- [x] PNG export for a card on a stage: `toBlob`. It shows the front; HTML on the card is not in it.
 - [ ] A recording of a whole opening, as a video file.
 
 ## 6. More formats and frameworks

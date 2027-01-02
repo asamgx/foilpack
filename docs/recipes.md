@@ -149,6 +149,31 @@ export function WithLinks({ stories }: { stories: { title: string; href: string 
 }
 ```
 
+## Save or share a card as a picture
+
+`toBlob` on a card of the stage gives a PNG of its front, with its foil and light, on a clear background. A little `tilt` lets metal and holo catch the light. On a phone this opens the share sheet where the browser can share files, and elsewhere it downloads the picture.
+
+```ts
+import type { StageCardHandle } from "@asamgx/foilpack/core";
+
+export async function saveCard(card: StageCardHandle, name = "card") {
+  const blob = await card.toBlob({ width: 1080, tilt: { x: 0.4, y: 0.3 } });
+  if (!blob) return;
+  const file = new File([blob], `${name}.png`, { type: "image/png" });
+  if (matchMedia("(pointer: coarse)").matches && navigator.canShare?.({ files: [file] })) {
+    await navigator.share({ files: [file] }).catch(() => {});
+    return;
+  }
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(blob);
+  link.download = file.name;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+}
+```
+
+Call it from a button of your own, because browsers only share after a tap. Pictures from another site must allow it with CORS headers, as they must to be drawn on a card at all. HTML you put on the card is not in the picture.
+
 ## Open the pack from your own button, and seal it again
 
 The handle from a ref, or from `mountStage`, has `open()` and `reset()`. After a reset, `stack` puts the cards back inside.
